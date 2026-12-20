@@ -164,8 +164,10 @@ body:not(.is-panel) .bar button.brand:hover .brand-mark { transform: rotate(-4de
 .about-pop-list dd { margin: 0; color: var(--ink); text-align: right; min-width: 0; overflow-wrap: anywhere; }
 .about-pop-list a { color: var(--amber); text-decoration: none; }
 .about-pop-list a:hover { text-decoration: underline; }
-.about-pop-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--line); }
-.menu .about-pop-actions .btn { width: auto; min-height: 30px; height: auto; padding: 5px 10px; text-align: center; white-space: normal; line-height: 1.25; }
+/* The buttons share the row equally when both labels fit, otherwise the longer one takes more
+   room (French "Rechercher des mises à jour"). Only a very narrow window puts one under the other. */
+.about-pop-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--line); }
+.menu .about-pop-actions .btn { flex: 1 1 0; min-width: min(max-content, 100%); width: auto; min-height: 30px; height: auto; padding: 5px 10px; text-align: center; white-space: nowrap; line-height: 1.25; }
 .about-pop-status { margin: 8px 2px 0; font-size: var(--s-1); color: var(--ink-2); max-width: 36ch; }
 .menu .about-pop-copy { display: inline; width: auto; padding: 0 4px; margin: 0 -4px; border-radius: 4px; color: var(--ink); font: inherit; font-family: ui-monospace, Consolas, monospace; white-space: normal; text-align: right; cursor: copy; }
 @media (prefers-reduced-motion: reduce) { .bar button.brand .brand-mark { transition: none; } }
@@ -279,6 +281,9 @@ body[data-theme-motion="full"] .status[data-state="online"] .dot::after {
   flex: 1; min-height: 0; display: flex; gap: 12px; justify-content: safe center;
   padding: 0 14px 14px; overflow-x: auto;
 }
+/* The channel panel floats over the right of the mixer: leave room beside it, so every strip,
+   the last outputs too, can still be scrolled into view and opened while it's open. */
+body:has(#drawer:not([hidden])) .desk { padding-right: calc(min(360px, 100vw) + 14px); scroll-padding-right: calc(min(360px, 100vw) + 14px); }
 .group {
   flex: 0 0 auto; display: flex; flex-direction: column; min-height: 0;
   background: var(--bay); border-radius: 14px; padding: 10px 10px 10px;
@@ -321,6 +326,23 @@ button.chip:hover { background: color-mix(in srgb, var(--acc) 24%, var(--key)); 
 }
 .sub { font-size: var(--s-1); line-height: 16px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .bus .bus-tag { color: var(--busc); font-weight: 600; }
+/* An input with Voicemeeter's VAIO extension on: "VAIO" before its device, in the channel's colour. */
+.strip:not(.bus) .bus-tag { color: var(--acc); font-weight: 600; }
+/* What changes a channel's sound (Comp, Clean-up, Limit −6…), under its name. The line only
+   takes space while some channel has a tag, and then on every channel, so faders stay lined up. */
+.fx-line { display: none; }
+body.has-fx-tags .fx-line {
+  display: flex; gap: 3px; justify-content: safe center; height: 18px; margin: -5px 0 -3px;
+  overflow: hidden; flex: none; min-width: 0;
+}
+.fx-tag {
+  flex: none; height: 18px; padding: 0 5px; border: 0; border-radius: 4px; cursor: pointer;
+  font-size: 10px; font-weight: 600; letter-spacing: .02em; line-height: 18px; white-space: nowrap;
+  color: var(--ink); background: color-mix(in srgb, var(--acc, var(--amber)) 20%, var(--key));
+  box-shadow: inset 0 1px 0 var(--key-edge);
+}
+.fx-tag:hover { background: color-mix(in srgb, var(--acc, var(--amber)) 32%, var(--key)); }
+.fx-tag:focus-visible { outline: 2px solid var(--amber); outline-offset: -2px; }
 .bus[data-kind="hw"] { --busc: var(--amber); }
 .bus[data-kind="virt"] { --busc: var(--cyan); }
 

@@ -19,6 +19,8 @@ function openDrawer(ch, tab = "routing") {
   drawerCh = ch;
   drawerTab = tab;
   drawer.hidden = false;
+  // Keep the channel being edited in view beside the panel (the desk leaves room for it).
+  ch.mixerEl?.scrollIntoView({ block: "nearest", inline: "nearest" });
   renderDrawerHead();
   buildDrawerBody();
   selectDrawerTab(drawerTab, true);

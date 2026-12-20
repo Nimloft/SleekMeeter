@@ -347,8 +347,8 @@
       const sampleStrips = [
         { label: "Mic", device: "Shure MV7", gain: -2.5, mono: true, comp: 3.5, gate: 2 },
         { label: "Guitar", device: "CABLE-A Output (VB-Audio Cable A)", gain: -8, pan: -0.15 },
-        { label: "", device: "", gain: 0, mute: true },
-        { label: "Synth", device: "Arturia MiniFuse", gain: -10 },
+        { label: "", device: "", gain: 0, mute: true, vaio: true },
+        { label: "Synth", device: "Arturia MiniFuse", gain: -10, vaio: true },
         { label: "", device: "", gain: 0, mute: true },
       ];
       const sampleVirt = [
@@ -360,7 +360,7 @@
       const hb = L.buses.filter((x) => x.kind === "hw").length;
       const vb = L.buses.length - hb;
       const strip = (base, i) => Object.assign({
-        label: "", device: "", gain: 0, mute: false, solo: false, mono: false, mc: false,
+        label: "", device: "", gain: 0, mute: false, solo: false, mono: false, mc: false, vaio: false,
         a: Array.from({ length: hb }, (_, k) => (k === 0 && !base.mute ? 1 : 0)),
         b: Array.from({ length: vb }, (_, k) => ((i === 0 && k === 0) || (i === hs && k === vb - 1) ? 1 : 0)),
         pan: 0, comp: 0, gate: 0, eq: [], limit: L.edition === 1 ? null : 12,
@@ -368,10 +368,10 @@
       const sampleBuses = [
         { label: "Headphones", device: "Realtek Audio", gain: -3 },
         { label: "Speakers", device: "LG UltraGear", gain: -12, mute: true, eq: true },
-        { label: "", device: "" }, { label: "", device: "" }, { label: "", device: "" },
+        { label: "", device: "", vaio: true }, { label: "", device: "" }, { label: "", device: "" },
       ];
       const sampleVBuses = [{ label: "Stream mic" }, { label: "Stream mix", gain: -1.5 }, { label: "Recording" }];
-      const bus = (base) => Object.assign({ label: "", device: "", gain: 0, mute: false, mono: false, eq: false, mode: "normal", sel: false }, base);
+      const bus = (base) => Object.assign({ label: "", device: "", gain: 0, mute: false, mono: false, eq: false, vaio: false, mode: "normal", sel: false }, base);
       this.state = {
         installed: true,
         connected: !offline,

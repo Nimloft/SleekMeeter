@@ -125,6 +125,7 @@ function reloadImportedSetup(payload) {
 }
 function saveSettings() {
   keepSettingsNames();
+  try { paintAllFxTags(); } catch (e) { /* the mixer isn't built yet */ }
   clearTimeout(saveTimer);
   if (migrationApplying || migrationReloading) return;
   saveTimer = setTimeout(async () => {
@@ -298,11 +299,99 @@ function subText(ch) {
   const d = ch.data || {};
   if (ch.kind === "strip") {
     if (!isHw(ch)) return "Virtual input";
-    if (!d.device) return "No device";
-    return displayName(ch) === d.device ? "Hardware input" : d.device;
+    // The VAIO extension makes a hardware input a virtual input too: tag it, as outputs are.
+    // Without a device it's only a virtual input, so "No device" would mislead.
+    if (!d.device) return d.vaio ? ["VAIO", "Virtual input"] : "No device";
+    const rest = displayName(ch) === d.device ? "Hardware input" : d.device;
+    return d.vaio ? ["VAIO", rest] : rest;
   }
   const rest = isHw(ch) ? (d.label ? d.device || "No device" : "Hardware output") : "Virtual output";
-  return [ch.info.id, rest];
+  return d.vaio ? [ch.info.id, "VAIO", rest] : [ch.info.id, rest];
+}
+// The tooltip of a channel's device line: what the VAIO tag means, when there is one.
+function subTitle(ch, sub) {
+  if (!Array.isArray(sub)) return sub;
+  if (!sub.includes("VAIO")) return sub.join(" ");
+  const line = sub.filter((t) => t !== "VAIO").join(" ");
+  if (ch.kind === "bus") return `VAIO extension on: ${line}`;
+  return ch.data?.device ? `VAIO extension on: this input is also a virtual input. ${sub.at(-1)}` : "VAIO extension on: this input works as a virtual input";
+}
+
+/* ---------- what changes a channel's sound, as small tags under its name ---------- */
+// Everything that shapes how a channel sounds, so it shows without opening Voicemeeter or the
+// channel's Sound tab: Voicemeeter's own processing and Sleekmeeter's. Each tag is a button:
+// mic clean-up opens the input's effects, the rest its Sound tab.
+const FX_EQ_SHORT = { footsteps: "Footsteps", bass: "Bass boost", voice: "Voice clarity", bright: "Brighter", warm: "Warmer",
+  night: "Late night", pops: "Fewer pops", esses: "Softer S", speech: "Fewer pops, softer S" };
+const fxDb = (v) => (v > 0 ? "+" : v < 0 ? "−" : "") + Math.abs(Math.round(v * 10) / 10);
+function fxTags(ch) {
+  const d = ch.data || {}, tags = [];
+  const add = (text, title, open = "sound") => tags.push({ text, title, open });
+  if (ch.kind === "strip") {
+    if (d.comp > 0) add("Comp", `Voicemeeter's compressor: ${d.comp.toFixed(1)}`);
+    if (d.gate > 0) add("Gate", `Voicemeeter's gate: ${d.gate.toFixed(1)}`);
+    if (d.limit != null && d.limit < 12) add(`Limiter ${fxDb(d.limit)}`, `Voicemeeter's input limiter: ${fxDb(d.limit)} dB`);
+    if ((d.eq || []).some((g) => Math.abs(g) >= 0.05)) add("EQ", "Voicemeeter's bass, mid and treble are changed");
+    for (const c of settings.micFx?.chains || []) {
+      if (c.target !== ch.prefix) continue;
+      if (!c.stereo && c.on) add("Clean-up", "Mic clean-up removes noise", c.id);
+      if (!c.stereo && c.aec) add("Echo removal", "Speaker echo removal", c.id);
+      if (!c.stereo && c.rider?.on) add("Level rider", "Level riding keeps your voice at a steady level", c.id);
+      const plugins = (c.plugins || []).filter((p) => p.on !== false);
+      if (plugins.length) add(plugins.length > 1 ? `VST ×${plugins.length}` : "VST", plugins.map((p) => p.name).join(" · "), c.id);
+    }
+  }
+  const sfx = (settings.soundFx || {})[ch.prefix] || {};
+  if (sfx.eq && sfx.eq !== "off") add(FX_EQ_SHORT[sfx.eq] || sfx.eq, "EQ preset");
+  if (sfx.level === "gentle") add("Steadier", "Steadier volume: Gentle");
+  if (sfx.level === "night") add("Night mode", "Steadier volume: Night mode");
+  if (sfx.limit && sfx.limit !== "off") add(`Limit ${fxDb(+sfx.limit)}`, `Volume limit: ${fxDb(+sfx.limit)} dB`);
+  return tags;
+}
+function paintFxTags(ch) {
+  const line = ch.fxLine;
+  if (!line) return false;
+  const tags = settings.hideFxTags ? [] : fxTags(ch), key = JSON.stringify(tags);
+  if (line._key !== key) {
+    line._key = key;
+    line.replaceChildren(...tags.map((t) => {
+      const b = Object.assign(document.createElement("button"), { type: "button", className: "fx-tag", textContent: t.text, title: t.title });
+      b.addEventListener("click", () => (t.open === "sound" ? openDrawer(ch, "sound") : openInputEffects(ch, t.open)));
+      return b;
+    }));
+    // After the translation has swapped the words in, so their real widths are measured.
+    requestAnimationFrame(() => fitFxLine(ch));
+  }
+  return tags.length > 0;
+}
+// Show the tags that fit, then "+2" for the rest (its tooltip names them).
+function fitFxLine(ch) {
+  const line = ch.fxLine;
+  if (!line || !line.offsetParent) return;
+  line.querySelector(".fx-more")?.remove();
+  const tags = [...line.children];
+  tags.forEach((t) => { t.hidden = false; });
+  if (line.scrollWidth <= line.clientWidth + 1) return;
+  const more = Object.assign(document.createElement("button"), { type: "button", className: "fx-tag fx-more" });
+  more.addEventListener("click", () => openDrawer(ch, "sound"));
+  line.append(more);
+  for (let i = tags.length - 1; i > 0; i--) {
+    tags[i].hidden = true;
+    more.textContent = `+${tags.length - i}`;
+    if (line.scrollWidth <= line.clientWidth + 1) break;
+  }
+  more.title = tags.filter((t) => t.hidden).map((t) => `${t.textContent}: ${t.title}`).join(" · ");
+}
+let fxFitTimer = 0;
+window.addEventListener("resize", () => {
+  clearTimeout(fxFitTimer);
+  fxFitTimer = setTimeout(() => chans.forEach(fitFxLine), 150);
+});
+// The line keeps its space on every channel while any channel has a tag, so faders stay lined up.
+function paintAllFxTags() {
+  let any = false;
+  for (const ch of chans) if (paintFxTags(ch)) any = true;
+  document.body.classList.toggle("has-fx-tags", any);
 }
 
 function paintLook(ch) {
@@ -838,6 +927,11 @@ function buildMixerStrip(ch) {
   }
   makeName($(".name", el), $(".name-edit", el), ch);
   ch.subs.push($(".sub", el));
+  const fxLine = Object.assign(document.createElement("div"), { className: "fx-line" });
+  fxLine.setAttribute("role", "group");
+  fxLine.setAttribute("aria-label", "What changes the sound");
+  $(".head", el).after(fxLine);
+  ch.fxLine = fxLine;
   buildScale($(".scale", el));
   makeFader($(".fader", el), ch);
   const readout = $(".readout", el);
@@ -998,9 +1092,10 @@ function applyState(st) {
       s._sub = subKey;
       if (Array.isArray(sub)) {
         s.textContent = "";
-        s.append(Object.assign(document.createElement("span"), { className: "bus-tag", textContent: sub[0] }), " " + sub[1]);
-        s.title = sub.join(" ");
-      } else { s.textContent = sub; s.title = sub; }
+        sub.slice(0, -1).forEach((tag, k) => s.append(...(k ? [" "] : []), Object.assign(document.createElement("span"), { className: "bus-tag", textContent: tag })));
+        s.append(" " + sub.at(-1));
+      } else s.textContent = sub;
+      s.title = subTitle(ch, sub);
     }
     const faderLabel = `${name} level`;
     for (const f of ch.faders) if (f.getAttribute("aria-label") !== faderLabel) f.setAttribute("aria-label", faderLabel);
@@ -1019,6 +1114,7 @@ function applyState(st) {
     if (ch.kind === "strip") reconcilePartMute(ch);
     for (const r of ch.rows) r.classList.toggle("ducked", !!d.ducked);
   }
+  paintAllFxTags();
   scheduleRouteTrace();
   paintSoloClear();
   applyMixFor(st);

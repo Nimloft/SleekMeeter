@@ -782,6 +782,8 @@ impl Api {
                     "solo": self.get_bool(&p("Solo")),
                     "mono": self.get_bool(&p("Mono")),
                     "mc": self.get_bool(&p("MC")),
+                    // The VAIO extension on a hardware input: it's also a virtual input then.
+                    "vaio": hw && self.get_bool(&p("VAIO")),
                     "a": a,
                     "b": b,
                     "pan": round(self.get_float(&p("Pan_x"))),
@@ -808,6 +810,8 @@ impl Api {
                     "mute": self.get_bool(&p("Mute")),
                     "mono": self.get_bool(&p("Mono")),
                     "eq": self.get_bool(&p("EQ.on")),
+                    // The VAIO extension on a hardware output (Voicemeeter's ▼1…▼5 under A1…A5).
+                    "vaio": j < l.hw_buses && self.get_bool(&p("VAIO")),
                     "mode": BUS_MODES.iter().find(|m| self.get_bool(&p(&format!("mode.{m}")))).copied().unwrap_or("normal"),
                     "sel": edition == 3 && self.get_bool(&p("Sel")),
                 })

@@ -2885,6 +2885,8 @@ fn open_setup_page(page: String) -> Result<(), String> {
         "voicemeeter" => "https://voicemeeter.com/",
         "vb-audio" => "https://vb-audio.com/",
         "sleekmeeter" => "https://sleekmeeter.app/",
+        "kofi" => "https://ko-fi.com/nimloft",
+        "nimloft" => "https://nimloft.com/",
         "remote" | "overlay" => {
             let status = remote::status();
             let address = status["urls"][0]

@@ -1,9 +1,9 @@
 {
   "Name": "Studio — Complete",
-  "Version": "2.0.3",
+  "Version": "2.0.4",
   "Description": "425 premium keys for Discord, Spotify, Twitch, OBS, Philips Hue, Sleekmeeter, Voicemod, system controls and navigation.",
   "Author": "Sleekmeeter",
-  "URL": "https://github.com/minimalhandle/SleekMeeter",
+  "URL": "https://github.com/Nimloft/SleekMeeter",
   "Icon": "icon.png",
   "License": "license.txt"
 }

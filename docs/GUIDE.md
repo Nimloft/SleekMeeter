@@ -90,7 +90,7 @@ Open **Settings** with the gear button. Type in **Search settings…** to search
 | --- | --- | --- |
 | **Appearance & layout** | Appearance | 21 themes (**Show all 21 themes**), **Theme motion** (Off, Subtle, Full) and **Theme on start** |
 | | Tray volume panel | Rows or Columns, size, opacity, channel icons, the app's icon for inputs with apps assigned, level meters, mute buttons, snap to the corner by the clock |
-| | Mixer layout | **Focused mixer**, show output names on the routing buttons, hide Solo/Mono (inputs) and Mono/EQ (outputs), show A4 and A5 (Potato), lock channel arrangement, **Show / hide all device names**, **Reset channel order**, **Reset the layout**, when to show the **Game / Chat** button |
+| | Mixer layout | **Focused mixer**, show output names on the routing buttons, hide the tags that show what changes the sound, hide Solo/Mono (inputs) and Mono/EQ (outputs), show A4 and A5 (Potato), lock channel arrangement, **Show / hide all device names**, **Reset channel order**, **Reset the layout**, when to show the **Game / Chat** button |
 | | Volume overlay | Show the overlay, which monitor, show level changes made while you're in another app, show the app's icon for inputs with apps assigned |
 | **Mixing** | Linked fader groups | Groups whose main faders move together (hold **Alt** to move one) |
 | | Smooth fades | Fade instead of jumping; mute fade and scene fade times |
@@ -194,6 +194,20 @@ Meters show post-fader levels on the same scale as the fader, so you can see sig
 Drag the top of any channel (its icon and name area) left or right to move it, so you can put Desktop at the end and Aux before it, or keep the channels you use most together. Inputs and outputs are ordered separately, and mini mode follows the same order. **⋯ → Reset channel order** puts everything back as Voicemeeter has it. Turn on **Settings → Appearance & layout → Channel arrangement → Lock channel arrangement** to prevent accidental reordering; faders and buttons keep working.
 
 Click a channel's name to hide or show the device line under it (for example "CABLE-A Output"). Double-click the name to rename it.
+
+With Voicemeeter's VAIO extension switched on for a hardware input, that input is also a virtual input. Its device line then starts with **VAIO** in the channel's colour, so you can see it without opening Voicemeeter. An input with no device that only works through VAIO shows **VAIO Virtual input**. A hardware output with VAIO switched on shows it after its name, for example **A3 VAIO**.
+
+While a channel's settings panel is open on the right, the mixer leaves room beside it: scroll sideways to reach every channel, the last outputs too, and click another channel's icon to switch the panel to it.
+
+### What changes the sound
+
+Small tags under a channel's name show everything that changes how it sounds, so you don't have to open Voicemeeter or the channel's settings to find out:
+
+- **Voicemeeter's own processing on inputs:** **Comp** (compressor), **Gate**, **Limiter** with its level, and **EQ** when a virtual input's bass, mid or treble knobs aren't at 0.
+- **Sleekmeeter's mic clean-up:** **Clean-up**, **Echo removal**, **Level rider** and **VST** (with how many plugins are on).
+- **Sleekmeeter's EQ and volume, on inputs and outputs:** the **EQ preset** (for example **Footsteps**), **Steadier** or **Night mode**, and **Limit** with the volume limit's level.
+
+A tag only shows while that setting is on. Hover over a tag for details, and click it to open where it's set: the channel's **Sound** tab, or the input's effects for mic clean-up. When there isn't room for every tag, the last one says how many more there are (**+2**), and hovering over it names them. Bus modes and the output **EQ** button already show on the mixer, so they don't get a tag. Don't want the tags? Turn on **Settings → Appearance & layout → Mixer layout → Hide the tags under each channel's name**.
 
 ### Listening EQ, Steadier volume and Volume limit
 

@@ -31,6 +31,8 @@
         <div><dt>Voicemeeter</dt><dd id="aboutPopVm"></dd></div>
         <div id="aboutPopBuildRow" hidden><dt>Build ID</dt><dd><button type="button" class="about-pop-copy" id="aboutPopBuild" title="Copy build ID"></button></dd></div>
         <div><dt>Website</dt><dd><a data-setup-page="sleekmeeter" href="https://sleekmeeter.app/" target="_blank" rel="noopener noreferrer">sleekmeeter.app</a></dd></div>
+        <div><dt>Publisher</dt><dd><a data-setup-page="nimloft" href="https://nimloft.com/" target="_blank" rel="noopener noreferrer">Nimloft</a></dd></div>
+        <div><dt>Donate</dt><dd><a data-setup-page="kofi" href="https://ko-fi.com/nimloft" target="_blank" rel="noopener noreferrer">Ko-fi</a></dd></div>
       </dl>
       <div class="about-pop-actions"><button class="btn" id="aboutPopNews" type="button">What's new</button><button class="btn" id="aboutPopUpdate" type="button">Check for updates</button></div>
       <p class="about-pop-status" id="aboutPopStatus" role="status" hidden></p>
@@ -1468,6 +1470,7 @@
         <h3>Mixer layout</h3>
         <label class="check"><input type="checkbox" id="setFocused"><span>Focused mixer: show faders, meters, Mute and the routes that are on, and keep everything else in each channel's settings</span></label>
         <label class="check"><input type="checkbox" id="setRouteNames"><span>Show output names on the routing buttons (like Headphones instead of A1)</span></label>
+        <label class="check"><input type="checkbox" id="setHideFxTags"><span>Hide the tags under each channel's name that show what changes its sound (Comp, Clean-up, Limit −6…). Click a tag to open where it's set</span></label>
         <label class="check"><input type="checkbox" id="setHideSoloMono"><span>Hide the Solo and Mono buttons under each input and the Mono and EQ buttons on each output, for a cleaner mixer. They're still in each channel's settings (click its icon), and a button that's switched on keeps showing</span></label>
         <div id="extraBusesRow" hidden>
           <label class="check"><input type="checkbox" id="setExtraBuses"><span>Show the A4 and A5 buttons on each input (Potato only). Leave this off to keep the mixer tidy; a button always shows if that input already sends there</span></label>
@@ -1630,7 +1633,7 @@
         <p class="hint">See live how long Sleekmeeter's background work takes, its own CPU and memory, and anything that ran late. <b>Copy report</b> puts it all on the clipboard for a bug report. NVIDIA's mic clean-up uses the most memory by far while it's on; CPU · RNNoise in Microphone uses very little.</p>
         <button class="btn" id="openPerf" type="button">Performance…</button>
       </section>
-      <section data-settings-category="system" class="about">
+      <section data-settings-category="system" data-settings-keywords="about version support donate donation tip ko-fi kofi publisher nimloft" class="about">
         <h3>About</h3>
         <div class="about-card">
           <div class="about-text">
@@ -1641,6 +1644,8 @@
           <div class="btn-row"><button class="btn" id="openHealth" type="button">Check my setup</button><button class="btn" id="openLogs" type="button">Open log file</button></div>
         </div>
         <p class="hint" id="logsHint">Sleekmeeter keeps a log of what it does and anything that goes wrong (no audio, just events). If you report a problem, attach <b>sleekmeeter.log</b> from the logs folder.</p>
+        <p class="hint">Sleekmeeter is published by <a data-setup-page="nimloft" href="https://nimloft.com/" target="_blank" rel="noopener noreferrer">Nimloft</a>.</p>
+        <p class="hint">Sleekmeeter is free. If it's useful to you, you can <a data-setup-page="kofi" href="https://ko-fi.com/nimloft" target="_blank" rel="noopener noreferrer">support Sleekmeeter on Ko-fi</a>.</p>
       </section>
       <section data-settings-category="tools" data-settings-keywords="mic microphone tune coach record playback level">
         <h3>Microphone tools</h3>

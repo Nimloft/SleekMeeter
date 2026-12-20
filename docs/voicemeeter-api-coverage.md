@@ -25,7 +25,8 @@ Key: **Yes** Sleekmeeter uses it · **Part** some of it · **No** not used yet. 
 | `EQ.channel[j].cell[k].on/type/f/gain/q` | P | No | **Parametric EQ on hardware inputs.** Big gap |
 | `Reverb`, `Delay`, `Fx1`, `Fx2`, `PostReverb/PostDelay/PostFx1/PostFx2` | P | No | Potato's effect sends |
 | `App[k].Gain/Mute`, `AppGain`, `AppMute` | P | No | Sleekmeeter does app volumes through Windows instead, which works on every edition |
-| `VAIO`, `Mode` | S B P | No | Virtual-strip mode and the VAIO switch. Rarely touched |
+| `VAIO` | S B P | Read | Hardware inputs only: the mixer tags an input with VAIO when the VAIO extension is on. Not switched from Sleekmeeter |
+| `Mode` | S B P | No | Virtual-strip mode. Rarely touched |
 | `FadeBy` | S B P | No | `FadeTo` covers it |
 | `device.name/sr/wdm/ks/mme/asio` | S B P | Yes | |
 
@@ -39,7 +40,7 @@ Key: **Yes** Sleekmeeter uses it · **Part** some of it · **No** not used yet. 
 | `EQ.AB` | B P | No | Two EQ memories |
 | `EQ.channel[j].cell[k].*`, `EQ.channel[j].Trim`, `EQ.channel[j].Delay` | B P | No | **Voicemeeter's bus EQ window.** The biggest gap. People open Voicemeeter just for this |
 | `ReturnReverb/ReturnDelay/ReturnFx1/ReturnFx2` | P | No | Goes with the effect sends |
-| `VAIO` | S B P | No | |
+| `VAIO` | S B P | Read | Hardware outputs only: the mixer shows VAIO after the output's name (A3 VAIO) when it's on. Not switched from Sleekmeeter |
 | `device.*` | S B P | Yes | |
 
 ## Effects, patching, options
