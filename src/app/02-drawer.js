@@ -161,7 +161,7 @@ function autoUpmixFields(parent, ch) {
     opts.hidden = !mine;
     const other = c.on && c.bus !== ch.prefix && chans.find((x) => x.prefix === c.bus);
     hint.textContent = mine
-      ? "5.1 and 7.1 sound plays as it is (Normal). After 8 seconds of stereo only, the up mix comes back. Another mode picked above stays until you pick Normal again."
+      ? "5.1 and 7.1 sound plays as it is (Normal) until it stops. Stereo after a pause gets the up mix again. Another mode picked above stays until you pick Normal again."
       : other ? `On for ${displayName(other)} now. Turning it on here moves it.`
       : "Spread stereo over your speakers and let 5.1 and 7.1 play as they are.";
   };

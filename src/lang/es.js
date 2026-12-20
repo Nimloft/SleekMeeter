@@ -2670,7 +2670,7 @@ SleekI18n.add("es", "Español", {
   "Switch automatically: up mix stereo, play 5.1 and 7.1 as they are": "Cambiar automáticamente: upmix del estéreo, 5.1 y 7.1 tal cual",
   "Stereo and 2.1": "Estéreo y 2.1",
   "Up mix 4.1 (no center)": "Upmix 4.1 (sin central)",
-  "5.1 and 7.1 sound plays as it is (Normal). After 8 seconds of stereo only, the up mix comes back. Another mode picked above stays until you pick Normal again.": "El sonido 5.1 y 7.1 suena tal cual (Normal). Tras 8 segundos solo de estéreo, vuelve el upmix. Otro modo elegido a mano arriba se mantiene hasta que vuelvas a elegir Normal.",
+  "5.1 and 7.1 sound plays as it is (Normal) until it stops. Stereo after a pause gets the up mix again. Another mode picked above stays until you pick Normal again.": "El sonido 5.1 y 7.1 suena tal cual (Normal) hasta que se detiene. El estéreo tras una pausa vuelve a tener upmix. Otro modo elegido a mano arriba se mantiene hasta que vuelvas a elegir Normal.",
   "On for {1} now. Turning it on here moves it.": "Activado ahora para {1}. Activarlo aquí lo traslada.",
   "Spread stereo over your speakers and let 5.1 and 7.1 play as they are.": "Reparte el estéreo por tus altavoces y deja que el 5.1 y el 7.1 suenen tal cual.",
   "Level of each channel of {1}": "Nivel de cada canal de {1}",

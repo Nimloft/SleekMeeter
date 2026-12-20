@@ -2670,7 +2670,7 @@ SleekI18n.add("ja", "日本語", {
   "Switch automatically: up mix stereo, play 5.1 and 7.1 as they are": "自動で切り替え：ステレオはアップミックス、5.1 と 7.1 はそのまま再生",
   "Stereo and 2.1": "ステレオと 2.1",
   "Up mix 4.1 (no center)": "アップミックス 4.1（センターなし）",
-  "5.1 and 7.1 sound plays as it is (Normal). After 8 seconds of stereo only, the up mix comes back. Another mode picked above stays until you pick Normal again.": "5.1 と 7.1 の音はそのまま再生します（ノーマル）。ステレオだけの音が 8 秒続くとアップミックスに戻ります。上で手動で選んだ別のモードは、ノーマルを選び直すまでそのままです。",
+  "5.1 and 7.1 sound plays as it is (Normal) until it stops. Stereo after a pause gets the up mix again. Another mode picked above stays until you pick Normal again.": "5.1 と 7.1 の音は再生が止まるまでそのまま再生します（ノーマル）。一時停止のあとのステレオは再びアップミックスになります。上で手動で選んだ別のモードは、ノーマルを選び直すまでそのままです。",
   "On for {1} now. Turning it on here moves it.": "今は {1} でオン。ここでオンにするとこちらに移ります。",
   "Spread stereo over your speakers and let 5.1 and 7.1 play as they are.": "ステレオをすべてのスピーカーに広げ、5.1 と 7.1 はそのまま再生します。",
   "Level of each channel of {1}": "{1} の各チャンネルのレベル",

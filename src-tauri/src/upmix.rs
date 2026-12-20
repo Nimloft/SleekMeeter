@@ -3,9 +3,12 @@
 //! and real 5.1/7.1 sound passes through as it is (bus mode Normal).
 //!
 //! Voicemeeter can't say how many channels a program plays, but the input's meters can: as
-//! soon as the center or a surround channel carries sound it is multichannel. Back to the up
-//! mix only after AFTER_SURROUND of sound on L/R alone, so a quiet stretch of a film doesn't
-//! flip the bus back and forth. A bus someone has put in another mode by hand (Composite,
+//! soon as the center or a surround channel carries sound it is multichannel. A program's
+//! channels don't change while it plays, so the bus then stays on Normal until the input has
+//! been silent for GAP (playback stopped or paused) and has played L/R alone for
+//! AFTER_SURROUND since. A 4.1 film has no center, and its rears can be quiet for minutes of
+//! dialogue: that isn't stereo (issue #8). L/R alone for STEREO_FOR also counts, in case a
+//! stereo program follows without a pause. A bus someone has put in another mode by hand (Composite,
 //! TV mix...) is left alone until it's back on Normal or the up mix.
 //!
 //! Settings: "autoUpmix": { on, source: "Strip[3]", bus: "Bus[0]", mode: "UpMix41" }.
@@ -21,8 +24,12 @@ use tauri::{AppHandle, Manager};
 
 /// Below this a channel counts as silent (dBFS, before the input's fader).
 const SILENT_DB: f32 = -60.0;
-/// Stereo-only sound for this long before the bus goes back to the up mix.
+/// Stereo-only sound after a pause for this long before the bus goes back to the up mix.
 const AFTER_SURROUND: Duration = Duration::from_secs(8);
+/// Silence on every channel for this long ends a program: what plays next may be stereo.
+const GAP: Duration = Duration::from_secs(5);
+/// Stereo-only sound for this long goes back to the up mix even without a pause.
+const STEREO_FOR: Duration = Duration::from_secs(10 * 60);
 /// How often the meters are read for this.
 const EVERY: Duration = Duration::from_millis(100);
 /// Up mixes that suit the job: what the setting may name.
@@ -35,18 +42,42 @@ pub enum Want {
     Keep,
 }
 
-/// What the bus should be, from the 8 channel levels (L R C LFE SL SR BL BR) and when
-/// sound was last heard on a channel only multichannel sound uses.
-pub fn decide(db: &[f32], last_surround: &mut Option<Instant>, now: Instant) -> Want {
+/// What the input has played lately.
+#[derive(Default)]
+pub struct Heard {
+    /// When sound was last heard on a channel only multichannel sound uses.
+    last_surround: Option<Instant>,
+    /// Since when every channel has been silent.
+    silent_since: Option<Instant>,
+    /// When sound came back after a pause of GAP or more since the last surround sound.
+    resumed: Option<Instant>,
+}
+
+/// What the bus should be, from the 8 channel levels (L R C LFE SL SR BL BR).
+pub fn decide(db: &[f32], heard: &mut Heard, now: Instant) -> Want {
     let on = |c: usize| db.get(c).is_some_and(|&v| v > SILENT_DB);
     // LFE alone is 2.1, which is up mixed like stereo.
     if [2, 4, 5, 6, 7].into_iter().any(on) {
-        *last_surround = Some(now);
+        *heard = Heard { last_surround: Some(now), ..Heard::default() };
         return Want::Normal;
     }
-    let stereo = on(0) || on(1);
-    let quiet_for = last_surround.map_or(Duration::MAX, |t| now.saturating_duration_since(t));
-    if stereo && quiet_for >= AFTER_SURROUND {
+    if !(0..8).any(on) {
+        heard.silent_since.get_or_insert(now);
+        return Want::Keep;
+    }
+    if let Some(since) = heard.silent_since.take() {
+        if now.saturating_duration_since(since) >= GAP {
+            heard.resumed = Some(now);
+        }
+    }
+    if !(on(0) || on(1)) {
+        return Want::Keep;
+    }
+    let Some(surround) = heard.last_surround else {
+        return Want::Upmix;
+    };
+    let after_pause = heard.resumed.is_some_and(|t| now.saturating_duration_since(t) >= AFTER_SURROUND);
+    if after_pause || now.saturating_duration_since(surround) >= STEREO_FOR {
         Want::Upmix
     } else {
         Want::Keep
@@ -55,7 +86,7 @@ pub fn decide(db: &[f32], last_surround: &mut Option<Instant>, now: Instant) -> 
 
 struct State {
     at: Instant,
-    last_surround: Option<Instant>,
+    heard: Heard,
     /// The (source, bus, mode) the state belongs to: a change of setting starts afresh.
     key: String,
     /// Logged once per hand-picked mode, so the log isn't filled 10 times a second.
@@ -92,12 +123,12 @@ pub fn tick(app: &AppHandle, api: &Api, layout: &Layout, edition: i32) {
     let key = format!("{source}|{bus}|{mode}");
     let st = state.get_or_insert_with(|| State {
         at: now - EVERY,
-        last_surround: None,
+        heard: Heard::default(),
         key: key.clone(),
         paused_logged: false,
     });
     if st.key != key {
-        *st = State { at: now - EVERY, last_surround: None, key, paused_logged: false };
+        *st = State { at: now - EVERY, heard: Heard::default(), key, paused_logged: false };
     }
     if now.duration_since(st.at) < EVERY {
         return;
@@ -106,7 +137,7 @@ pub fn tick(app: &AppHandle, api: &Api, layout: &Layout, edition: i32) {
 
     // Before the input's fader and mute, so turning it down doesn't count as stereo.
     let db = api.channel_levels(0, base, 8);
-    let want = match decide(&db, &mut st.last_surround, now) {
+    let want = match decide(&db, &mut st.heard, now) {
         Want::Keep => return,
         Want::Upmix => mode.as_str(),
         Want::Normal => "normal",
@@ -338,28 +369,55 @@ mod tests {
     #[test]
     fn stereo_upmixes_and_surround_passes_through() {
         let t0 = Instant::now();
-        let mut last = None;
-        assert_eq!(decide(&[-20., -20., S, S, S, S, S, S], &mut last, t0), Want::Upmix);
+        let mut heard = Heard::default();
+        assert_eq!(decide(&[-20., -20., S, S, S, S, S, S], &mut heard, t0), Want::Upmix);
         // 2.1: the subwoofer alone doesn't make it multichannel.
-        assert_eq!(decide(&[-20., -20., S, -10., S, S, S, S], &mut last, t0), Want::Upmix);
+        assert_eq!(decide(&[-20., -20., S, -10., S, S, S, S], &mut heard, t0), Want::Upmix);
         // Center dialogue: pass through at once.
-        assert_eq!(decide(&[S, S, -15., S, S, S, S, S], &mut last, t0), Want::Normal);
+        assert_eq!(decide(&[S, S, -15., S, S, S, S, S], &mut heard, t0), Want::Normal);
     }
 
     #[test]
-    fn waits_after_surround_before_upmixing_again() {
+    fn a_film_without_center_stays_normal_while_its_rears_are_quiet() {
+        // 4.1 (issue #8): no center, and minutes of dialogue on L/R with silent rears.
         let t0 = Instant::now();
-        let mut last = None;
+        let at = |s: u64| t0 + Duration::from_secs(s);
+        let mut heard = Heard::default();
+        let rears = [-20., -20., S, -30., -35., -35., S, S];
+        let dialogue = [-20., -20., S, S, S, S, S, S];
+        assert_eq!(decide(&rears, &mut heard, t0), Want::Normal);
+        for s in [3, 8, 60, 300] {
+            assert_eq!(decide(&dialogue, &mut heard, at(s)), Want::Keep, "after {s} s");
+        }
+        // A short silence in the film isn't a pause.
+        assert_eq!(decide(&[S; 8], &mut heard, at(301)), Want::Keep);
+        assert_eq!(decide(&dialogue, &mut heard, at(303)), Want::Keep);
+        assert_eq!(decide(&dialogue, &mut heard, at(320)), Want::Keep);
+        // Only a very long stretch without surround goes back to the up mix.
+        assert_eq!(decide(&dialogue, &mut heard, t0 + STEREO_FOR), Want::Upmix);
+    }
+
+    #[test]
+    fn upmixes_again_after_a_pause_and_stereo() {
+        let t0 = Instant::now();
+        let at = |s: u64| t0 + Duration::from_secs(s);
+        let mut heard = Heard::default();
         let stereo = [-20., -20., S, S, S, S, S, S];
-        assert_eq!(decide(&[-20., -20., S, S, -30., -30., S, S], &mut last, t0), Want::Normal);
-        assert_eq!(decide(&stereo, &mut last, t0 + Duration::from_secs(3)), Want::Keep);
-        assert_eq!(decide(&stereo, &mut last, t0 + AFTER_SURROUND), Want::Upmix);
+        assert_eq!(decide(&[-20., -20., S, S, -30., -30., S, S], &mut heard, t0), Want::Normal);
+        // Playback stops, then stereo starts: up mixed once it's been stereo for a while.
+        assert_eq!(decide(&[S; 8], &mut heard, at(1)), Want::Keep);
+        assert_eq!(decide(&[S; 8], &mut heard, at(7)), Want::Keep);
+        assert_eq!(decide(&stereo, &mut heard, at(8)), Want::Keep);
+        assert_eq!(decide(&stereo, &mut heard, at(8) + AFTER_SURROUND), Want::Upmix);
+        // Surround again passes through at once and starts over.
+        assert_eq!(decide(&[S, S, -15., S, S, S, S, S], &mut heard, at(30)), Want::Normal);
+        assert_eq!(decide(&stereo, &mut heard, at(30) + AFTER_SURROUND), Want::Keep);
     }
 
     #[test]
     fn silence_changes_nothing() {
-        let mut last = None;
-        assert_eq!(decide(&[S; 8], &mut last, Instant::now()), Want::Keep);
-        assert_eq!(decide(&[-70.; 8], &mut last, Instant::now()), Want::Keep);
+        let mut heard = Heard::default();
+        assert_eq!(decide(&[S; 8], &mut heard, Instant::now()), Want::Keep);
+        assert_eq!(decide(&[-70.; 8], &mut heard, Instant::now()), Want::Keep);
     }
 }
