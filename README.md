@@ -4,7 +4,7 @@ A modern face for Voicemeeter Standard, Banana and Potato. Voicemeeter keeps doi
 
 **[sleekmeeter.app](https://sleekmeeter.app)** · try the mixer in your browser, browse the themes and every feature, and download it.
 
-![Sleekmeeter Glass with translucent cards, pearl faders, and aurora lighting](docs/screenshots/theme-glass.webp)
+![Sleekmeeter in the Graphite theme: input and output channels with meters, faders and routing buttons](docs/screenshots/theme-graphite.webp)
 
 ## What makes it different
 
