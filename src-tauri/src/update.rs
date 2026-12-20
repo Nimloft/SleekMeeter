@@ -121,7 +121,7 @@ fn newest_release(beta: bool) -> Result<Value, String> {
         Ok(list) => (list, true),
         // GitHub's API failed (usually its hourly limit): read the plain release pages, which
         // that limit doesn't cover. If those fail too, report the API's reason.
-        Err(e) => match web_releases(REPO, beta) {
+        Err(e) => match web_releases(REPO) {
             Ok(list) => {
                 log_info!("Update check: {e} Used GitHub's release pages instead");
                 (list, false)
@@ -134,10 +134,10 @@ fn newest_release(beta: bool) -> Result<Value, String> {
         Vec::new()
     } else if api {
         releases(BETA_REPO)
-            .or_else(|_| web_releases(BETA_REPO, true))
+            .or_else(|_| web_releases(BETA_REPO))
             .unwrap_or_default()
     } else {
-        web_releases(BETA_REPO, true).unwrap_or_default()
+        web_releases(BETA_REPO).unwrap_or_default()
     };
     pick(main, test, beta).ok_or_else(|| "No releases published yet".to_string())
 }
@@ -156,10 +156,10 @@ fn web_get(url: &str) -> Result<ureq::Response, String> {
 }
 
 /// Releases read from github.com's pages instead of the API, in the API's shape.
-/// The Atom feed has no pre-release flag, so without `all` only /releases/latest is used
-/// (GitHub points it at the newest full release). The feed covers everything for opted-in copies.
-fn web_releases(repo: &str, all: bool) -> Result<Vec<Value>, String> {
-    let tags = if all {
+/// The main Atom feed includes beta tags without downloads. Use the latest
+/// published stable release for main and look up beta downloads separately.
+fn web_releases(repo: &str) -> Result<Vec<Value>, String> {
+    let tags = if repo == BETA_REPO {
         let feed = web_get(&format!("https://github.com/{repo}/releases.atom"))?
             .into_string()
             .map_err(|e| e.to_string())?;
@@ -219,15 +219,18 @@ fn web_release(repo: &str, tag: &str) -> Value {
     })
 }
 
-/// The newest of the releases this copy may take. On a tie the main repo's release wins.
+/// On a tie prefer the beta repo for test versions, main for stable releases.
 fn pick(main: Vec<Value>, test: Vec<Value>, beta: bool) -> Option<Value> {
-    test.into_iter()
-        .chain(
-            main.into_iter()
-                .filter(|r| beta || !r["prerelease"].as_bool().unwrap_or(false)),
-        )
-        .filter(|r| !r["draft"].as_bool().unwrap_or(false))
-        .max_by_key(|r| order(r["tag_name"].as_str().unwrap_or("")))
+    main.into_iter()
+        .filter(|r| beta || !r["prerelease"].as_bool().unwrap_or(false))
+        .map(|r| (r, false))
+        .chain(test.into_iter().filter(|_| beta).map(|r| (r, true)))
+        .filter(|(r, _)| !r["draft"].as_bool().unwrap_or(false))
+        .max_by_key(|(r, from_beta)| {
+            let tag = r["tag_name"].as_str().unwrap_or("");
+            (order(tag), tag.contains('-') == *from_beta)
+        })
+        .map(|(r, _)| r)
 }
 
 /// Release pages and downloads come only from Sleekmeeter's own repos.
@@ -692,6 +695,18 @@ mod tests {
         assert!(!newer("0.21.3", "0.22.0-beta.1-dev"));
         assert!(!newer("0.22.0", "0.22.0"));
         assert!(!newer("0.22.0-dev", "0.22.0-dev"));
+    }
+
+    #[test]
+    fn duplicate_beta_tag_uses_the_beta_installer() {
+        let tag = "v0.24.0-beta.9";
+        let rel = pick(vec![web_release(REPO, tag)], vec![web_release(BETA_REPO, tag)], true).unwrap();
+        for suffix in ["-setup.exe", "-portable.zip"] {
+            assert_eq!(asset(&rel, suffix).unwrap().url,
+                format!("https://github.com/{BETA_REPO}/releases/download/{tag}/Sleekmeeter-0.24.0-beta.9{suffix}"));
+        }
+        let stable = web_release(REPO, "v0.23.0");
+        assert_eq!(pick(vec![stable.clone()], vec![web_release(BETA_REPO, tag)], false), Some(stable));
     }
 
     #[test]

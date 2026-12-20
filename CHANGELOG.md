@@ -1,5 +1,8 @@
 # Changelog
 
+## Unreleased
+- Fixed a 404 when downloading a test version while GitHub's API was unavailable. The updater now gets beta installers and portable ZIPs from the beta repository even when the same tag appears in the main repository.
+
 ## 0.24.0-beta.9
 You can now add your own VST3 folders. Large plugin collections have more time to scan, and the mixer shows more of Voicemeeter Potato's advanced sound settings.
 
