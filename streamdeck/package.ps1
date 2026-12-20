@@ -37,12 +37,26 @@ function New-Package($source, $destination) {
 }
 
 $pluginDirectory = Join-Path $PSScriptRoot 'com.nimloft.sleekmeeter.sdPlugin'
-$manifest = Get-Content -Raw -LiteralPath (Join-Path $pluginDirectory 'manifest.json') | ConvertFrom-Json
+$manifestFile = Join-Path $pluginDirectory 'manifest.json'
+$raw = [IO.File]::ReadAllText($manifestFile)
+$manifest = $raw | ConvertFrom-Json
+# Stream Deck requires four numeric components. Keep the existing 0.24.1.0
+# release as a floor while the app is still on the 0.24.0 beta line.
+$appVersion = (Get-Content -Raw -LiteralPath (Join-Path (Split-Path $PSScriptRoot -Parent) 'package.json') | ConvertFrom-Json).version
+if ($appVersion -notmatch '^(\d+\.\d+\.\d+)(?:[-+].*)?$') { throw "Invalid app version: $appVersion" }
+$pluginVersion = "$($Matches[1]).0"
+if ([version]$pluginVersion -lt [version]'0.24.1.0') { $pluginVersion = '0.24.1.0' }
 if ($manifest.UUID -ne 'com.nimloft.sleekmeeter' -or $manifest.Actions.Count -ne 34) {
     throw 'Unexpected plugin identity or action count; refusing to package.'
 }
 foreach ($requiredFile in @('bin\plugin.js', 'bin\ws.js', 'bin\studio.js', 'bin\media-session.js', 'bin\media-session.ps1', 'bin\symbols.json', 'ui\pi.html', 'layouts\channel.json')) {
     if (-not (Test-Path -LiteralPath (Join-Path $pluginDirectory $requiredFile))) { throw "Missing $requiredFile" }
+}
+if ($manifest.Version -ne $pluginVersion) {
+    $updated = $raw -replace '(?m)^  "Version": "[^"]+"', ('  "Version": "' + $pluginVersion + '"')
+    $manifest = $updated | ConvertFrom-Json
+    if ($manifest.Version -ne $pluginVersion) { throw 'Could not update the plugin version' }
+    [IO.File]::WriteAllText($manifestFile, $updated, [Text.UTF8Encoding]::new($false))
 }
 & (Join-Path $PSScriptRoot 'profile.ps1')
 New-Package $pluginDirectory (Join-Path $PSScriptRoot 'Sleekmeeter-Studio.streamDeckPlugin')

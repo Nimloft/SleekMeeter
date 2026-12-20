@@ -70,6 +70,8 @@ Sleekmeeter asks once whether you'd like to be counted as a user. If you say yes
 
 ## Reporting a problem
 
+For setup help, ask in the [Nimloft Discord](https://discord.gg/9C76hdZ5qu).
+
 In **Check my setup**, choose **Copy audio report**, then open an [issue](https://github.com/Nimloft/SleekMeeter/issues) with the report and `sleekmeeter.log` (**Settings → System & backup → About → Open log file**).
 
 ## Support Sleekmeeter
