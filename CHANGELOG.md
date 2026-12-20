@@ -1,5 +1,17 @@
 # Changelog
 
+## Unreleased
+You can now add your own VST3 folders. Large plugin collections have more time to scan, and the mixer shows more of Voicemeeter Potato's advanced sound settings.
+
+- **Plugin folders** are under **Settings → Microphone → Clean-up and plugins**. Choose **Add a folder…** to include it alongside the standard VST3 folders. **Add a plugin…** searches up to six levels deep in folders you add and lists each file only once if folders overlap. Mic chain preset and setup imports also look there to match your plugins. Sleekmeeter supports VST3 effects (`.vst3`) only.
+- **More reliable VST3 scans.** Previously, the entire collection had 60 seconds to load. Each plugin now gets its own timeout. If the scan stops partway through, you can still choose from the effects it found, and a message identifies the file where it stopped. Setup imports now scan in the separate plugin host too.
+- **Clearer messages.** Notifications now appear above Settings and other dialogs. **Add a plugin…** used to hide scan errors behind a second message saying no effects were found. It now shows the error. If the scan finishes with no effects, the message stays up longer and suggests how to find a plugin.
+- **More processing tags on Potato.** Inputs now show **Denoiser** when active and **Voice modeler** when switched on. Bypassing the denoiser hides its tag.
+- **Potato's advanced compressor and gate settings.** The **Comp** and **Gate** tags now follow the compressor ratio and gate threshold, even when the knobs read zero. Point at a tag to see the value. When a knob and its advanced setting disagree, the channel's **Sound** tab shows the setting and warns that moving the slider will replace it.
+- **Input limiter precision.** The slider now moves in 0.1 dB steps and matches the tag. A limit of +2.7 dB used to appear as +2.5 dB in the panel.
+- **Documentation and translations.** The guide covers the new tags and plugin folders, and the new controls and messages are translated into all five supported languages. The README now shows the default Graphite theme.
+- **Updates for older versions.** Added a publishing script to make the upcoming 0.24.0 release available at the old GitHub address so users of 0.23.x and 0.24.0-beta.1 through beta.6 can update from within the app.
+
 ## 0.24.0-beta.8
 This test version shows at a glance what changes each channel's sound, and which inputs and outputs have Voicemeeter's VAIO extension switched on. While a channel's settings are open, you can still reach every channel. You can now support Sleekmeeter on Ko-fi, and the About window links to Nimloft, Sleekmeeter's publisher.
 
