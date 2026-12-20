@@ -15,6 +15,15 @@ pub const REPO: &str = "minimalhandle/SleekMeeter";
 /// Only copies with that setting look here, so nobody else is ever offered these.
 pub const BETA_REPO: &str = "minimalhandle/SleekMeeter-beta";
 pub const CURRENT: &str = env!("CARGO_PKG_VERSION");
+/// The repos are moving to the Nimloft organisation. GitHub then redirects to them and answers with
+/// Nimloft's links, so links under either owner count as Sleekmeeter's own.
+const NEW_OWNER: &str = "Nimloft";
+
+/// A repo's address under its current owner and under Nimloft.
+fn repo_names(repo: &str) -> [String; 2] {
+    let name = repo.rsplit('/').next().unwrap_or(repo);
+    [repo.to_string(), format!("{NEW_OWNER}/{name}")]
+}
 
 #[derive(PartialEq, Eq, PartialOrd, Ord)]
 enum Ident {
@@ -164,10 +173,11 @@ fn web_releases(repo: &str, all: bool) -> Result<Vec<Value>, String> {
 
 /// The tag in a `https://github.com/{repo}/releases/tag/{tag}` link.
 fn tag_from_url(repo: &str, url: &str) -> Option<String> {
-    let prefix = format!("https://github.com/{repo}/releases/tag/").to_lowercase();
-    if !url.to_lowercase().starts_with(&prefix) {
-        return None;
-    }
+    let lower = url.to_lowercase();
+    let prefix = repo_names(repo)
+        .into_iter()
+        .map(|r| format!("https://github.com/{r}/releases/tag/").to_lowercase())
+        .find(|prefix| lower.starts_with(prefix))?;
     let tag = url[prefix.len()..].split(['?', '#', '/', '"']).next()?;
     (!tag.is_empty()).then(|| tag.to_string())
 }
@@ -225,6 +235,7 @@ fn ours(url: &str, tail: &str) -> bool {
     let url = url.to_lowercase();
     [REPO, BETA_REPO]
         .iter()
+        .flat_map(|r| repo_names(r))
         .any(|r| url.starts_with(&format!("https://github.com/{r}/{tail}").to_lowercase()))
 }
 
@@ -709,6 +720,16 @@ mod tests {
             "https://github.com/someone/else/releases/download/v1/x.exe",
             "releases/download/"
         ));
+        // After the move to Nimloft, GitHub answers with the organisation's links.
+        assert!(ours(
+            "https://github.com/Nimloft/SleekMeeter/releases/download/v0.26.0/x.exe",
+            "releases/download/"
+        ));
+        assert!(ours("https://github.com/nimloft/sleekmeeter-beta/releases/tag/v0.26.0-beta.1", ""));
+        assert!(!ours(
+            "https://github.com/Nimloft/Afterclip/releases/download/v1/x.exe",
+            "releases/download/"
+        ));
     }
 
     #[test]
@@ -724,6 +745,13 @@ mod tests {
                 "https://github.com/minimalhandle/SleekMeeter/releases/tag/v0.17.0"
             ),
             Some("v0.17.0".into())
+        );
+        assert_eq!(
+            tag_from_url(
+                BETA_REPO,
+                "https://github.com/Nimloft/SleekMeeter-beta/releases/tag/v0.26.0-beta.1"
+            ),
+            Some("v0.26.0-beta.1".into())
         );
         // /releases/latest with no release stays on the list page.
         assert_eq!(
