@@ -286,7 +286,11 @@
     onMicEngine(cb) { return this.listen("mic-engine", (e) => cb(e.payload)); }
     onSoundFx(cb) { return this.listen("sound-fx", (e) => cb(e.payload)); }
     onAutoUpmix(cb) { return this.listen("auto-upmix", (e) => cb(e.payload)); }
-    vstScan() { return this.invoke("vst_scan"); }
+    async vstScan(onInterrupted) {
+      const [effects, warning] = await this.invoke("vst_scan");
+      if (warning) onInterrupted?.(warning);
+      return effects;
+    }
     vstBrowse() { return this.invoke("vst_browse"); }
     vstPickFolder() { return this.invoke("vst_pick_folder"); }
     vstEditor(id) { return this.invoke("vst_editor", { id }); }

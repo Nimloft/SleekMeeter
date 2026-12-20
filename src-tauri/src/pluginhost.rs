@@ -404,8 +404,92 @@ fn record_crash(loading: Option<String>) {
 
 /// `folders`: the user's own plugin folders, searched as well as the usual ones.
 pub fn scan(folders: Vec<String>) -> Result<Vec<Value>, String> {
-    let v = request(json!({ "cmd": "scan", "folders": folders }), Duration::from_secs(180))?;
-    Ok(v.as_array().cloned().unwrap_or_default())
+    scan_report(folders).map(|(effects, _)| effects)
+}
+
+pub fn scan_report(folders: Vec<String>) -> Result<(Vec<Value>, Option<String>), String> {
+    // Each file gets its own deadline. A large collection can take several minutes.
+    collect_effects(crate::vst::scan_files(&folders), |path| {
+        request(json!({ "cmd": "scanFile", "path": path }), Duration::from_secs(65))
+    })
+}
+
+fn collect_effects(
+    files: Vec<std::path::PathBuf>,
+    mut probe: impl FnMut(&std::path::Path) -> Result<Value, String>,
+) -> Result<(Vec<Value>, Option<String>), String> {
+    let mut effects = Vec::new();
+    let mut interrupted = None;
+    let mut first_failure = None;
+    for path in files {
+        let reply = match probe(&path) {
+            Ok(reply) => reply,
+            Err(error) => {
+                let message = format!("{}: {error}", path.display());
+                log_warn!("Plugins: scan interrupted at {message}");
+                if effects.is_empty() {
+                    return Err(message);
+                }
+                interrupted = Some(message);
+                break;
+            }
+        };
+        match reply {
+            Value::Array(found) => effects.extend(found),
+            other => {
+                let error = other["loadError"].as_str().unwrap_or("Invalid plugin host response");
+                log_warn!("Plugins: {error}");
+                first_failure.get_or_insert_with(|| error.to_owned());
+            }
+        }
+    }
+    if effects.is_empty() {
+        if let Some(error) = first_failure {
+            return Err(error);
+        }
+    }
+    effects.sort_by_key(|v| v["name"].as_str().unwrap_or("").to_lowercase());
+    Ok((effects, interrupted))
+}
+
+#[cfg(test)]
+mod scan_tests {
+    use super::*;
+
+    #[test]
+    fn large_collection_keeps_effects_around_bad_files() {
+        let files = (0..500).map(|i| format!("{i}.vst3").into()).collect();
+        let (effects, warning) = collect_effects(files, |path| {
+            Ok(match path.to_str().unwrap() {
+                "12.vst3" => json!({"loadError":"bad file"}),
+                "13.vst3" => json!([]),
+                name => json!([{"name":name}]),
+            })
+        }).unwrap();
+        assert_eq!(effects.len(), 498);
+        assert!(warning.is_none());
+    }
+
+    #[test]
+    fn interrupted_scan_keeps_results_and_reports_file() {
+        let files = vec!["good.vst3".into(), "slow.vst3".into()];
+        let (effects, warning) = collect_effects(files, |path| {
+            if path.ends_with("slow.vst3") {
+                Err("timeout".into())
+            } else {
+                Ok(json!([{"name":"good"}]))
+            }
+        }).unwrap();
+        assert_eq!(effects.len(), 1);
+        assert_eq!(warning.as_deref(), Some("slow.vst3: timeout"));
+    }
+
+    #[test]
+    fn failed_scan_is_distinct_from_empty_folder() {
+        assert!(collect_effects(vec![], |_| unreachable!()).unwrap().0.is_empty());
+        let result = collect_effects(vec!["bad.vst3".into()], |_| Ok(json!({"loadError":"bad file"})));
+        assert_eq!(result.unwrap_err(), "bad file");
+    }
 }
 
 pub fn describe(path: String) -> Result<Vec<Value>, String> {
@@ -593,8 +677,7 @@ pub fn child_main(parent: u32) -> ! {
                     crate::vst::sync(w, rate);
                     Ok(crate::vst::status())
                 }
-                "scan" => crate::vst::scan(&serde_json::from_value::<Vec<String>>(req["folders"].clone()).unwrap_or_default())
-                    .map(Value::from),
+                "scanFile" => crate::vst::scan_file(s("path")),
                 "describe" => crate::vst::describe(s("path")).map(Value::from),
                 "editor" => crate::vst::open_editor(s("plugin")).map(|_| Value::Null),
                 "getState" => crate::vst::get_state(s("plugin")),

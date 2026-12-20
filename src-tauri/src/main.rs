@@ -3052,9 +3052,9 @@ pub(crate) fn vst_folders(app: &AppHandle) -> Vec<String> {
 
 /// Every VST3 effect in the usual folders and the user's own, for Settings → Mic clean-up → Add a plugin.
 #[tauri::command]
-async fn vst_scan(app: AppHandle) -> Result<Vec<Value>, String> {
+async fn vst_scan(app: AppHandle) -> Result<(Vec<Value>, Option<String>), String> {
     let folders = vst_folders(&app);
-    tauri::async_runtime::spawn_blocking(move || pluginhost::scan(folders))
+    tauri::async_runtime::spawn_blocking(move || pluginhost::scan_report(folders))
         .await
         .map_err(|e| e.to_string())?
 }

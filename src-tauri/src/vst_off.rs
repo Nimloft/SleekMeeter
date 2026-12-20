@@ -18,8 +18,11 @@ pub fn process(_buf: &mut [f32]) {}
 pub fn status() -> Value {
     json!({})
 }
-pub fn scan(_extra: &[String]) -> Result<Vec<Value>, String> {
-    Ok(Vec::new())
+pub fn scan_files(_extra: &[String]) -> Vec<std::path::PathBuf> {
+    Vec::new()
+}
+pub fn scan_file(path: String) -> Result<Value, String> {
+    describe(path).map(Value::from)
 }
 pub fn describe(_path: String) -> Result<Vec<Value>, String> {
     Err("VST3 plugins only work on Windows".into())

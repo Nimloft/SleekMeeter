@@ -374,9 +374,17 @@ $("#vstAdd").addEventListener("click", async () => {
   const pick = $("#vstPick"), sel = $("#vstChoice"), btn = $("#vstAdd");
   if (!pick.hidden) { pick.hidden = true; return; }
   btn.disabled = true; btn.textContent = "Looking for plugins…";
-  try { vstFound = await engine.vstScan(); } catch (e) { fail(e); vstFound = []; }
-  btn.disabled = false; btn.textContent = "Add a plugin…";
   sel.textContent = "";
+  try {
+    vstFound = await engine.vstScan(fail);
+  } catch (e) {
+    vstFound = [];
+    fail(e);
+    return;
+  } finally {
+    btn.disabled = false;
+    btn.textContent = "Add a plugin…";
+  }
   if (!vstFound.length) {
     toast((settings.vstFolders || []).length
       ? "No VST3 effects in the usual folders or yours. Use Browse to pick one."
