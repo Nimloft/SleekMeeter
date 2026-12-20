@@ -26,6 +26,7 @@ await Promise.all([
   copy(path.join(currentSite, 'img', 'mix.webp'), 'assets/mix.webp'),
   copy(path.join(currentSite, 'media', 'apps.webp'), 'assets/apps.webp'),
   copy(path.join(currentSite, 'media', 'showcase-web.mp4'), 'assets/showcase.mp4'),
+  copy(path.join(currentSite, 'media', 'showcase.vtt'), 'assets/showcase.vtt'),
   copy(path.join(currentSite, 'media', 'showcase.webp'), 'assets/showcase.webp'),
   copy(path.join(repository, 'LICENSE'), 'LICENSE'),
   copy(path.join(source, '_headers'), '_headers'), // Cloudflare Pages headers
@@ -75,6 +76,7 @@ if (process.argv.includes('--serve')) {
     '.svg': 'image/svg+xml',
     '.png': 'image/png',
     '.webp': 'image/webp',
+    '.vtt': 'text/vtt; charset=utf-8',
     '.mp4': 'video/mp4',
     '.woff': 'font/woff',
     '.woff2': 'font/woff2',

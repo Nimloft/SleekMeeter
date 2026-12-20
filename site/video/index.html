@@ -12,8 +12,8 @@
 html,body{margin:0;height:100%;background:#000;overflow:hidden}
 canvas{position:fixed;inset:0;width:100vw;height:100vh;display:block}
 .layer{position:fixed;inset:0;pointer-events:none}
-#caption{position:fixed;left:7.2vw;bottom:13vh;font:600 3.1vw/1.12 Instrument,sans-serif;letter-spacing:-.02em;color:#f4f5f7;white-space:pre-line;opacity:0;text-shadow:0 0 2vw #000a}
-#caption .dim{color:#8d9199}
+#caption{position:fixed;left:4vw;bottom:12vh;font:600 2.62vw/1.12 Instrument,sans-serif;letter-spacing:-.02em;color:#f4f5f7;white-space:pre-line;opacity:0;text-shadow:0 0 2vw #000a}
+#caption .dim{color:#d0d5df}
 #end{position:fixed;left:57vw;top:50vh;transform:translateY(-50%);opacity:0;color:#f4f5f7;font-family:Instrument,sans-serif}
 #end .lockup{display:flex;align-items:center;gap:1.3vw}
 #end svg{width:5vw;height:5vw;flex:none}
@@ -27,22 +27,36 @@ canvas{position:fixed;inset:0;width:100vw;height:100vh;display:block}
 #also .row{display:flex;align-items:center;gap:1vw;margin-top:1vw;font:500 1.2vw/1.45 Instrument,sans-serif;color:#9a9ea8}
 #also .row svg{width:2.9vw;height:2.9vw}
 #also b{font-weight:600;font-size:1.5vw;color:#f4f5f7}
-#scrim{background:radial-gradient(ellipse 62% 70% at 12% 92%,#000d 0,#0008 45%,transparent 100%);opacity:0}
+#scrim{background:radial-gradient(ellipse 36% 45% at 9% 92%,#03060afa 0,#03060acc 45%,transparent 100%);opacity:0}
 #fade{background:#000;opacity:1}
+
+#lesson{background:linear-gradient(90deg,#090d15 0%,#090d15 32%,#090d15ed 37%,transparent 53%);color:#fafafa;font:500 1.85vw/1.35 Instrument,sans-serif}
+#lesson article{position:absolute;left:5vw;width:32vw;top:17vh}
+#lesson small{display:block;color:#ff906f;font:600 1.25vw Instrument;letter-spacing:.13em;text-transform:uppercase}
+#lesson h1{font:600 3.65vw/1.04 Instrument;letter-spacing:-.04em;margin:1.55vw 0}
+#lesson p{margin:0;color:#d0d5df;height:9.6vw;max-width:30.5vw}
+#lesson .row{width:29vw;margin-bottom:1.5vw;font-size:1.5vw}
+#lesson b{float:right;color:#85e7da;font-weight:600;font-variant-numeric:tabular-nums}
+#lesson i{display:block;background:#2c3442;border-radius:1vw;margin-top:.55vw;overflow:hidden}
+#lesson em{display:block;height:.38vw;background:currentColor}
+#music-credit{margin-top:1.55vw;font:500 1.12vw/1.45 Instrument,sans-serif;color:#c4cbd7}
+#music-credit strong{color:#fff;font-weight:600}
 </style>
 </head>
 <body>
 <canvas id="c"></canvas>
 <div id="scrim" class="layer"></div>
 <div id="caption"></div>
+<div id="lesson" class="layer"></div>
 <div id="end">
   <div class="lockup">
     <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40"><rect width="40" height="40" rx="9" fill="#20211e"/><path d="M10 11v18m10-18v18m10-18v18" stroke="#5d5e53" stroke-width="4" stroke-linecap="round"/><path d="M10 20v9m10-16v16m10-12v12" stroke="#ff6947" stroke-width="4" stroke-linecap="round"/></svg>
     <div class="name">Sleekmeeter</div>
   </div>
-  <div class="tag">A modern face for Voicemeeter.<br>On your desktop and your Stream Deck.</div>
+  <div class="tag">Control Voicemeeter from Stream Deck.<br>Connect with Sleekmeeter Remote.</div>
   <div class="meta">Free · Open source · Windows</div>
   <div class="url">sleekmeeter.app</div>
+  <div id="music-credit"><strong>The Riot Act</strong> by Nihilore · Last Refuge<br>Excerpt mixed · Cover resized · CC BY 4.0<br>creativecommons.org/licenses/by/4.0/</div>
   <div id="also">
     <div class="meta">Also from us</div>
     <div class="row">
