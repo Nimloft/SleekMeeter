@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.24.0-beta.7
+This test version keeps 4.1 and 5.1 films without a center channel playing as they are with auto upmix, and updates now come from Sleekmeeter's new home on GitHub, [Nimloft](https://github.com/Nimloft).
+
+- **Updates from Nimloft:** Sleekmeeter is now published by Nimloft, and its releases and test versions live at [github.com/Nimloft/SleekMeeter](https://github.com/Nimloft/SleekMeeter) and [github.com/Nimloft/SleekMeeter-beta](https://github.com/Nimloft/SleekMeeter-beta). Sleekmeeter checks for updates there. Old links to the previous address still work.
+- Fixed: with auto upmix on, a film in 4.1 (5.1 without a center channel) switched the output to the up mix whenever its rear speakers were quiet for 8 seconds, for example during dialogue, and back to **Normal** when they played again. Once the center or a surround channel has played, the output now stays on **Normal** until the input pauses for a few seconds, then goes back to the up mix after 8 seconds of stereo. If stereo plays for 10 minutes without a pause, the up mix comes back anyway. ([#8](https://github.com/Nimloft/SleekMeeter/issues/8))
+
 ## 0.24.0-beta.6
 This test version lets you switch auto upmix and an output's bus mode from a shortcut, MIDI, Twitch chat, your phone or a Stream Deck key, and scenes now keep them. It's the last test version before 0.24.0. It comes with Stream Deck plugin 0.24.0.2.
 
