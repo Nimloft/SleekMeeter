@@ -9,7 +9,7 @@ function inline(text) {
   let html = escape(text).replace(/`([^`]+)`/g, (_, inner) => `\u0000${code.push(inner) - 1}\u0000`);
   html = html
     .replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, (_, label, url) => {
-      const absolute = url.replace(/^(?:\.\.?\/)+/, 'https://github.com/minimalhandle/SleekMeeter/blob/main/');
+      const absolute = url.replace(/^(?:\.\.?\/)+/, 'https://github.com/Nimloft/SleekMeeter/blob/main/');
       return `<a href="${absolute}">${label}</a>`;
     })
     .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')

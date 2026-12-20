@@ -20,7 +20,7 @@ Set up once, in the Cloudflare dashboard under **Workers & Pages → Create → 
 
 | Setting | Value |
 | --- | --- |
-| Repository | `minimalhandle/SleekMeeter`, production branch `main` |
+| Repository | `Nimloft/SleekMeeter`, production branch `main` |
 | Framework preset | None |
 | Root directory | `site` |
 | Build command | `node build.mjs` |

@@ -173,7 +173,7 @@ async function offerWhatsNew() {
   await new Promise((done) => whatsNewDlg.addEventListener("close", done, { once: true }));
 }
 $("#whatsNewOk").addEventListener("click", () => whatsNewDlg.close());
-$("#whatsNewAll").addEventListener("click", () => engine.openRelease("https://github.com/minimalhandle/SleekMeeter/blob/main/CHANGELOG.md").catch(() => {}));
+$("#whatsNewAll").addEventListener("click", () => engine.openRelease("https://github.com/Nimloft/SleekMeeter/blob/main/CHANGELOG.md").catch(() => {}));
 $("#whatsNewBtn").addEventListener("click", async () => {
   try {
     const info = await engine.whatsNew(true);

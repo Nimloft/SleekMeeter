@@ -47,8 +47,8 @@ async function buildHomepage() {
   const page = template
     .replace('{{RELEASE_BADGE}}', beta ? ' <span class="new-tag">TEST VERSION</span>' : '')
     .replace('{{RELEASE_DOWNLOAD}}', beta
-      ? 'Try it through <strong>Settings → Updates → Also offer test versions</strong>, or download it from the <a href="https://github.com/minimalhandle/SleekMeeter-beta/releases">test versions page</a>.'
-      : 'See the <a href="https://github.com/minimalhandle/SleekMeeter/releases/latest">latest Windows release</a>.');
+      ? 'Try it through <strong>Settings → Updates → Also offer test versions</strong>, or download it from the <a href="https://github.com/Nimloft/SleekMeeter-beta/releases">test versions page</a>.'
+      : 'See the <a href="https://github.com/Nimloft/SleekMeeter/releases/latest">latest Windows release</a>.');
   await mkdir(output, { recursive: true });
   await writeFile(path.join(output, 'index.html'), page);
 }

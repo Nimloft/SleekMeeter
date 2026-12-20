@@ -60,9 +60,9 @@ Installed copies keep settings, scenes and logs in `%APPDATA%\Sleekmeeter`, so u
 ## Learn more
 
 - **[sleekmeeter.app](https://sleekmeeter.app):** the website, with a mixer you can try in your browser, the themes and a searchable feature list.
-- **[The full guide](https://github.com/minimalhandle/SleekMeeter/blob/main/docs/GUIDE.md):** every feature and where to find it.
+- **[The full guide](https://github.com/Nimloft/SleekMeeter/blob/main/docs/GUIDE.md):** every feature and where to find it.
 - **[Changelog](https://sleekmeeter.app/changelog/):** what changed in each version (also in [CHANGELOG.md](CHANGELOG.md)).
-- **[Test versions](https://github.com/minimalhandle/SleekMeeter-beta/releases):** tick **Settings → System & backup → Updates → Also offer test versions** to get them through the update button.
+- **[Test versions](https://github.com/Nimloft/SleekMeeter-beta/releases):** tick **Settings → System & backup → Updates → Also offer test versions** to get them through the update button.
 - **[Developing](docs/DEVELOPING.md):** build it, test it, and how it works.
 
 ## Privacy
@@ -71,7 +71,7 @@ Sleekmeeter asks once whether you'd like to be counted as a user. If you say yes
 
 ## Reporting a problem
 
-In **Check my setup**, choose **Copy audio report**, then open an [issue](https://github.com/minimalhandle/SleekMeeter/issues) with the report and `sleekmeeter.log` (**Settings → System & backup → About → Open log file**).
+In **Check my setup**, choose **Copy audio report**, then open an [issue](https://github.com/Nimloft/SleekMeeter/issues) with the report and `sleekmeeter.log` (**Settings → System & backup → About → Open log file**).
 
 ## Support Sleekmeeter
 

@@ -1,4 +1,4 @@
-# Publishes the build in dist\release as a test version (beta) to minimalhandle/SleekMeeter-beta.
+# Publishes the build in dist\release as a test version (beta) to Nimloft/SleekMeeter-beta.
 # Only copies of Sleekmeeter with Settings -> Updates -> "Also offer test versions" turned on look
 # there, so nobody else is offered it. The release notes are the top section of CHANGELOG.md.
 # Run from the repo root after `npm run package`:  powershell -File scripts\publish-beta.ps1
@@ -7,7 +7,7 @@
 $ErrorActionPreference = 'Continue'
 $root = Split-Path $PSScriptRoot -Parent
 Set-Location $root
-$repo = 'minimalhandle/SleekMeeter-beta'
+$repo = 'Nimloft/SleekMeeter-beta'
 $ver = (Get-Content package.json | ConvertFrom-Json).version
 $files = @("Sleekmeeter-$ver-setup.exe", "Sleekmeeter-$ver-portable.zip") | ForEach-Object { Join-Path 'dist\release' $_ }
 foreach ($f in $files) { if (-not (Test-Path $f)) { throw "Missing $f. Run npm run package first." } }

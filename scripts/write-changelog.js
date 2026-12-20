@@ -20,8 +20,8 @@ const path = require('node:path');
 
 const root = path.join(__dirname, '..');
 const changelogPath = path.join(root, 'CHANGELOG.md');
-const REPO = 'minimalhandle/SleekMeeter';
-const BETA_REPO = 'minimalhandle/SleekMeeter-beta';
+const REPO = 'Nimloft/SleekMeeter';
+const BETA_REPO = 'Nimloft/SleekMeeter-beta';
 const MODEL = 'claude-opus-5-5';
 // Not user-facing, or generated: left out of the diff Claude reads.
 const EXCLUDE = ['package-lock.json', 'src-tauri/Cargo.lock', 'CHANGELOG.md', 'src-tauri/icons', 'streamdeck/icons', 'site', 'docs', '.github', '*.streamDeckPlugin', '*.streamDeckIconPack'];

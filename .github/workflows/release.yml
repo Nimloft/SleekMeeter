@@ -1,5 +1,5 @@
 # Builds a release when a version tag is pushed, and leaves it as a draft on GitHub to read over and publish.
-# A version with a dash (0.22.0-beta.6) is a test version and goes to minimalhandle/SleekMeeter-beta, where
+# A version with a dash (0.22.0-beta.6) is a test version and goes to Nimloft/SleekMeeter-beta, where
 # only copies with Settings → Updates → Also offer test versions look. Any other version goes here.
 #
 #   1. Set the version in package.json, src-tauri/tauri.conf.json and src-tauri/Cargo.toml. Commit to main
@@ -15,8 +15,10 @@
 # Under it, add the secrets:
 #   CLAUDE_CODE_OAUTH_TOKEN  from running `claude setup-token`: Claude Code writes the patch notes on your
 #                            Claude subscription (scripts/write-changelog.js).
-#   BETA_RELEASE_TOKEN       a fine-grained personal access token for only minimalhandle/SleekMeeter-beta,
-#                            with Contents: Read and write. This run's own token can't touch another repo.
+#   BETA_RELEASE_TOKEN       a fine-grained personal access token for only Nimloft/SleekMeeter-beta,
+#                            with Contents: Read and write. Its resource owner must be Nimloft: a token
+#                            owned by a personal account can't reach the organisation's repos. This run's
+#                            own token can't touch another repo.
 name: Release
 
 on:
@@ -118,7 +120,7 @@ jobs:
           $files = (Get-ChildItem release).FullName
           if ($env:TEST_VERSION -eq 'true') {
             # The beta repo holds only releases; the tag is made there on its own main when you publish.
-            gh release create $env:GITHUB_REF_NAME --repo minimalhandle/SleekMeeter-beta --draft --target main --title "Sleekmeeter $env:VERSION (test version)" --notes-file $notes $files
+            gh release create $env:GITHUB_REF_NAME --repo Nimloft/SleekMeeter-beta --draft --target main --title "Sleekmeeter $env:VERSION (test version)" --notes-file $notes $files
           } else {
             gh release create $env:GITHUB_REF_NAME --draft --verify-tag --title "Sleekmeeter $env:VERSION" --notes-file $notes $files
           }

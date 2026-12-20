@@ -650,7 +650,7 @@
     checkUpdate() {
       const newer = /[?&]update\b/.test(location.search);
       return Promise.resolve({ current: "0.4.0", latest: newer ? "0.4.1" : "0.4.0", newer,
-        url: "https://github.com/minimalhandle/SleekMeeter/releases/tag/v0.4.1", canInstall: true });
+        url: "https://github.com/Nimloft/SleekMeeter/releases/tag/v0.4.1", canInstall: true });
     }
     openRelease() { return Promise.resolve(); }
     // Preview the offer with ?streamdeck=install, update or getApp in the address.

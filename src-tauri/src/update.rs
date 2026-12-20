@@ -10,19 +10,19 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
 use tauri::{AppHandle, Emitter, Manager};
 
-pub const REPO: &str = "minimalhandle/SleekMeeter";
+pub const REPO: &str = "Nimloft/SleekMeeter";
 /// Test versions for people who opted in (Settings → Updates → Also offer test versions).
 /// Only copies with that setting look here, so nobody else is ever offered these.
-pub const BETA_REPO: &str = "minimalhandle/SleekMeeter-beta";
+pub const BETA_REPO: &str = "Nimloft/SleekMeeter-beta";
 pub const CURRENT: &str = env!("CARGO_PKG_VERSION");
-/// The repos are moving to the Nimloft organisation. GitHub then redirects to them and answers with
-/// Nimloft's links, so links under either owner count as Sleekmeeter's own.
-const NEW_OWNER: &str = "Nimloft";
+/// The repos' owner before they moved to the Nimloft organisation. GitHub redirects the old
+/// addresses, and links under it still count as Sleekmeeter's own.
+const OLD_OWNER: &str = "minimalhandle";
 
-/// A repo's address under its current owner and under Nimloft.
+/// A repo's address under Nimloft and under its old owner.
 fn repo_names(repo: &str) -> [String; 2] {
     let name = repo.rsplit('/').next().unwrap_or(repo);
-    [repo.to_string(), format!("{NEW_OWNER}/{name}")]
+    [repo.to_string(), format!("{OLD_OWNER}/{name}")]
 }
 
 #[derive(PartialEq, Eq, PartialOrd, Ord)]
@@ -720,7 +720,7 @@ mod tests {
             "https://github.com/someone/else/releases/download/v1/x.exe",
             "releases/download/"
         ));
-        // After the move to Nimloft, GitHub answers with the organisation's links.
+        // The repos' home since 0.24.0-beta.7.
         assert!(ours(
             "https://github.com/Nimloft/SleekMeeter/releases/download/v0.26.0/x.exe",
             "releases/download/"
