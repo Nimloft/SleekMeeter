@@ -39,7 +39,11 @@ See the [changelog](https://sleekmeeter.app/changelog/) for everything in each v
 
 ## Stream Deck
 
-![The Sleekmeeter plugin on a Stream Deck +, with live keys, album art and four dials](docs/screenshots/streamdeck-deck.png)
+[![Watch Sleekmeeter mute the mic and adjust music on Stream Deck +](docs/screenshots/stream-deck-preview.webp)](https://sleekmeeter.app/assets/showcase.mp4?v=riot-act)
+
+[▶ Watch the full demo with sound · 1:10](https://sleekmeeter.app/assets/showcase.mp4?v=riot-act)
+
+<sub>Music and cover art from [Last Refuge](https://archive.org/details/nihilore-last-refuge) by Nihilore · “The Riot Act” (excerpt mixed, cover resized) · [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)</sub>
 
 The Sleekmeeter plugin turns the **Stream Deck +** dials into channel faders (turn for the level, press to mute) that also show what's playing, with album art. Its keys mute channels, switch routes, load scenes, play sounds, start Be right back, save a replay and more, and light up to match. Sleekmeeter offers to install the plugin when it finds the Stream Deck app (**Settings → Controls & remote → Stream Deck**), along with a ready-made Stream Deck + profile. An icon pack adds 425 matching icons for your other keys. The [plugin's readme](streamdeck/README.md) has the steps.
 
