@@ -1,4 +1,4 @@
-# Sleekmeeter
+# <img src="site/assets/mark.svg" width="38" height="38" align="absmiddle" alt=""> Sleekmeeter
 
 A modern face for Voicemeeter Standard, Banana and Potato. Voicemeeter keeps doing the audio; Sleekmeeter gives it a mixer that's pleasant to use, cleans up your mic, and fixes the things that usually go wrong, through the official Voicemeeter Remote API.
 
