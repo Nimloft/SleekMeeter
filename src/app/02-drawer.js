@@ -299,11 +299,17 @@ function buildDrawerBody() {
     rangeField(pos, { id: "fPan", label: "Pan", param: "Pan_x", min: -0.5, max: 0.5, step: 0.01, center: 0, reset: 0,
       format: (v) => (Math.abs(v) < 0.005 ? "C" : (v < 0 ? "L " : "R ") + Math.round(Math.abs(v) * 200)) });
     const dyn = section("Dynamics");
+    // Potato's compressor and gate dialogs set them with the knob left at 0, so the slider reads 0
+    // while they work. A note says so, as moving the slider replaces what the dialog set.
+    const dynNote = (id) => dyn.appendChild(Object.assign(document.createElement("p"), { id, className: "hint", hidden: true }));
     rangeField(dyn, { id: "fComp", label: "Compressor", param: "Comp", min: 0, max: 10, step: 0.1, reset: 0, format: (v) => v.toFixed(1) });
+    dynNote("fCompNote");
     rangeField(dyn, { id: "fGate", label: "Gate", param: "Gate", min: 0, max: 10, step: 0.1, reset: 0, format: (v) => v.toFixed(1) });
-    // Voicemeeter's input limiter (Banana and Potato): at +12 dB it's off.
+    dynNote("fGateNote");
+    // Voicemeeter's input limiter (Banana and Potato): at +12 dB it's off. Step 0.1, as Voicemeeter
+    // stores it: a coarser step would snap the slider and its readout off the real value.
     if (ch.data && ch.data.limit != null) {
-      rangeField(dyn, { id: "fLimit", label: "Limiter", param: "Limit", min: -40, max: 12, step: 0.5, reset: 12,
+      rangeField(dyn, { id: "fLimit", label: "Limiter", param: "Limit", min: -40, max: 12, step: 0.1, reset: 12,
         format: (v) => (v >= 12 ? "Off" : fmtDb(v) + " dB") });
     }
     // Potato's gain layers: this input's own level on each output.
@@ -489,6 +495,20 @@ function renderDrawerValues() {
     inp.value = v;
     inp._paint();
   });
+  const dynNote = (id, text) => {
+    const p = $(`#${id}`);
+    if (!p) return;
+    p.hidden = !text;
+    // Compared with the English it was given: once translated, its text is another language.
+    if (text && p.dataset.text !== text) p.textContent = p.dataset.text = text;
+  };
+  // Potato's knob k presets ratio 1 + 0.3k and gate threshold −50 + 3k (−60, off, at 0). When the
+  // dialog has changed them since, the slider doesn't say how they're set: the note does.
+  const gateFromKnob = d.gate > 0 ? -50 + 3 * d.gate : -60;
+  dynNote("fCompNote", d.compRatio != null && Math.abs(1 + 0.3 * (d.comp || 0) - d.compRatio) > 0.05 &&
+    `Set in Voicemeeter's compressor settings: ratio ${d.compRatio}:1. Moving the slider replaces it.`);
+  dynNote("fGateNote", d.gateThreshold != null && Math.abs(gateFromKnob - d.gateThreshold) > 0.5 &&
+    `Set in Voicemeeter's gate settings: threshold ${fxDb(d.gateThreshold)} dB. Moving the slider replaces it.`);
   const mode = $("#busMode");
   if (mode && document.activeElement !== mode) mode.value = d.mode || "normal";
   drawerBody.querySelectorAll(".drawer-sources [data-source]").forEach((b) => {

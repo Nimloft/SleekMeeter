@@ -788,7 +788,16 @@ impl Api {
                     "b": b,
                     "pan": round(self.get_float(&p("Pan_x"))),
                     "comp": round(self.get_float(&p("Comp"))),
+                    // On Potato the knob only presets the ratio, which the compressor dialog changes
+                    // without moving the knob: the ratio says whether it compresses.
+                    "compRatio": if edition == 3 { self.get_float(&p("Comp.Ratio")).map(|v| (v * 100.0).round() / 100.0) } else { None },
                     "gate": round(self.get_float(&p("Gate"))),
+                    // The same for the gate's threshold: −60 dB is off.
+                    "gateThreshold": if edition == 3 { self.get_float(&p("Gate.Threshold")).map(|v| (v * 10.0).round() / 10.0) } else { None },
+                    // Potato's denoiser (its knob and the dialog's noise remover are one value, 0 when
+                    // it's bypassed here) and voice modeler.
+                    "denoiser": if edition == 3 && !self.get_bool(&p("Denoiser.Bypass")) { round(self.get_float(&p("Denoiser"))) } else { 0.0 },
+                    "voiceFx": edition == 3 && self.get_bool(&p("Pitch.On")),
                     "eq": eq,
                     "limit": self.get_float(&p("Limit")).map(|v| (v * 10.0).round() / 10.0),
                     "layers": if edition == 3 {

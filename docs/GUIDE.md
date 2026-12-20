@@ -203,7 +203,7 @@ While a channel's settings panel is open on the right, the mixer leaves room bes
 
 Small tags under a channel's name show everything that changes how it sounds, so you don't have to open Voicemeeter or the channel's settings to find out:
 
-- **Voicemeeter's own processing on inputs:** **Comp** (compressor), **Gate**, **Limiter** with its level, and **EQ** when a virtual input's bass, mid or treble knobs aren't at 0.
+- **Voicemeeter's own processing on inputs:** **Comp** (compressor), **Gate**, **Limiter** with its level, and **EQ** when a virtual input's bass, mid or treble knobs aren't at 0. On Potato also **Denoiser** (unless it's bypassed) and **Voice modeler**. On Potato, Comp and Gate follow the compressor's and gate's full settings, not just the knobs, and the channel's Sound tab says when those settings differ from what the knob shows.
 - **Sleekmeeter's mic clean-up:** **Clean-up**, **Echo removal**, **Level rider** and **VST** (with how many plugins are on).
 - **Sleekmeeter's EQ and volume, on inputs and outputs:** the **EQ preset** (for example **Footsteps**), **Steadier** or **Night mode**, and **Limit** with the volume limit's level.
 

@@ -328,8 +328,14 @@ function fxTags(ch) {
   const d = ch.data || {}, tags = [];
   const add = (text, title, open = "sound") => tags.push({ text, title, open });
   if (ch.kind === "strip") {
-    if (d.comp > 0) add("Comp", `Voicemeeter's compressor: ${d.comp.toFixed(1)}`);
-    if (d.gate > 0) add("Gate", `Voicemeeter's gate: ${d.gate.toFixed(1)}`);
+    // On Potato the knobs only preset the compressor's ratio and the gate's threshold, which its
+    // dialogs then change freely: those say whether they work. Elsewhere the knobs are all there is.
+    if (d.compRatio != null ? d.compRatio > 1 : d.comp > 0)
+      add("Comp", `Voicemeeter's compressor: ${d.compRatio != null ? `${d.compRatio}:1` : d.comp.toFixed(1)}`);
+    if (d.gateThreshold != null ? d.gateThreshold > -60 : d.gate > 0)
+      add("Gate", `Voicemeeter's gate: ${d.gateThreshold != null ? `${fxDb(d.gateThreshold)} dB` : d.gate.toFixed(1)}`);
+    if (d.denoiser > 0) add("Denoiser", `Voicemeeter's denoiser: ${d.denoiser.toFixed(1)}`);
+    if (d.voiceFx) add("Voice modeler", "Voicemeeter's voice modeler changes the pitch or tone");
     if (d.limit != null && d.limit < 12) add(`Limiter ${fxDb(d.limit)}`, `Voicemeeter's input limiter: ${fxDb(d.limit)} dB`);
     if ((d.eq || []).some((g) => Math.abs(g) >= 0.05)) add("EQ", "Voicemeeter's bass, mid and treble are changed");
     for (const c of settings.micFx?.chains || []) {
