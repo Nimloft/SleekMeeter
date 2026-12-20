@@ -7,6 +7,8 @@
 //   - A full release (0.22.0) covers everything since the previous full release, test versions included,
 //     for people who never installed them.
 // Anything already in this version's section is kept as hints, so nothing written by hand is lost.
+// If Claude can't write the notes (a usage limit, for example), that section is used as written instead;
+// with no section the script stops, as before.
 // It runs Claude Code with read-only tools, signed in with your Claude subscription: on GitHub the
 // workflow installs it and sets CLAUDE_CODE_CLI and CLAUDE_CODE_OAUTH_TOKEN; locally it uses `claude`.
 // It changes CHANGELOG.md only on disk.
@@ -182,33 +184,50 @@ async function write(releaseOut) {
   const since = at >= 0 ? others.slice(0, at) : [];
   const examples = others.slice(Math.max(at, 0)).filter((s) => !s.title.includes('test version')).slice(0, 3);
 
-  const commits = git('log', '--format=%h %s%n%b', `${previous}..HEAD`);
-  const diff = git('diff', '--no-color', '--find-renames', `${previous}..HEAD`, '--', '.', ...EXCLUDE.map((p) => `:(exclude)${p}`));
-  if (diff.length > MAX_DIFF_CHARS) throw new Error(`The diff from ${previous} is ${diff.length} characters, more than fits. Write this version's notes by hand.`);
+  const fromClaude = async () => {
+    const commits = git('log', '--format=%h %s%n%b', `${previous}..HEAD`);
+    const diff = git('diff', '--no-color', '--find-renames', `${previous}..HEAD`, '--', '.', ...EXCLUDE.map((p) => `:(exclude)${p}`));
+    if (diff.length > MAX_DIFF_CHARS) throw new Error(`The diff from ${previous} is ${diff.length} characters, more than fits.`);
 
-  const pages = (await githubApi(`https://api.github.com/repos/${test ? BETA_REPO : REPO}/releases?per_page=5`))
-    .filter((r) => !r.draft && r.body).slice(0, 2);
-  const show = (list) => list.map((s) => `## ${s.title}\n${s.body}`).join('\n\n');
+    const pages = (await githubApi(`https://api.github.com/repos/${test ? BETA_REPO : REPO}/releases?per_page=5`))
+      .filter((r) => !r.draft && r.body).slice(0, 2);
+    const show = (list) => list.map((s) => `## ${s.title}\n${s.body}`).join('\n\n');
 
-  const parts = [
-    `Version: ${version} (previous: ${previous})`,
-    `<earlier_patch_notes>\n${show(examples)}\n</earlier_patch_notes>`,
-    `<earlier_release_pages>\n${pages.map((r) => `### ${r.name}\n\n${r.body}`).join('\n\n---\n\n')}\n</earlier_release_pages>`,
-    test ? `<already_published>\n${show(since) || '(none)'}\n</already_published>` : `<test_version_notes>\n${show(since) || '(none)'}\n</test_version_notes>`,
-    `<developer_notes_for_this_version>\n${draft || '(none)'}\n</developer_notes_for_this_version>`,
-    `<commit_messages>\n${commits}\n</commit_messages>`,
-    `<diff>\n${diff}\n</diff>`,
-    (test ? TEST_TASK : FULL_TASK)(version, previous),
-  ];
+    const parts = [
+      `Version: ${version} (previous: ${previous})`,
+      `<earlier_patch_notes>\n${show(examples)}\n</earlier_patch_notes>`,
+      `<earlier_release_pages>\n${pages.map((r) => `### ${r.name}\n\n${r.body}`).join('\n\n---\n\n')}\n</earlier_release_pages>`,
+      test ? `<already_published>\n${show(since) || '(none)'}\n</already_published>` : `<test_version_notes>\n${show(since) || '(none)'}\n</test_version_notes>`,
+      `<developer_notes_for_this_version>\n${draft || '(none)'}\n</developer_notes_for_this_version>`,
+      `<commit_messages>\n${commits}\n</commit_messages>`,
+      `<diff>\n${diff}\n</diff>`,
+      (test ? TEST_TASK : FULL_TASK)(version, previous),
+    ];
 
-  console.log(`Sending ${diff.length} characters of diff and ${commits.split('\n').length} lines of commit messages`);
-  const notes = askClaude(INSTRUCTIONS, parts.join('\n\n'));
-  const count = notes.groups.reduce((n, g) => n + g.items.length, 0);
-  if (!count) throw new Error('Claude found no changes to write up. Nothing was written.');
+    console.log(`Sending ${diff.length} characters of diff and ${commits.split('\n').length} lines of commit messages`);
+    const notes = askClaude(INSTRUCTIONS, parts.join('\n\n'));
+    const count = notes.groups.reduce((n, g) => n + g.items.length, 0);
+    if (!count) throw new Error('Claude found no changes to write up.');
+    console.log(`CHANGELOG.md: ${count} items for ${version}`);
+    return render(notes);
+  };
 
-  const section = render(notes);
+  // If Claude can't write them (usage limit, no sign-in, a diff too big, GitHub down), the notes
+  // already in this version's section go out as written, so the release is still drafted.
+  let section;
+  try {
+    section = await fromClaude();
+  } catch (err) {
+    const why = String(err.message ?? err);
+    if (!draft) {
+      throw new Error(`${why}\nNo "## ${version}" section in CHANGELOG.md to use instead. Write one, commit it to main, then move the tag to that commit and push it again.`);
+    }
+    // On GitHub this shows as a warning on the run's summary page.
+    console.log(`${process.env.GITHUB_ACTIONS ? '::warning title=Patch notes as written::' : 'Warning: '}Claude couldn't write the patch notes (${why.split('\n')[0]}), so the "## ${version}" section in CHANGELOG.md is used as written.`);
+    section = draft;
+  }
+
   fs.writeFileSync(changelogPath, writeSection(changelog, version, section));
-  console.log(`CHANGELOG.md: ${count} items for ${version}`);
   if (releaseOut) fs.writeFileSync(releaseOut, releasePage(version, section));
 }
 

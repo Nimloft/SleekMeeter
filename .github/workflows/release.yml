@@ -4,7 +4,9 @@
 #
 #   1. Set the version in package.json, src-tauri/tauri.conf.json and src-tauri/Cargo.toml. Commit to main
 #      and push. A "## <version>" section in CHANGELOG.md is optional: Claude writes the patch notes from the
-#      diff since the last release, and keeps anything already in that section as hints.
+#      diff since the last release, and keeps anything already in that section as hints. If Claude can't
+#      (a usage limit, for example), that section goes out as written and the run shows a warning; with no
+#      section the run stops. For a big release, writing the section first is the safe choice.
 #   2. git tag v0.22.0-beta.6 && git push origin v0.22.0-beta.6
 #   3. When the run finishes, read over the draft (under Releases here, or in SleekMeeter-beta) and Publish.
 #      Nobody is offered the update until it's published.
@@ -74,7 +76,9 @@ jobs:
       - run: npm ci
 
       # Claude Code isn't one of Sleekmeeter's own dependencies, so it's installed beside the checkout.
+      # If installing it fails, the next step uses the notes already in CHANGELOG.md, if there are any.
       - name: Install Claude Code
+        continue-on-error: true
         shell: pwsh
         run: |
           $dir = Join-Path $env:RUNNER_TEMP 'claude-code'
