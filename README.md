@@ -20,12 +20,7 @@ A modern face for Voicemeeter Standard, Banana and Potato. Voicemeeter keeps doi
 
 **Mini mode and the tray volume panel:** one slim row per channel, with a meter, a fader and a mute button. Double-click the tray icon to open it right above the tray.
 
-<table>
-<tr>
-<td><img src="docs/screenshots/mini-neon.png" alt="Mini mode in the Neon theme" width="320"></td>
-<td><img src="docs/screenshots/mini-bubblegum.png" alt="Mini mode in the Bubblegum theme" width="320"></td>
-</tr>
-</table>
+<img src="docs/screenshots/mini-themes.png" alt="The tray volume panel in the Neon, Bubblegum and Holo themes, side by side, with the mic clean-up status at the bottom" width="100%">
 
 ## New in 0.24 (beta)
 
