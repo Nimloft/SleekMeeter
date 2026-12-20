@@ -1,9 +1,10 @@
 # Changelog
 
-## Unreleased
+## 0.24.0-beta.9
 You can now add your own VST3 folders. Large plugin collections have more time to scan, and the mixer shows more of Voicemeeter Potato's advanced sound settings.
 
 - **Plugin folders** are under **Settings → Microphone → Clean-up and plugins**. Choose **Add a folder…** to include it alongside the standard VST3 folders. **Add a plugin…** searches up to six levels deep in folders you add and lists each file only once if folders overlap. Mic chain preset and setup imports also look there to match your plugins. Sleekmeeter supports VST3 effects (`.vst3`) only.
+- **Rescan plugins** refreshes the list on demand, even while the picker is open. Opening **Add a plugin…** also scans each time. The log shows which folders were checked, how many VST3 files or bundles were found in each and how many effects the scan returned. Standard folders now get the same six levels of search as custom folders.
 - **More reliable VST3 scans.** Previously, the entire collection had 60 seconds to load. Each plugin now gets its own timeout. If the scan stops partway through, you can still choose from the effects it found, and a message identifies the file where it stopped. Setup imports now scan in the separate plugin host too.
 - **Clearer messages.** Notifications now appear above Settings and other dialogs. **Add a plugin…** used to hide scan errors behind a second message saying no effects were found. It now shows the error. If the scan finishes with no effects, the message stays up longer and suggests how to find a plugin.
 - **More processing tags on Potato.** Inputs now show **Denoiser** when active and **Voice modeler** when switched on. Bypassing the denoiser hides its tag.

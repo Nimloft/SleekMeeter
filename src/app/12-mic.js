@@ -370,20 +370,28 @@ function addPlugin(f) {
   toast(`${f.name} added to ${micName(CH(), micSel)}`);
   setTimeout(refreshMicFx, 1500);
 }
-$("#vstAdd").addEventListener("click", async () => {
+$("#vstAdd").addEventListener("click", () => scanPlugins(false));
+$("#vstRescan").addEventListener("click", () => scanPlugins(true));
+async function scanPlugins(force) {
   const pick = $("#vstPick"), sel = $("#vstChoice"), btn = $("#vstAdd");
-  if (!pick.hidden) { pick.hidden = true; return; }
-  btn.disabled = true; btn.textContent = "Looking for plugins…";
+  if (btn.disabled) return;
+  if (!force && !pick.hidden) { pick.hidden = true; return; }
+  pick.hidden = true;
+  const controls = [btn, $("#vstRescan"), $("#vstBrowse"), $("#vstFolderAdd"), ...$("#vstFolderList").querySelectorAll("button")];
+  const trigger = force ? $("#vstRescan") : btn;
+  controls.forEach(b => b.disabled = true);
+  trigger.textContent = "Looking for plugins…";
   sel.textContent = "";
   try {
+    if (saveTimer && !await saveNow()) return;
     vstFound = await engine.vstScan(fail);
   } catch (e) {
     vstFound = [];
     fail(e);
     return;
   } finally {
-    btn.disabled = false;
-    btn.textContent = "Add a plugin…";
+    controls.forEach(b => b.disabled = false);
+    trigger.textContent = force ? "Rescan plugins" : "Add a plugin…";
   }
   if (!vstFound.length) {
     toast((settings.vstFolders || []).length
@@ -394,7 +402,7 @@ $("#vstAdd").addEventListener("click", async () => {
   vstFound.forEach((f, i) => sel.appendChild(new Option(f.vendor ? `${f.name} (${f.vendor})` : f.name, String(i))));
   pick.hidden = false;
   sel.focus();
-});
+}
 $("#vstAddOk").addEventListener("click", () => {
   const f = (vstFound || [])[+$("#vstChoice").value];
   if (!f) return;
@@ -427,7 +435,7 @@ function renderVstFolders() {
     del.type = "button"; del.className = "btn icon"; del.title = "Remove";
     del.setAttribute("aria-label", `Remove ${f}`);
     del.innerHTML = svgIcon("M5 5l10 10M15 5L5 15");
-    del.addEventListener("click", () => { folders.splice(idx, 1); saveSettings(); renderVstFolders(); });
+    del.addEventListener("click", () => { folders.splice(idx, 1); $("#vstPick").hidden = true; saveSettings(); renderVstFolders(); });
     row.append(name, del);
     return row;
   }));

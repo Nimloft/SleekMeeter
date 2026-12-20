@@ -1138,6 +1138,8 @@ SleekI18n.add("fr", "Français", {
   "No usable speech": "Aucune parole exploitable",
   "No Voicemeeter virtual outputs were found. Turn on B1 or B2 for the channels you want to hear, and check that Voicemeeter is running.": "Aucune sortie virtuelle Voicemeeter trouvée. Activez B1 ou B2 sur les canaux à écouter, et vérifiez que Voicemeeter est lancé.",
   "No Voicemeeter virtual recording outputs are available.": "Aucune sortie d'enregistrement virtuelle Voicemeeter disponible.",
+  "Invalid plugin host response": "Réponse incorrecte de l’hôte de plugins",
+  "Rescan plugins": "Relancer la recherche de plugins",
   "Plugin folders": "Dossiers de plugins",
   "Add a plugin… looks in the usual VST3 folders. If you keep plugins somewhere else, add that folder here and it searches there too. Only VST3 plugins (.vst3) work, not older VST2 ones (.dll).": "Ajouter un plugin… cherche dans les dossiers VST3 habituels. Si vous rangez vos plugins ailleurs, ajoutez ce dossier ici et il y cherchera aussi. Seuls les plugins VST3 (.vst3) fonctionnent, pas les anciens VST2 (.dll).",
   "Add a folder…": "Ajouter un dossier…",

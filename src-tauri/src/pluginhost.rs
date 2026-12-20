@@ -449,6 +449,7 @@ fn collect_effects(
         }
     }
     effects.sort_by_key(|v| v["name"].as_str().unwrap_or("").to_lowercase());
+    log_info!("Plugins: scan returned {} effects, interrupted: {}", effects.len(), interrupted.is_some());
     Ok((effects, interrupted))
 }
 

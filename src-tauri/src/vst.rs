@@ -490,25 +490,24 @@ fn open_module(path: &Path) -> Result<Module, String> {
 }
 
 /// Where VST3 plugins are installed: for everyone, and for this user only.
-fn folders() -> Vec<PathBuf> {
+fn folders(common: Option<PathBuf>, local: Option<PathBuf>) -> Vec<PathBuf> {
     let mut v = Vec::new();
-    if let Some(c) = std::env::var_os("CommonProgramFiles") {
-        v.push(PathBuf::from(c).join("VST3"));
+    if let Some(c) = common {
+        v.push(c.join("VST3"));
     }
-    if let Some(l) = std::env::var_os("LOCALAPPDATA") {
-        v.push(
-            PathBuf::from(l)
-                .join("Programs")
-                .join("Common")
-                .join("VST3"),
-        );
+    if let Some(l) = local {
+        v.push(l.join("Programs").join("Common").join("VST3"));
     }
     v
 }
 
 fn find(dir: &Path, depth: u32, out: &mut Vec<PathBuf>) {
-    let Ok(rd) = std::fs::read_dir(dir) else {
-        return;
+    let rd = match std::fs::read_dir(dir) {
+        Ok(rd) => rd,
+        Err(e) => {
+            log_warn!("Plugins: cannot read {}: {e}", dir.display());
+            return;
+        }
     };
     for e in rd.flatten() {
         let p = e.path();
@@ -1282,12 +1281,20 @@ pub fn status() -> Value {
 
 /// Enumerate files without loading any plugin into the main process.
 pub fn scan_files(extra: &[String]) -> Vec<PathBuf> {
+    let common = std::env::var_os("CommonProgramFiles")
+        .map(PathBuf::from)
+        .or_else(|| std::env::var_os("ProgramFiles").map(|p| PathBuf::from(p).join("Common Files")));
+    let local = std::env::var_os("LOCALAPPDATA").map(PathBuf::from);
+    scan_roots(folders(common, local), extra)
+}
+
+fn scan_roots(defaults: Vec<PathBuf>, extra: &[String]) -> Vec<PathBuf> {
     let mut files = Vec::new();
-    for dir in folders() {
-        find(&dir, 3, &mut files);
-    }
-    for dir in extra {
-        find(Path::new(dir), 6, &mut files);
+    for dir in defaults.into_iter().chain(extra.iter().map(PathBuf::from)) {
+        log_info!("Plugins: scanning {}", dir.display());
+        let before = files.len();
+        find(&dir, 6, &mut files);
+        log_info!("Plugins: {} VST3 candidates in {}", files.len() - before, dir.display());
     }
     let mut seen = std::collections::HashSet::new();
     files.retain(|p| seen.insert(p.to_string_lossy().to_lowercase()));
@@ -1644,6 +1651,22 @@ mod win {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Set SLEEK_TEST_VST3 to a gain effect under a fixture's VST3 folder.
+    #[test]
+    #[ignore]
+    fn scans_default_folder_and_deduplicates_extra_folder() {
+        let plugin = PathBuf::from(std::env::var("SLEEK_TEST_VST3").unwrap());
+        let common = plugin.parent().unwrap().parent().unwrap();
+        let defaults = folders(Some(common.to_owned()), None);
+        let files = scan_roots(defaults.clone(), &[]);
+        assert!(files.contains(&plugin));
+        let extra = plugin.parent().unwrap().to_string_lossy().into_owned();
+        let files = scan_roots(defaults, &[extra]);
+        assert_eq!(files.iter().filter(|p| **p == plugin).count(), 1);
+        let result = scan_file(plugin.to_string_lossy().into_owned()).unwrap();
+        assert!(result[0]["name"].is_string(), "{result}");
+    }
 
     /// Needs a VST3 effect: `SLEEK_TEST_VST3=path\to\Plugin.vst3 cargo test vst -- --ignored`.
     /// Built for vst3's example gain plugin (stereo only, separate controller, parameter 0 = gain).

@@ -420,6 +420,7 @@ In **Portable chain preset**, export the selected mic's NVIDIA effect settings, 
 
 **Settings → Microphone → Clean-up and plugins** can also run your own VST3 effects on the mic, like an EQ, a de-esser, a compressor or a limiter, with no separate plugin host and no ASIO insert setup. **Add a plugin…** lists the effects installed in the usual VST3 folders (`C:\Program Files\Common Files\VST3`, and `%LOCALAPPDATA%\Programs\Common\VST3` for plugins installed just for you). If you keep plugins somewhere else, add that folder under **Plugin folders → Add a folder…** and Add a plugin… searches it too, including the folders inside it. **Browse for a .vst3 file…** picks a single plugin from anywhere. Only VST3 plugins (`.vst3`) work, not older VST2 ones (`.dll`).
 
+- Opening **Add a plugin…** starts a fresh search. Choose **Rescan plugins** under **Plugin folders** to repeat it while the list is open. There is no periodic background scan. The log lists the folders searched and the number of plugins found.
 - Plugins run top to bottom, after NVIDIA's clean-up if that's on. Use the arrows to reorder them, the tick to switch one off, and **Edit** to open its own window.
 - Each plugin's settings are saved as you change them and come back after a restart.
 - **Presets:** a plugin's **Presets** menu saves its current settings under a name, and loads them again, on any mic that has the same plugin.
