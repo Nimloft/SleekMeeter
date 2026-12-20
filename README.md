@@ -39,7 +39,7 @@ See the [changelog](https://sleekmeeter.app/changelog/) for everything in each v
 
 ## Stream Deck
 
-[![Watch the Sleekmeeter demo on Stream Deck +](docs/screenshots/stream-deck-demo.webp)](https://sleekmeeter.app/assets/showcase.mp4?v=riot-act)
+[![Watch the Sleekmeeter demo on Stream Deck +](docs/screenshots/stream-deck-play.webp)](https://sleekmeeter.app/assets/showcase.mp4?v=riot-act)
 
 [▶ Watch the full demo with sound · 1:10](https://sleekmeeter.app/assets/showcase.mp4?v=riot-act)
 
