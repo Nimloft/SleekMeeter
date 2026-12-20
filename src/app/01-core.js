@@ -324,6 +324,7 @@ function subTitle(ch, sub) {
 const FX_EQ_SHORT = { footsteps: "Footsteps", bass: "Bass boost", voice: "Voice clarity", bright: "Brighter", warm: "Warmer",
   night: "Late night", pops: "Fewer pops", esses: "Softer S", speech: "Fewer pops, softer S" };
 const fxDb = (v) => (v > 0 ? "+" : v < 0 ? "−" : "") + Math.abs(Math.round(v * 10) / 10);
+const fxRatio = (v) => `${Math.round(v * 100) / 100}:1`;
 function fxTags(ch) {
   const d = ch.data || {}, tags = [];
   const add = (text, title, open = "sound") => tags.push({ text, title, open });
@@ -331,7 +332,7 @@ function fxTags(ch) {
     // On Potato the knobs only preset the compressor's ratio and the gate's threshold, which its
     // dialogs then change freely: those say whether they work. Elsewhere the knobs are all there is.
     if (d.compRatio != null ? d.compRatio > 1 : d.comp > 0)
-      add("Comp", `Voicemeeter's compressor: ${d.compRatio != null ? `${d.compRatio}:1` : d.comp.toFixed(1)}`);
+      add("Comp", `Voicemeeter's compressor: ${d.compRatio != null ? fxRatio(d.compRatio) : d.comp.toFixed(1)}`);
     if (d.gateThreshold != null ? d.gateThreshold > -60 : d.gate > 0)
       add("Gate", `Voicemeeter's gate: ${d.gateThreshold != null ? `${fxDb(d.gateThreshold)} dB` : d.gate.toFixed(1)}`);
     if (d.denoiser > 0) add("Denoiser", `Voicemeeter's denoiser: ${d.denoiser.toFixed(1)}`);

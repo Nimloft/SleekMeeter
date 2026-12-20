@@ -1,6 +1,7 @@
 # Changelog
 
 ## 0.24.0-beta.10
+- On Potato, the Compressor and Gate sliders show **PRG** when advanced settings differ from the knobs. The note shows the actual ratio or threshold. Compressor ratios in notes and tag tooltips now show at most two decimal places, such as **3.03:1**.
 - Fixed a VST3 scan that could stop after a different number of effects each time. With no plugins on the mic, Sleekmeeter could shut down the plugin host during a scan. Scans now run separately from live mic effects. If a plugin crashes or times out, the scan skips that file and continues. The picker shows how many effects it found and how many files it skipped. Check the log for filenames.
 - Fixed a 404 when downloading a test version while GitHub's API was unavailable. The updater now gets beta installers and portable ZIPs from the beta repository even when the same tag appears in the main repository.
 
