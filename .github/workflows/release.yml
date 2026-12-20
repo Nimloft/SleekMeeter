@@ -111,6 +111,21 @@ jobs:
         with:
           subject-path: release/*
 
+      # Kept with the run for 14 days, so the release can still be drafted by hand if the next step
+      # fails, for example when BETA_RELEASE_TOKEN has expired or lost access to SleekMeeter-beta.
+      - name: Keep the release files with the run
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-files
+          path: release/*
+          retention-days: 14
+      - name: Keep the patch notes with the run
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-notes
+          path: ${{ runner.temp }}/release-notes.md
+          retention-days: 14
+
       - name: Draft the release
         shell: pwsh
         env:
