@@ -1382,6 +1382,10 @@
               <button class="btn primary" id="presetSaveOk" type="button">Save preset</button>
             </div>
             <div class="btn-row"><button class="btn" id="vstAdd" type="button">Add a plugin…</button><button class="btn" id="vstBrowse" type="button">Browse for a .vst3 file…</button></div>
+            <h4 class="fold-sub">Plugin folders</h4>
+            <p class="hint">Add a plugin… looks in the usual VST3 folders. If you keep plugins somewhere else, add that folder here and it searches there too. Only VST3 plugins (.vst3) work, not older VST2 ones (.dll).</p>
+            <div class="rule-list" id="vstFolderList"></div>
+            <div class="btn-row"><button class="btn" id="vstFolderAdd" type="button">Add a folder…</button></div>
             <h4 class="fold-sub">Portable chain preset</h4>
             <p class="hint">Move this mic’s NVIDIA effects, VST3 order and plugin settings to another PC. Import shows a compatibility preview before replacing the selected chain.</p>
             <div class="btn-row">
@@ -1717,7 +1721,7 @@
     <span class="gain-hint" id="gainHint">−60 to +12, Enter to set</span>
   </form>
 
-  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  <div class="toast" id="toast" role="status" aria-live="polite" popover="manual"></div>
 
   <template id="inputTpl">
     <div class="strip">

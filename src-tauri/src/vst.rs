@@ -1280,13 +1280,21 @@ pub fn status() -> Value {
     }
 }
 
-/// Every effect in the usual VST3 folders: [{ name, vendor, path, cid }].
-pub fn scan() -> Result<Vec<Value>, String> {
-    run(|ui| {
+/// Every effect in the usual VST3 folders and the user's own (`extra`, searched deeper, as
+/// people sort their plugins into folders by maker and kind): [{ name, vendor, path, cid }].
+pub fn scan(extra: &[String]) -> Result<Vec<Value>, String> {
+    let extra = extra.to_vec();
+    run(move |ui| {
         let mut files = Vec::new();
         for f in folders() {
             find(&f, 3, &mut files);
         }
+        for f in &extra {
+            find(Path::new(f), 6, &mut files);
+        }
+        // A folder of the user's inside a usual one finds the same plugins twice.
+        let mut seen = std::collections::HashSet::new();
+        files.retain(|p| seen.insert(p.to_string_lossy().to_lowercase()));
         let mut out = Vec::new();
         for p in files {
             match effects_in(ui, &p) {

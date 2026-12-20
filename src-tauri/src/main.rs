@@ -3044,12 +3044,27 @@ fn micfx_toggle(app: AppHandle, target: String) -> Result<bool, String> {
     micfx::toggle(&app, &target)
 }
 
-/// Every VST3 effect in the usual folders, for Settings → Mic clean-up → Add a plugin.
+/// The user's own VST3 folders (Settings → Mic clean-up → Plugin folders), searched as well
+/// as the usual ones.
+pub(crate) fn vst_folders(app: &AppHandle) -> Vec<String> {
+    serde_json::from_value(app.state::<Settings>().0.locked()["vstFolders"].clone()).unwrap_or_default()
+}
+
+/// Every VST3 effect in the usual folders and the user's own, for Settings → Mic clean-up → Add a plugin.
 #[tauri::command]
-async fn vst_scan() -> Result<Vec<Value>, String> {
-    tauri::async_runtime::spawn_blocking(pluginhost::scan)
+async fn vst_scan(app: AppHandle) -> Result<Vec<Value>, String> {
+    let folders = vst_folders(&app);
+    tauri::async_runtime::spawn_blocking(move || pluginhost::scan(folders))
         .await
         .map_err(|e| e.to_string())?
+}
+
+/// Pick a folder of VST3 plugins for the scan to search too; None if cancelled.
+#[tauri::command]
+async fn vst_pick_folder() -> Result<Option<String>, String> {
+    tauri::async_runtime::spawn_blocking(files::pick_vst_folder)
+        .await
+        .map_err(|e| e.to_string())
 }
 
 /// Pick a .vst3 file anywhere; its effects, or nothing if the dialog was cancelled.
@@ -4104,6 +4119,7 @@ fn main() {
             perf_stats,
             vst_recover,
             vst_scan,
+            vst_pick_folder,
             vst_browse,
             vst_editor,
             micfx_compare,

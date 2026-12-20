@@ -164,7 +164,7 @@ pub fn preview(app: &AppHandle, id: &str) -> Result<Option<Value>, String> {
         .iter()
         .any(|p| !catalog.iter().any(|v| v["cid"] == p["cid"]))
     {
-        match pluginhost::scan() {
+        match pluginhost::scan(crate::vst_folders(app)) {
             Ok(found) => catalog.extend(found),
             Err(_) => notes.push("The VST3 scan did not finish. Only plugins already added on this PC could be matched.".to_owned()),
         }

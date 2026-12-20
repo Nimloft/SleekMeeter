@@ -545,7 +545,7 @@ pub fn preview(app: &AppHandle, source: &str) -> Result<Value, String> {
     }
     p.warnings.push("Device mapping applies to settings. XML scenes keep their original hardware assignments; review them before loading.".into());
     sanitize(&mut p.settings);
-    let local = crate::vst::scan().unwrap_or_default();
+    let local = crate::vst::scan(&crate::vst_folders(app)).unwrap_or_default();
     let mut missing = vec![];
     plugins(&mut p.settings, &local, &mut missing);
     let devices = local_devices(app);
@@ -753,7 +753,7 @@ pub fn apply(
     let mut imported = p.settings;
     remap_app_routes(&mut imported, &mappings, &local_endpoints);
     sanitize(&mut imported);
-    let local = crate::vst::scan().unwrap_or_default();
+    let local = crate::vst::scan(&crate::vst_folders(app)).unwrap_or_default();
     plugins(&mut imported, &local, &mut vec![]);
     retain_local_plugin_state(&mut imported, &local);
     disarm_controls(&mut imported, enable_controls);

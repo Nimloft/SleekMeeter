@@ -106,6 +106,7 @@ Export Sleekmeeter mic chain
 Import Sleekmeeter mic chain
 Open a Sleekmeeter setup template
 Pick a VST3 plugin
+Choose a folder with VST3 plugins
 Play a file with Voicemeeter's recorder\0
 Restore Sleekmeeter settings from a backup
 Save a backup of your Sleekmeeter settings

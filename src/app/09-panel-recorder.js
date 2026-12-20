@@ -480,7 +480,16 @@ function toast(msg, action, duration = action ? 12000 : 2600, t = $("#toast")) {
   const hide = () => {
     t.classList.remove("show");
     for (const button of buttons) button.hidden = true;
+    // Out of the top layer once it has faded.
+    if (t.popover) setTimeout(() => { if (!t.classList.contains("show") && t.matches(":popover-open")) t.hidePopover(); }, 250);
   };
+  // The main toast is a popover: opened again each time, it shows above Settings or any other
+  // open dialog, which would otherwise cover it.
+  if (t.popover) {
+    if (t.matches(":popover-open")) t.hidePopover();
+    t.showPopover();
+    void t.offsetWidth; // start from the hidden style, so it still slides in
+  }
   const buttons = (Array.isArray(action) ? action : action ? [action] : []).map(({ label, run }) => {
     const button = Object.assign(document.createElement("button"), { type: "button", className: "btn toast-action", textContent: label });
     button.addEventListener("click", () => { hide(); run(); }, { once: true });

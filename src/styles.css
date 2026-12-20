@@ -1079,6 +1079,7 @@ body.is-mixwin .mx-track { flex: 1; height: auto; min-height: 80px; }
 
 /* ---------- toast ---------- */
 .toast {
+  inset: auto; margin: 0; border: 0; overflow: visible; /* undo the popover defaults */
   position: fixed; left: 50%; bottom: 20px; transform: translate(-50%, 12px); z-index: 40;
   background: var(--flyout); color: var(--ink); padding: 10px 16px; border-radius: 10px;
   box-shadow: 0 0 0 1px var(--line), var(--pop-shadow);
@@ -1284,6 +1285,7 @@ body:has(#appTray:not([hidden])) .toast { bottom: 58px; }
 .vst-name small { color: var(--muted); font-size: var(--s-1); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .vst-name small.err { color: var(--red); white-space: normal; }
 .vst-rule .btn { height: 30px; }
+.vst-rule.vst-folder { grid-template-columns: minmax(0, 1fr) 32px; }
 .vst-rule .btn:not(.icon) { padding: 0 12px; }
 .vst-pick { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px; width: 100%; }
 .vst-pick select { min-width: 0; }

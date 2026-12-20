@@ -378,7 +378,9 @@ $("#vstAdd").addEventListener("click", async () => {
   btn.disabled = false; btn.textContent = "Add a plugin…";
   sel.textContent = "";
   if (!vstFound.length) {
-    toast("No VST3 effects in the usual folders. Use Browse to pick one.");
+    toast((settings.vstFolders || []).length
+      ? "No VST3 effects in the usual folders or yours. Use Browse to pick one."
+      : "No VST3 effects in the usual folders. Add your plugin folder under Plugin folders, or use Browse to pick one.", null, 6000);
     return;
   }
   vstFound.forEach((f, i) => sel.appendChild(new Option(f.vendor ? `${f.name} (${f.vendor})` : f.name, String(i))));
@@ -402,6 +404,37 @@ $("#vstBrowse").addEventListener("click", async () => {
   sel.textContent = "";
   found.forEach((f, i) => sel.appendChild(new Option(f.name, String(i))));
   $("#vstPick").hidden = false;
+});
+
+// The user's own plugin folders, searched by Add a plugin… as well as the usual ones.
+function renderVstFolders() {
+  const list = $("#vstFolderList"), folders = settings.vstFolders || [];
+  list.replaceChildren(...folders.map((f, idx) => {
+    const row = document.createElement("div");
+    row.className = "rule vst-rule vst-folder";
+    const name = document.createElement("div");
+    name.className = "vst-name";
+    name.appendChild(Object.assign(document.createElement("b"), { textContent: f, title: f }));
+    const del = document.createElement("button");
+    del.type = "button"; del.className = "btn icon"; del.title = "Remove";
+    del.setAttribute("aria-label", `Remove ${f}`);
+    del.innerHTML = svgIcon("M5 5l10 10M15 5L5 15");
+    del.addEventListener("click", () => { folders.splice(idx, 1); saveSettings(); renderVstFolders(); });
+    row.append(name, del);
+    return row;
+  }));
+}
+$("#vstFolderAdd").addEventListener("click", async () => {
+  let dir = null;
+  try { dir = await engine.vstPickFolder(); } catch (e) { fail(e); return; }
+  if (!dir) return; // cancelled
+  const folders = (settings.vstFolders ||= []);
+  if (folders.some((f) => f.toLowerCase() === dir.toLowerCase())) { toast("That folder is already in the list"); return; }
+  folders.push(dir);
+  saveSettings();
+  renderVstFolders();
+  $("#vstPick").hidden = true; // the next Add a plugin… scans again, this folder included
+  toast("Folder added. Add a plugin… now looks there too.");
 });
 
 const micPresetDlg = $("#micPresetDlg");
@@ -629,6 +662,7 @@ function syncMicFx() {
   $("#presetSave").hidden = true;
   presetFor = null;
   renderPlugins();
+  renderVstFolders();
   clearInterval(micFxTimer);
   micFxTimer = setInterval(() => {
     if (!settingsDlg.open) { clearInterval(micFxTimer); micFxTimer = null; return; }

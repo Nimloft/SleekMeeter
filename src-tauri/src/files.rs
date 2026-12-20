@@ -120,6 +120,11 @@ pub fn pick_vst3() -> Option<String> {
     )
 }
 
+/// Ask for a folder the VST3 scan should search too.
+pub fn pick_vst_folder() -> Option<String> {
+    pick_folder("Choose a folder with VST3 plugins")
+}
+
 /// Ask for one or more sound files for the soundboard (Ctrl or Shift to pick several).
 pub fn pick_audio_many() -> Vec<String> {
     open_many("Choose sounds", AUDIO)

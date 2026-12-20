@@ -402,8 +402,9 @@ fn record_crash(loading: Option<String>) {
     save_quarantine(&bypassed);
 }
 
-pub fn scan() -> Result<Vec<Value>, String> {
-    let v = request(json!({ "cmd": "scan" }), Duration::from_secs(180))?;
+/// `folders`: the user's own plugin folders, searched as well as the usual ones.
+pub fn scan(folders: Vec<String>) -> Result<Vec<Value>, String> {
+    let v = request(json!({ "cmd": "scan", "folders": folders }), Duration::from_secs(180))?;
     Ok(v.as_array().cloned().unwrap_or_default())
 }
 
@@ -592,7 +593,8 @@ pub fn child_main(parent: u32) -> ! {
                     crate::vst::sync(w, rate);
                     Ok(crate::vst::status())
                 }
-                "scan" => crate::vst::scan().map(Value::from),
+                "scan" => crate::vst::scan(&serde_json::from_value::<Vec<String>>(req["folders"].clone()).unwrap_or_default())
+                    .map(Value::from),
                 "describe" => crate::vst::describe(s("path")).map(Value::from),
                 "editor" => crate::vst::open_editor(s("plugin")).map(|_| Value::Null),
                 "getState" => crate::vst::get_state(s("plugin")),

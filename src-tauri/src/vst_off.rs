@@ -18,7 +18,7 @@ pub fn process(_buf: &mut [f32]) {}
 pub fn status() -> Value {
     json!({})
 }
-pub fn scan() -> Result<Vec<Value>, String> {
+pub fn scan(_extra: &[String]) -> Result<Vec<Value>, String> {
     Ok(Vec::new())
 }
 pub fn describe(_path: String) -> Result<Vec<Value>, String> {

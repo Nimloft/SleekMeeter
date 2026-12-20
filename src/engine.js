@@ -52,6 +52,7 @@
  *   onMicFxStatus(cb)   the same, sent when it changes / onAppsChanged(cb)   an app opened sound or a device came or went
  *   perfStats() -> {uptimeSecs, cpuPercent, memoryMb, loops: [{name, budgetMs, perSecond, total, slow, parts}], saves}   Settings → About → Performance
  *   vstScan() / vstBrowse() -> [{name, vendor, path, cid}] / vstEditor(id)   VST3 plugins on the mic
+ *   vstPickFolder() -> path | null   a folder of plugins for vstScan to search too (settings.vstFolders)
  *   micFxToggle(target) -> on / micFxCompare(id, on) / micFxListen(id, on) -> on   switch, compare, hear a mic
  *   vstPresetSave(id, name) / vstPresetDelete(cid, name) -> presets / vstPresetApply(id, name)   plugin presets
  *   screens() -> [{name, label}]   for Settings → Volume overlay
@@ -287,6 +288,7 @@
     onAutoUpmix(cb) { return this.listen("auto-upmix", (e) => cb(e.payload)); }
     vstScan() { return this.invoke("vst_scan"); }
     vstBrowse() { return this.invoke("vst_browse"); }
+    vstPickFolder() { return this.invoke("vst_pick_folder"); }
     vstEditor(id) { return this.invoke("vst_editor", { id }); }
     vstRecover(id, bypass) { return this.invoke("vst_recover", { id, bypass }); }
     micFxToggle(target) { return this.invoke("micfx_toggle", { target }); }
@@ -1194,6 +1196,7 @@
       ]), 400));
     }
     vstBrowse() { return Promise.resolve([]); }
+    vstPickFolder() { return Promise.resolve("D:\\Audio\\Plugins\\VST3"); }
     vstEditor() { return Promise.reject(new Error("Plugin windows open in the Sleekmeeter app, not the browser preview")); }
     vstRecover() { return Promise.resolve(); }
     replayStatus() {
