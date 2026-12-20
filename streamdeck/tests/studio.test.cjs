@@ -1,7 +1,7 @@
 'use strict';
 const test=require('node:test'),assert=require('node:assert/strict'),{EventEmitter}=require('node:events');
-const {MediaSession}=require('../com.minimalhandle.sleekmeeter.sdPlugin/bin/media-session');
-const studio=require('../com.minimalhandle.sleekmeeter.sdPlugin/bin/studio');
+const {MediaSession}=require('../com.nimloft.sleekmeeter.sdPlugin/bin/media-session');
+const studio=require('../com.nimloft.sleekmeeter.sdPlugin/bin/studio');
 const decode=uri=>decodeURIComponent(uri.slice(uri.indexOf(',')+1));
 test('starter profile resolves named roles and respects explicit assignments', () => {
   const state = {
@@ -124,7 +124,7 @@ test('the media worker starts on PCs with Windows\' default script policy', () =
   new MediaSession(() => {}, fake).start();
   const i = args.indexOf('-ExecutionPolicy');
   assert.ok(i >= 0 && args[i + 1] === 'Bypass' && i < args.indexOf('-File'));
-  const studio = require('../com.minimalhandle.sleekmeeter.sdPlugin/bin/studio');
+  const studio = require('../com.nimloft.sleekmeeter.sdPlugin/bin/studio');
   const text = (svg) => decodeURIComponent(svg.slice(svg.indexOf(',') + 1));
   assert.match(text(studio.renderNowPlayingKey({ settings: { mediaSource: 'auto' } }, { available: false, reason: 'Waiting for media' })), /Media unavailable/);
   assert.match(text(studio.renderNowPlayingKey({ settings: { mediaSource: 'auto' } }, { available: false, reason: 'No media session' })), /Nothing playing/);

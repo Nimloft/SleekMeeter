@@ -32,14 +32,19 @@ if ($LASTEXITCODE -ne 0) { throw 'Packaging the Stream Deck plugin failed' }
 # The MSI format only takes numbers after the dash, so a test version like 0.22.0-beta.1 ships
 # without one (the installer and portable zip cover it).
 $withMsi = $ver -notmatch '-' -or $ver -match '^\d+\.\d+\.\d+-\d+$'
-if ($withMsi) {
-    Write-Host "Building Sleekmeeter $ver (exe, installer and MSI)..."
-    npx tauri build
-} else {
-    Write-Host "Building Sleekmeeter $ver (exe and installer; no MSI for this version)..."
-    npx tauri build --bundles nsis
-}
+Write-Host "Building Sleekmeeter $ver (exe and installer$(if (-not $withMsi) { '; no MSI for this version' }))..."
+npx tauri build --bundles nsis
 if ($LASTEXITCODE -ne 0) { throw 'tauri build failed' }
+if ($withMsi) {
+    # The MSI is bundled from the same exe with Nimloft as its Manufacturer (the publisher Settings > Apps
+    # shows). It only changes the MSI: the per-user installer keeps "Sleekmeeter", see src-tauri\build.rs.
+    # MSI upgrades go by the upgrade code, which Tauri makes from the product name, so they still work.
+    # One catch: the per-user installer only offers to remove an all-users MSI install whose publisher
+    # matches its own ("Sleekmeeter"), so it no longer spots MSIs from this version on.
+    Write-Host "Bundling the MSI..."
+    npx tauri bundle --bundles msi --config src-tauri/tauri.msi.conf.json
+    if ($LASTEXITCODE -ne 0) { throw 'Bundling the MSI failed' }
+}
 
 $exe = 'src-tauri\target\release\sleekmeeter.exe'
 if ($withMsi) {

@@ -36,9 +36,9 @@ function New-Package($source, $destination) {
     Move-Item -LiteralPath $temporary -Destination $destination -Force
 }
 
-$pluginDirectory = Join-Path $PSScriptRoot 'com.minimalhandle.sleekmeeter.sdPlugin'
+$pluginDirectory = Join-Path $PSScriptRoot 'com.nimloft.sleekmeeter.sdPlugin'
 $manifest = Get-Content -Raw -LiteralPath (Join-Path $pluginDirectory 'manifest.json') | ConvertFrom-Json
-if ($manifest.UUID -ne 'com.minimalhandle.sleekmeeter' -or $manifest.Actions.Count -ne 34) {
+if ($manifest.UUID -ne 'com.nimloft.sleekmeeter' -or $manifest.Actions.Count -ne 34) {
     throw 'Unexpected plugin identity or action count; refusing to package.'
 }
 foreach ($requiredFile in @('bin\plugin.js', 'bin\ws.js', 'bin\studio.js', 'bin\media-session.js', 'bin\media-session.ps1', 'bin\symbols.json', 'ui\pi.html', 'layouts\channel.json')) {

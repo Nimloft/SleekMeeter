@@ -19,3 +19,10 @@
   sleekmeeter_vm_done:
   SetRegView 64
 !macroend
+
+; Nimloft publishes Sleekmeeter. bundle.publisher stays "Sleekmeeter" because the installer also keeps the
+; install folder under Software\Sleekmeeter\Sleekmeeter, where an update looks for it, so only the publisher
+; shown in Settings > Apps changes.
+!macro NSIS_HOOK_POSTINSTALL
+  WriteRegStr SHCTX "${UNINSTKEY}" "Publisher" "Nimloft"
+!macroend

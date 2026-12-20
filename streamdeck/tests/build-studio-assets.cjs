@@ -1,6 +1,6 @@
 'use strict';
 const fs=require('fs'),path=require('path'),sharp=require('sharp');
-const root=path.resolve(__dirname,'../com.minimalhandle.sleekmeeter.sdPlugin');
+const root=path.resolve(__dirname,'../com.nimloft.sleekmeeter.sdPlugin');
 const studio=require(path.join(root,'bin/studio')),glyphs=require(path.join(root,'bin/symbols.json'));
 async function main(){
  const dir=path.join(root,'imgs/keys');fs.mkdirSync(dir,{recursive:true});

@@ -10,7 +10,7 @@ Plugin 0.18.0.0 uses one look: **Studio**, with dark surfaces, centred headings,
 
 Route keys make bus routing explicit: coloured bus + checkmark + ON + full pulsing rail when enabled, dim bus + cross + OFF + empty rail when disabled. ON/OFF stays visible with Show text unchecked because it communicates routing state.
 
-Install **[`Sleekmeeter-Studio.streamDeckPlugin`](Sleekmeeter-Studio.streamDeckPlugin)** over the current plugin. All action IDs are retained, so existing keys and dials carry over.
+Install **[`Sleekmeeter-Studio.streamDeckPlugin`](Sleekmeeter-Studio.streamDeckPlugin)** over the current plugin.
 
 **Live meters:** Channel and Now Playing dials show a thin meter that turns amber from −12 dB and red from −3 dB. Turn it off per dial with **Live meter**. Meters need the latest Sleekmeeter, and while one is showing Sleekmeeter keeps reading levels even with its window hidden.
 
@@ -30,7 +30,7 @@ Rebuild artwork with `node streamdeck/tests/build-studio-assets.cjs` (developmen
 
 **Optional text:** select any Sleekmeeter action in Stream Deck and use **Show text** below the action options. Uncheck it for a centred symbol without the channel/profile name or status caption. Each key/dial saves its own preference; existing actions default to showing text. Colours, mute slashes, route pulses and active-output checkmarks remain live. Bus IDs, dB values on level controls and connection/setup errors remain visible.
 
-The plugin UUID and all action UUIDs stay the same between versions, so existing keys and connection settings carry over. If artwork remains cached, quit Stream Deck from its system-tray menu and reopen it. Do not uninstall first.
+From 0.24.1.0 on, the plugin UUID and all action UUIDs stay the same between versions, so existing keys and connection settings carry over. If artwork remains cached, quit Stream Deck from its system-tray menu and reopen it. Do not uninstall first.
 
 For a starter layout, save the Stream Deck + profile from Sleekmeeter's Controls & remote settings and import it into Stream Deck. The four dials and their mute keys look for mic, game, chat and music channel names. Pick channels and scenes explicitly in the action settings to override those defaults.
 
@@ -39,6 +39,12 @@ Keys show live microphone states, channel-level values, bus routing and output f
 **Output profiles:** the Next profile key displays the current profile's name and device symbol; pressing it still cycles profiles. A fixed-profile key shows its target and is dimmed when inactive. An active profile shows a coloured status dot. Speakers, headphones and wireless headphones are recognised from descriptive profile names. In the action settings, choose an explicit icon for each profile when using custom names. These overrides are stored per key, so each cycling key can be configured independently.
 
 Audio controls operate through **Sleekmeeter**; the new Now Playing action separately displays/controls a Windows media session. The loose Discord, Spotify, Twitch, Philips Hue and OBS icons still belong on actions supplied by those apps' plugins or shortcuts.
+
+## Upgrading from 0.24.0.x or older
+
+Plugin 0.24.1.0 is published by Nimloft, so its UUID moved from `com.minimalhandle.sleekmeeter` to `com.nimloft.sleekmeeter` (every action too, such as `com.nimloft.sleekmeeter.channel`). Stream Deck treats it as a new plugin: keys and dials placed with the old plugin show as missing. Drag the Sleekmeeter actions onto them again and set them up as before.
+
+When Sleekmeeter installs the new plugin, it deletes the old `com.minimalhandle.sleekmeeter.sdPlugin` folder from `%APPDATA%\Elgato\StreamDeck\Plugins` so the actions don't appear twice; restart Stream Deck to drop the old actions from its list. If you install the plugin file by hand, quit Stream Deck and delete that folder yourself.
 
 ## Install
 
@@ -114,7 +120,7 @@ The pack is artwork only: the icons go on actions supplied by each app's own plu
 | --- | --- |
 | `Sleekmeeter-Studio.streamDeckPlugin` | Plugin installer |
 | `Sleekmeeter-Studio-Icons.streamDeckIconPack` | Icon pack installer |
-| `com.minimalhandle.sleekmeeter.sdPlugin/` | Plugin source (plain Node.js, no packages) |
+| `com.nimloft.sleekmeeter.sdPlugin/` | Plugin source (plain Node.js, no packages) |
 | `icons/` | Icon pack source, SVG masters and `catalogue.json` |
 | `tests/` | Tests and the artwork builder |
 | `package.ps1` | Rebuilds both installers: `powershell -File streamdeck/package.ps1` |

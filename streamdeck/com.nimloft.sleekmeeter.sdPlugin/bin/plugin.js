@@ -6,7 +6,7 @@
  */
 const { Socket } = require('./ws');
 
-const BASE_UUID = 'com.minimalhandle.sleekmeeter';
+const BASE_UUID = 'com.nimloft.sleekmeeter';
 const A = (n) => `${BASE_UUID}.${n}`;
 
 const args = {};

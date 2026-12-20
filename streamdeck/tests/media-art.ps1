@@ -1,5 +1,5 @@
 $ErrorActionPreference='Stop'
-. (Join-Path $PSScriptRoot '..\com.minimalhandle.sleekmeeter.sdPlugin\bin\media-session.ps1') -FunctionsOnly
+. (Join-Path $PSScriptRoot '..\com.nimloft.sleekmeeter.sdPlugin\bin\media-session.ps1') -FunctionsOnly
 $null=[Windows.Storage.Streams.InMemoryRandomAccessStream,Windows.Storage.Streams,ContentType=WindowsRuntime]
 $null=[Windows.Storage.Streams.DataWriter,Windows.Storage.Streams,ContentType=WindowsRuntime]
 $null=[Windows.Storage.Streams.RandomAccessStreamReference,Windows.Storage.Streams,ContentType=WindowsRuntime]

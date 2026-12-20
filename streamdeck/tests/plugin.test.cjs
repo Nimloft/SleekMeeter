@@ -5,10 +5,10 @@ const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
 const { createRequire } = require('node:module');
-const plugin = path.resolve(__dirname, '../com.minimalhandle.sleekmeeter.sdPlugin');
+const plugin = path.resolve(__dirname, '../com.nimloft.sleekmeeter.sdPlugin');
 const studio = require(path.join(plugin, 'bin/studio'));
 const source = fs.readFileSync(path.join(plugin, 'bin/plugin.js'), 'utf8');
-const uuid = 'com.minimalhandle.sleekmeeter';
+const uuid = 'com.nimloft.sleekmeeter';
 const decode = image => decodeURIComponent(image.slice(image.indexOf(',') + 1));
 function fixture(extra = {}) {
   const channel = { key: 'Strip[0]', name: 'Mic <Main> & "Friends"', gain: -8.5, mute: false, a: [1, 0, 0], b: [0, 1] };

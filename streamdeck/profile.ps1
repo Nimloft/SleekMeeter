@@ -1,6 +1,6 @@
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.IO.Compression, System.IO.Compression.FileSystem
-$directory = Join-Path $PSScriptRoot 'com.minimalhandle.sleekmeeter.sdPlugin'
+$directory = Join-Path $PSScriptRoot 'com.nimloft.sleekmeeter.sdPlugin'
 $plugin = Get-Content -Raw -LiteralPath (Join-Path $directory 'manifest.json') | ConvertFrom-Json
 $folder = Join-Path $directory 'profiles'
 New-Item -ItemType Directory -Force -Path $folder | Out-Null

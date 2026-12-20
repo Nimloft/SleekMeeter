@@ -6,11 +6,14 @@ use serde_json::{json, Value};
 
 const PLUGIN: &[u8] = include_bytes!("../../streamdeck/Sleekmeeter-Studio.streamDeckPlugin");
 const MANIFEST: &str =
-    include_str!("../../streamdeck/com.minimalhandle.sleekmeeter.sdPlugin/manifest.json");
+    include_str!("../../streamdeck/com.nimloft.sleekmeeter.sdPlugin/manifest.json");
 const APP_PAGE: &str = "https://www.elgato.com/downloads";
-const PLUS_PROFILE: &[u8] = include_bytes!("../../streamdeck/com.minimalhandle.sleekmeeter.sdPlugin/profiles/Sleekmeeter Studio Plus.streamDeckProfile");
+const PLUS_PROFILE: &[u8] = include_bytes!("../../streamdeck/com.nimloft.sleekmeeter.sdPlugin/profiles/Sleekmeeter Studio Plus.streamDeckProfile");
 #[cfg(windows)]
-const PLUGIN_FOLDER: &str = "com.minimalhandle.sleekmeeter.sdPlugin";
+const PLUGIN_FOLDER: &str = "com.nimloft.sleekmeeter.sdPlugin";
+/// The plugin's folder before it moved to the Nimloft UUID (0.24.0.x and older).
+#[cfg(windows)]
+const OLD_PLUGIN_FOLDER: &str = "com.minimalhandle.sleekmeeter.sdPlugin";
 /// USB product IDs of Elgato's Stream Decks. Other Elgato hardware shares the vendor ID 0FD9.
 #[cfg(windows)]
 const DECK_PRODUCTS: [&str; 11] = [
@@ -104,12 +107,28 @@ fn is_deck_id(id: &str) -> bool {
 }
 
 #[cfg(windows)]
+fn plugins_dir() -> Option<std::path::PathBuf> {
+    Some(std::path::PathBuf::from(std::env::var_os("APPDATA")?).join(r"Elgato\StreamDeck\Plugins"))
+}
+
+/// The installed plugin's version. A plugin still under the old UUID counts too, so it's offered as an update.
+#[cfg(windows)]
 fn installed_version() -> Option<String> {
-    let manifest = std::path::PathBuf::from(std::env::var_os("APPDATA")?)
-        .join(r"Elgato\StreamDeck\Plugins")
-        .join(PLUGIN_FOLDER)
-        .join("manifest.json");
-    version_of(&std::fs::read_to_string(manifest).ok()?)
+    let dir = plugins_dir()?;
+    [PLUGIN_FOLDER, OLD_PLUGIN_FOLDER].iter().find_map(|folder| {
+        version_of(&std::fs::read_to_string(dir.join(folder).join("manifest.json")).ok()?)
+    })
+}
+
+/// Deletes the plugin installed under the old UUID, so its actions don't show next to the new ones.
+/// Best effort: Stream Deck may still hold the folder open, which leaves an empty folder it ignores.
+#[cfg(windows)]
+fn remove_old_plugin() {
+    if let Some(old) = plugins_dir().map(|dir| dir.join(OLD_PLUGIN_FOLDER)) {
+        if old.exists() {
+            let _ = std::fs::remove_dir_all(old);
+        }
+    }
 }
 
 #[cfg(not(windows))]
@@ -124,6 +143,8 @@ fn device_seen() -> bool {
 fn installed_version() -> Option<String> {
     None
 }
+#[cfg(not(windows))]
+fn remove_old_plugin() {}
 
 pub fn status() -> Value {
     let bundled = version_of(MANIFEST).unwrap_or_default();
@@ -160,6 +181,7 @@ pub fn install() -> Result<(), String> {
     }
     let file = std::env::temp_dir().join("Sleekmeeter-Studio.streamDeckPlugin");
     std::fs::write(&file, PLUGIN).map_err(|e| format!("Couldn't prepare the plugin: {e}"))?;
+    remove_old_plugin();
     shell_open(file.as_os_str())
 }
 

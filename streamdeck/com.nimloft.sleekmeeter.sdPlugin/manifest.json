@@ -1,7 +1,7 @@
 {
   "Name": "Sleekmeeter",
-  "Version": "0.24.0.2",
-  "Author": "Sleekmeeter",
+  "Version": "0.24.1.0",
+  "Author": "Nimloft",
   "Description": "Studio live controls for Sleekmeeter: channel and app volume dials, live meters, and Now Playing with Windows media-session artwork and timeline.",
   "Category": "Sleekmeeter",
   "CategoryIcon": "imgs/category",
@@ -21,11 +21,11 @@
     "Version": "20",
     "Debug": "enabled"
   },
-  "UUID": "com.minimalhandle.sleekmeeter",
+  "UUID": "com.nimloft.sleekmeeter",
   "Actions": [
     {
       "Name": "Channel level",
-      "UUID": "com.minimalhandle.sleekmeeter.channel",
+      "UUID": "com.nimloft.sleekmeeter.channel",
       "Icon": "imgs/actions/channel",
       "Tooltip": "Turn the dial to change a channel's level. Press to mute.",
       "Controllers": [
@@ -51,7 +51,7 @@
     },
     {
       "Name": "Mute channel",
-      "UUID": "com.minimalhandle.sleekmeeter.mute",
+      "UUID": "com.nimloft.sleekmeeter.mute",
       "Icon": "imgs/actions/mute",
       "Tooltip": "Mute or unmute a channel. The key shows its level.",
       "Controllers": [
@@ -68,7 +68,7 @@
     },
     {
       "Name": "Mute mic",
-      "UUID": "com.minimalhandle.sleekmeeter.mic",
+      "UUID": "com.nimloft.sleekmeeter.mic",
       "Icon": "imgs/actions/mic",
       "Tooltip": "Mute or unmute your microphone. Green means active; red with a slash means muted.",
       "Controllers": [
@@ -85,7 +85,7 @@
     },
     {
       "Name": "Discord mute",
-      "UUID": "com.minimalhandle.sleekmeeter.discord",
+      "UUID": "com.nimloft.sleekmeeter.discord",
       "Icon": "imgs/actions/discord",
       "Tooltip": "Mute or deafen yourself in Discord. Green means on; red with a slash means muted or deafened.",
       "Controllers": [
@@ -102,7 +102,7 @@
     },
     {
       "Name": "Route to bus",
-      "UUID": "com.minimalhandle.sleekmeeter.route",
+      "UUID": "com.nimloft.sleekmeeter.route",
       "Icon": "imgs/actions/route",
       "Tooltip": "Turn one of an input's A or B buses on or off, for example your mic to B3. The key lights up and pulses slowly while the route is on.",
       "Controllers": [
@@ -119,7 +119,7 @@
     },
     {
       "Name": "Swap route",
-      "UUID": "com.minimalhandle.sleekmeeter.swap",
+      "UUID": "com.nimloft.sleekmeeter.swap",
       "Icon": "imgs/actions/route",
       "Tooltip": "Switch between two routes with one press, for example which mic goes to B2, or whether your game plays on A1 or A2. One turns on as the other turns off.",
       "Controllers": [
@@ -136,7 +136,7 @@
     },
     {
       "Name": "Mute on outputs",
-      "UUID": "com.minimalhandle.sleekmeeter.partmute",
+      "UUID": "com.nimloft.sleekmeeter.partmute",
       "Icon": "imgs/actions/mute",
       "Tooltip": "Mute an input on some outputs only, for example your mic on B1 to B3 while your headphones still hear it. Press again to unmute.",
       "Controllers": [
@@ -153,7 +153,7 @@
     },
     {
       "Name": "Mic clean-up",
-      "UUID": "com.minimalhandle.sleekmeeter.micfx",
+      "UUID": "com.nimloft.sleekmeeter.micfx",
       "Icon": "imgs/actions/mic",
       "Tooltip": "Switch a mic's clean-up and plugins off or back on.",
       "Controllers": [
@@ -170,7 +170,7 @@
     },
     {
       "Name": "Noise removal engine",
-      "UUID": "com.minimalhandle.sleekmeeter.micengine",
+      "UUID": "com.nimloft.sleekmeeter.micengine",
       "Icon": "imgs/actions/mic",
       "Tooltip": "Swap a mic's noise removal between NVIDIA RTX and CPU · RNNoise.",
       "Controllers": [
@@ -187,7 +187,7 @@
     },
     {
       "Name": "Volume limit",
-      "UUID": "com.minimalhandle.sleekmeeter.volumelimit",
+      "UUID": "com.nimloft.sleekmeeter.volumelimit",
       "Icon": "imgs/actions/level",
       "Tooltip": "Switch the volume limit on an output on or off, to protect your ears.",
       "Controllers": [
@@ -204,7 +204,7 @@
     },
     {
       "Name": "Bus mode",
-      "UUID": "com.minimalhandle.sleekmeeter.busmode",
+      "UUID": "com.nimloft.sleekmeeter.busmode",
       "Icon": "imgs/actions/output",
       "Tooltip": "Switch auto upmix on or off for an output, or put it in a bus mode such as Up mix 4.1. Voicemeeter Banana and Potato.",
       "Controllers": [
@@ -221,7 +221,7 @@
     },
     {
       "Name": "Level step",
-      "UUID": "com.minimalhandle.sleekmeeter.level",
+      "UUID": "com.nimloft.sleekmeeter.level",
       "Icon": "imgs/actions/level",
       "Tooltip": "Turn a channel up or down, or jump to a level.",
       "Controllers": [
@@ -238,7 +238,7 @@
     },
     {
       "Name": "Load scene",
-      "UUID": "com.minimalhandle.sleekmeeter.scene",
+      "UUID": "com.nimloft.sleekmeeter.scene",
       "Icon": "imgs/actions/scene",
       "Tooltip": "Load a Sleekmeeter scene.",
       "Controllers": [
@@ -255,7 +255,7 @@
     },
     {
       "Name": "Play sound",
-      "UUID": "com.minimalhandle.sleekmeeter.sound",
+      "UUID": "com.nimloft.sleekmeeter.sound",
       "Icon": "imgs/actions/sound",
       "Tooltip": "Play a soundboard sound.",
       "Controllers": [
@@ -272,7 +272,7 @@
     },
     {
       "Name": "Stop sounds",
-      "UUID": "com.minimalhandle.sleekmeeter.soundstop",
+      "UUID": "com.nimloft.sleekmeeter.soundstop",
       "Icon": "imgs/actions/soundstop",
       "Tooltip": "Stop every sound that is playing.",
       "Controllers": [
@@ -289,7 +289,7 @@
     },
     {
       "Name": "Be right back",
-      "UUID": "com.minimalhandle.sleekmeeter.brb",
+      "UUID": "com.nimloft.sleekmeeter.brb",
       "Icon": "imgs/actions/brb",
       "Tooltip": "Turn Be right back on or off.",
       "Controllers": [
@@ -306,7 +306,7 @@
     },
     {
       "Name": "Go-live check",
-      "UUID": "com.minimalhandle.sleekmeeter.golive",
+      "UUID": "com.nimloft.sleekmeeter.golive",
       "Icon": "imgs/actions/golive",
       "Tooltip": "Check your mic, stream output, OBS and Windows audio before you go live. Says ON AIR while OBS is streaming.",
       "Controllers": [
@@ -323,7 +323,7 @@
     },
     {
       "Name": "Stream loudness",
-      "UUID": "com.minimalhandle.sleekmeeter.loudness",
+      "UUID": "com.nimloft.sleekmeeter.loudness",
       "Icon": "imgs/actions/loudness",
       "Tooltip": "How loud your stream is in LUFS against your target. Press to start the whole-stream reading again.",
       "Controllers": [
@@ -340,7 +340,7 @@
     },
     {
       "Name": "Record",
-      "UUID": "com.minimalhandle.sleekmeeter.record",
+      "UUID": "com.nimloft.sleekmeeter.record",
       "Icon": "imgs/actions/record",
       "Tooltip": "Start or stop the Voicemeeter recorder.",
       "Controllers": [
@@ -357,7 +357,7 @@
     },
     {
       "Name": "Save replay",
-      "UUID": "com.minimalhandle.sleekmeeter.replay",
+      "UUID": "com.nimloft.sleekmeeter.replay",
       "Icon": "imgs/actions/record",
       "Tooltip": "Save the last seconds of your stream (Instant replay).",
       "Controllers": [
@@ -374,7 +374,7 @@
     },
     {
       "Name": "Music off stream",
-      "UUID": "com.minimalhandle.sleekmeeter.musicguard",
+      "UUID": "com.nimloft.sleekmeeter.musicguard",
       "Icon": "imgs/actions/nowplayingkey",
       "Tooltip": "Keep your music out of the stream while you still hear it. Press again to put it back.",
       "Controllers": [
@@ -391,7 +391,7 @@
     },
     {
       "Name": "Talk-over ducking",
-      "UUID": "com.minimalhandle.sleekmeeter.duck",
+      "UUID": "com.nimloft.sleekmeeter.duck",
       "Icon": "imgs/actions/duck",
       "Tooltip": "Turn talk-over ducking on or off.",
       "Controllers": [
@@ -408,7 +408,7 @@
     },
     {
       "Name": "Ducking dial",
-      "UUID": "com.minimalhandle.sleekmeeter.duckdial",
+      "UUID": "com.nimloft.sleekmeeter.duckdial",
       "Icon": "imgs/actions/duckdial",
       "Tooltip": "Turn to set how far other audio goes down while you talk. Press or tap to turn ducking on or off.",
       "Controllers": [
@@ -434,7 +434,7 @@
     },
     {
       "Name": "Output profile",
-      "UUID": "com.minimalhandle.sleekmeeter.output",
+      "UUID": "com.nimloft.sleekmeeter.output",
       "Icon": "imgs/actions/output",
       "Tooltip": "Switch to an output profile, or the next one.",
       "Controllers": [
@@ -451,7 +451,7 @@
     },
     {
       "Name": "Theme",
-      "UUID": "com.minimalhandle.sleekmeeter.theme",
+      "UUID": "com.nimloft.sleekmeeter.theme",
       "Icon": "imgs/actions/theme",
       "Tooltip": "Switch Sleekmeeter to a theme, or to the next one.",
       "Controllers": [
@@ -468,7 +468,7 @@
     },
     {
       "Name": "Fix my audio",
-      "UUID": "com.minimalhandle.sleekmeeter.audiofix",
+      "UUID": "com.nimloft.sleekmeeter.audiofix",
       "Icon": "imgs/actions/audiofix",
       "Tooltip": "Put Windows sound back on Voicemeeter and restart the audio engine, or just restart the engine.",
       "Controllers": [
@@ -485,7 +485,7 @@
     },
     {
       "Name": "Now Playing + channel",
-      "UUID": "com.minimalhandle.sleekmeeter.nowplaying",
+      "UUID": "com.nimloft.sleekmeeter.nowplaying",
       "Icon": "imgs/actions/nowplaying",
       "Tooltip": "Album art, artist, elapsed and total time. Turn to adjust a Sleekmeeter channel, press to mute, tap to play or pause.",
       "Controllers": [
@@ -511,7 +511,7 @@
     },
     {
       "Name": "Now Playing key",
-      "UUID": "com.minimalhandle.sleekmeeter.nowplayingkey",
+      "UUID": "com.nimloft.sleekmeeter.nowplayingkey",
       "Icon": "imgs/actions/nowplayingkey",
       "Tooltip": "Album art, title and track progress on a key. Press to play or pause.",
       "Controllers": [
@@ -528,7 +528,7 @@
     },
     {
       "Name": "Now Playing + tracks",
-      "UUID": "com.minimalhandle.sleekmeeter.trackdial",
+      "UUID": "com.nimloft.sleekmeeter.trackdial",
       "Icon": "imgs/actions/trackdial",
       "Tooltip": "Album art and track time. Turn to change track, press or tap to play or pause.",
       "Controllers": [
@@ -554,7 +554,7 @@
     },
     {
       "Name": "App volume",
-      "UUID": "com.minimalhandle.sleekmeeter.appvolume",
+      "UUID": "com.nimloft.sleekmeeter.appvolume",
       "Icon": "imgs/actions/appvolume",
       "Tooltip": "Turn to change one app's volume, for example Discord or a game. Press or tap to mute it.",
       "Controllers": [
@@ -580,7 +580,7 @@
     },
     {
       "Name": "Output mix",
-      "UUID": "com.minimalhandle.sleekmeeter.mixdial",
+      "UUID": "com.nimloft.sleekmeeter.mixdial",
       "Icon": "imgs/actions/channel",
       "Tooltip": "Voicemeeter Potato: turn to set one input's level on one output, for example less game on your stream. Press or tap to match the input's main level.",
       "Controllers": [
@@ -606,7 +606,7 @@
     },
     {
       "Name": "Faders set",
-      "UUID": "com.minimalhandle.sleekmeeter.mixfor",
+      "UUID": "com.nimloft.sleekmeeter.mixfor",
       "Icon": "imgs/actions/route",
       "Tooltip": "Voicemeeter Potato: press to make the input faders set one output's mix (Voicemeeter's output select). Press again for every output.",
       "Controllers": [
@@ -623,7 +623,7 @@
     },
     {
       "Name": "Game / Chat",
-      "UUID": "com.minimalhandle.sleekmeeter.balance",
+      "UUID": "com.nimloft.sleekmeeter.balance",
       "Icon": "imgs/actions/level",
       "Tooltip": "Move Game / Chat toward the game or the chat, or back to the centre.",
       "Controllers": [
@@ -640,7 +640,7 @@
     },
     {
       "Name": "Game / Chat dial",
-      "UUID": "com.minimalhandle.sleekmeeter.balancedial",
+      "UUID": "com.nimloft.sleekmeeter.balancedial",
       "Icon": "imgs/actions/channel",
       "Tooltip": "Turn left for more game, right for more chat. Press or tap to centre.",
       "Controllers": [

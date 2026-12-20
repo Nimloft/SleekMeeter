@@ -290,7 +290,7 @@ async function commonJs(url, requires = () => ({})) {
   return module.exports;
 }
 async function loadAssets() {
-  const base = '/streamdeck/com.minimalhandle.sleekmeeter.sdPlugin/bin/';
+  const base = '/streamdeck/com.nimloft.sleekmeeter.sdPlugin/bin/';
   const symbols = await fetch(base + 'symbols.json').then(r => r.json());
   studio = await commonJs(base + 'studio.js', () => symbols);
   const ring = await commonJs('afterclip/ring.cjs');
