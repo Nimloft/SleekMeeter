@@ -1,5 +1,8 @@
-# Text the checker finds that is never shown in Sleekmeeter's windows, so it needs no translation.
+# Text the checker finds that needs no translation.
 # One per line, exactly as scripts/i18n-check.mjs prints it.
+
+# Match the label on Voicemeeter Potato's compressor and gate knobs in every language.
+PRG
 
 # Class names, CSS and element ids in the page code
 btn del
