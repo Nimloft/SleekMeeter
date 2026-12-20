@@ -1,7 +1,7 @@
 # Changelog
 
 ## 0.24.0-beta.11
-- **Every channel in the mixer's meters:** tick **Show every channel in the meters of virtual inputs and outputs** under **Settings → Appearance → Mixer layout**. Each virtual input's and output's meter then shows all 8 channels (L, R, C, LFE, SL, SR, BL, BR), so you can check 5.1 and 7.1 sound without opening its settings. It's off by default, so the mixer keeps its tidy left/right look unless you turn it on. Mini mode and the tray panel keep left and right. ([#9](https://github.com/Nimloft/SleekMeeter/issues/9))
+- **Every channel in the mixer's meters:** to turn this on, tick **Show every channel in the meters of virtual inputs and outputs** under **Settings → Appearance & layout → Mixer layout**. The meter of each virtual input and each output then shows all 8 channels (L, R, C, LFE, SL, SR, BL, BR). This lets you check 5.1 and 7.1 sound without opening the channel's settings. These meters get a little wider, but the channel strips stay the same width. Hardware inputs, mini mode and the tray panel still show left and right only. The option is off by default, so the mixer keeps its usual left/right meters until you turn it on. Searching settings for "surround", "5.1" or "7.1" also finds it, and the option is translated into all five supported languages.
 
 ## 0.24.0-beta.10
 - On Potato, the Compressor and Gate sliders show **PRG** when advanced settings differ from the knobs. The note shows the actual ratio or threshold. Compressor ratios in notes and tag tooltips now show at most two decimal places, such as **3.03:1**.
