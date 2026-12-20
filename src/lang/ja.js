@@ -2746,4 +2746,5 @@ SleekI18n.add("ja", "日本語", {
   "Limiter {1}": "リミッター {1}",
   "VST ×{1}": "VST ×{1}",
   "Level riding keeps your voice at a steady level": "レベル調整で声の大きさを一定に保ちます",
+  "Show every channel in the meters of virtual inputs and outputs (L, R, C, LFE, SL, SR, BL, BR), to check 5.1 and 7.1 sound at a glance. Their meters get a little wider; mini mode and the tray panel keep left and right": "仮想入力と出力のメーターに全チャンネル（L、R、C、LFE、SL、SR、BL、BR）を表示し、5.1 や 7.1 の音をひと目で確認できるようにします。メーターは少し広くなります。ミニモードとトレイパネルは左右のままです",
 });

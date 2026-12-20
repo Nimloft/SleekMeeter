@@ -307,7 +307,7 @@ const CHECKS = {
   setLaunchVoicemeeter: "launchVoicemeeter", setHideVoicemeeter: "hideVoicemeeter", setLockVoicemeeter: "lockVoicemeeter", setVmButton: "vmButton", setOsdOn: "osdOn", setOverlay: "overlay",
   setCheckUpdates: "checkUpdates", setBetaUpdates: "betaUpdates", setAutoRestart: "autoRestart", setBtWarn: "btWarn", setKeepWindowsOutput: "keepWindowsOutput", setUsagePing: "usagePing", setPanelDocked: "panelDocked", setPanelIcons: "panelIcons", setPanelMeters: "panelMeters", setPanelMute: "panelMute", setExtraBuses: "showExtraBuses",
   setHideSoloMono: "hideSoloMono", setHideFxTags: "hideFxTags", setStreamerMode: "streamerMode", setLockArrangement: "lockArrangement",
-  setRouteNames: "routeNames",
+  setRouteNames: "routeNames", setSurroundMeters: "surroundMeters",
   setPanelRestore: "panelRestore", setPanelDiscord: "panelDiscord", setPanelMicFx: "panelMicFx",
   setOsdDiscord: "osdDiscord", setOsdAppIcons: "osdAppIcons", setPanelAppIcons: "panelAppIcons",
 };
@@ -320,6 +320,7 @@ for (const [id, key] of Object.entries(CHECKS)) {
     if (key === "showExtraBuses") applyExtraBuses();
     if (key === "hideSoloMono") applySoloMono();
     if (key === "routeNames") applyRouteNames();
+    if (key === "surroundMeters") applySurroundMeters();
     if (key === "streamerMode") applyStreamer();
     if (key === "lockArrangement") applyArrangementLock();
     if (key === "checkUpdates") { if (e.target.checked) checkForUpdate(); else $("#updateWrap").hidden = true; }

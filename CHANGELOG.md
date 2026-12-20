@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.24.0-beta.11
+- **Every channel in the mixer's meters:** tick **Show every channel in the meters of virtual inputs and outputs** under **Settings → Appearance → Mixer layout**. Each virtual input's and output's meter then shows all 8 channels (L, R, C, LFE, SL, SR, BL, BR), so you can check 5.1 and 7.1 sound without opening its settings. It's off by default, so the mixer keeps its tidy left/right look unless you turn it on. Mini mode and the tray panel keep left and right. ([#9](https://github.com/Nimloft/SleekMeeter/issues/9))
+
 ## 0.24.0-beta.10
 - On Potato, the Compressor and Gate sliders show **PRG** when advanced settings differ from the knobs. The note shows the actual ratio or threshold. Compressor ratios in notes and tag tooltips now show at most two decimal places, such as **3.03:1**.
 - Fixed a VST3 scan that could stop after a different number of effects each time. With no plugins on the mic, Sleekmeeter could shut down the plugin host during a scan. Scans now run separately from live mic effects. If a plugin crashes or times out, the scan skips that file and continues. The picker shows how many effects it found and how many files it skipped. Check the log for filenames.

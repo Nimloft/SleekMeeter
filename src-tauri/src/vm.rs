@@ -12,7 +12,7 @@ use libloading::Library;
 use serde_json::{json, Value};
 use std::ffi::{c_char, CString};
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicI32, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicI32, Ordering};
 
 /// The channel whose every channel the drawer's multichannel meter shows: a strip's index, a
 /// bus's index + 100, or -1 for none. Only that one channel's 8 levels go out with the meters.
@@ -26,6 +26,14 @@ pub fn set_meter_detail(strip: Option<usize>, bus: Option<usize>) {
         _ => -1,
     };
     METER_DETAIL.store(v, Ordering::Relaxed);
+}
+
+/// The mixer's "every channel" meters (#9): while on, all 8 levels of every virtual input and
+/// bus go out with the meters, as inputsMc and outputsMc.
+static METER_ALL: AtomicBool = AtomicBool::new(false);
+
+pub fn set_meter_all(on: bool) {
+    METER_ALL.store(on, Ordering::Relaxed);
 }
 
 type FnVoid = unsafe extern "system" fn() -> i32;
@@ -708,22 +716,53 @@ impl Api {
         out
     }
 
-    /// [left, right] of every strip and bus.
+    /// [left, right] of every strip and bus. With METER_ALL on, also every channel of the
+    /// 8-channel ones (null for a hardware input), read in the same pass as the pairs.
     fn level_pairs(&self, layout: &Layout) -> Value {
+        let all = METER_ALL.load(Ordering::Relaxed);
         let mut inputs = Vec::new();
+        let mut inputs_mc = Vec::new();
         let mut ch = 0;
         for _ in 0..layout.hw_strips {
             inputs.push(self.pair(1, ch, 2));
+            inputs_mc.push(Value::Null);
             ch += 2;
         }
         for _ in 0..layout.virt_strips {
-            inputs.push(self.pair(1, ch, 8));
+            if all {
+                let (pair, mc) = self.pair_and_channels(1, ch);
+                inputs.push(pair);
+                inputs_mc.push(json!(mc));
+            } else {
+                inputs.push(self.pair(1, ch, 8));
+            }
             ch += 8;
         }
-        let outputs: Vec<[f32; 2]> = (0..layout.buses())
-            .map(|j| self.pair(3, j * 8, 8))
+        if !all {
+            let outputs: Vec<[f32; 2]> = (0..layout.buses())
+                .map(|j| self.pair(3, j * 8, 8))
+                .collect();
+            return json!({ "inputs": inputs, "outputs": outputs });
+        }
+        let (outputs, outputs_mc): (Vec<[f32; 2]>, Vec<Vec<f32>>) = (0..layout.buses())
+            .map(|j| self.pair_and_channels(3, j * 8))
+            .unzip();
+        json!({ "inputs": inputs, "outputs": outputs, "inputsMc": inputs_mc, "outputsMc": outputs_mc })
+    }
+
+    /// An 8-channel block's [left, right] (as pair) and its 8 levels to 0.1 dB, from one read.
+    fn pair_and_channels(&self, kind: i32, base: usize) -> ([f32; 2], Vec<f32>) {
+        let mut lr = [-200f32; 2];
+        let mc = (0..8)
+            .map(|c| {
+                let db = self.level_db(kind, base + c);
+                if db > lr[c % 2] {
+                    lr[c % 2] = db;
+                }
+                (db * 10.0).round() / 10.0
+            })
             .collect();
-        json!({ "inputs": inputs, "outputs": outputs })
+        (lr, mc)
     }
 
     /// Full mixer snapshot in the shape the UI expects.

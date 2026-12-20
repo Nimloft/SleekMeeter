@@ -1095,6 +1095,15 @@ body:has(#appTray:not([hidden])) .toast { bottom: 58px; }
 .dense .strips { gap: 6px; }
 .dense .strip { padding: 10px 8px; gap: 8px; }
 .dense .fader { grid-template-columns: 24px 18px 34px; gap: 4px; }
+/* "Every channel" meters (Settings → Mixer layout): a virtual input's or output's well shows its
+   8 channels instead of the left/right pair, and gets wider to fit them. These beat the themes'
+   own fader columns; the strip stays the same width. */
+.well > .meter.mc { display: none; }
+.surround-meters .well.has-mc { grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 1px; padding-inline: 3px; }
+.surround-meters .well.has-mc > .meter.mc { display: block; }
+.surround-meters .well.has-mc > .meter:is(.l, .r) { display: none; }
+.surround-meters .strip .fader:has(> .well.has-mc) { grid-template-columns: 46px 20px 40px; gap: 5px; }
+.surround-meters.dense .strip .fader:has(> .well.has-mc) { grid-template-columns: 38px 18px 34px; gap: 4px; }
 .dense .head { gap: 6px; }
 .dense .chip:not(.small):not(.big) { width: 26px; height: 26px; }
 .dense .name { font-size: var(--s0); }

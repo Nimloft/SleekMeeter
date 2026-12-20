@@ -181,6 +181,7 @@ function buildChannels(edition) {
   applyVisibility();
   applyExtraBuses();
   applySoloMono();
+  applySurroundMeters();
   applyStreamer();
   applyArrangementLock();
   applyRouteNames();
@@ -941,6 +942,7 @@ function buildMixerStrip(ch) {
   ch.fxLine = fxLine;
   buildScale($(".scale", el));
   makeFader($(".fader", el), ch);
+  buildSurroundMeter(ch, $(".well", el));
   const readout = $(".readout", el);
   ch.readouts.push(readout);
   readout.addEventListener("click", () => {
@@ -1267,6 +1269,8 @@ function applyLevels(lv) {
   chans.forEach((ch) => {
     const pair = (ch.kind === "strip" ? lv.inputs : lv.outputs || [])[ch.i];
     if (pair) ch.meter.target = pair;
+    const mc = ch.mc && (ch.kind === "strip" ? lv.inputsMc : lv.outputsMc)?.[ch.i];
+    if (mc) ch.mc.target = mc;
   });
   wakeMeters();
   if (mcMeter) paintMultichannel(lv);
@@ -1304,6 +1308,67 @@ const writeMeter = (ch, c, p, pk, mini) => {
     if (v.pk[c].style.opacity !== opacity) v.pk[c].style.opacity = opacity;
   }
 };
+// One meter channel towards its target: instant rise, 26 dB/s fall, peak held 1.5 s then
+// falling 20 dB/s. True if anything moved.
+function stepLevel(M, c, target, t, dt) {
+  const cur = M.shown[c];
+  const next = target >= cur ? target : Math.max(target, cur - 26 * dt);
+  let changed = false;
+  if (next !== cur) { M.shown[c] = next; changed = true; }
+  if (next > M.peak[c]) { M.peak[c] = next; M.peakAt[c] = t; changed = true; }
+  else if (t - M.peakAt[c] > 1500 && M.peak[c] > next) { M.peak[c] = Math.max(next, M.peak[c] - 20 * dt); changed = true; }
+  return changed;
+}
+
+/* ---------- "every channel" meters in the mixer (Settings → Mixer layout) ---------- */
+// Virtual inputs and outputs carry 8 channels, which the mixer normally folds into a left/right
+// pair. With this on, their well shows all 8 (L R C LFE SL SR BL BR) in the full mixer; mini
+// mode and the tray panel keep the pair. The app sends the 8 levels only while it's on.
+const MC_ORDER = ["L", "R", "C", "LFE", "SL", "SR", "BL", "BR"];
+const surroundMetersOn = () => !!settings.surroundMeters;
+function buildSurroundMeter(ch, well) {
+  if (ch.kind !== "bus" && isHw(ch)) return;
+  well.classList.add("has-mc");
+  const bars = MC_ORDER.map(() => {
+    const m = Object.assign(document.createElement("div"), { className: "meter mc" });
+    m.innerHTML = `<div class="unlit"></div><div class="glow"></div><div class="lit"><b></b></div><div class="pk"><i></i></div>`;
+    well.appendChild(m);
+    return { lit: $(".lit", m), led: $(".lit b", m), pk: $(".pk", m), glow: $(".glow", m) };
+  });
+  const quiet = () => MC_ORDER.map(() => -200);
+  ch.mc = { bars, target: quiet(), shown: quiet(), peak: quiet(), peakAt: MC_ORDER.map(() => 0), drawn: MC_ORDER.map(() => -1), drawnPk: MC_ORDER.map(() => -1) };
+}
+function stepSurroundMeter(ch, t, dt, redraw) {
+  const M = ch.mc;
+  let busy = false;
+  for (let c = 0; c < MC_ORDER.length; c++) {
+    const changed = stepLevel(M, c, connected ? M.target[c] ?? -200 : -200, t, dt);
+    busy ||= changed;
+    if (!changed && !redraw) continue;
+    const p = dbToPos(M.shown[c]), pk = dbToPos(M.peak[c]);
+    if (!redraw && Math.abs(p - M.drawn[c]) <= 0.0015 && Math.abs(pk - M.drawnPk[c]) <= 0.0015) continue;
+    M.drawn[c] = p; M.drawnPk[c] = pk;
+    const b = M.bars[c], off = ((1 - p) * 100).toFixed(2), slide = `translateY(${off}%)`;
+    b.lit.style.transform = slide;
+    b.led.style.transform = `translateY(-${off}%)`;
+    b.glow.style.transform = slide;
+    const lit = p > 0.005 ? "1" : "0", seen = pk > 0.01 ? "1" : "0";
+    if (b.glow.style.opacity !== lit) b.glow.style.opacity = lit;
+    b.pk.style.transform = `translateY(${((1 - pk) * 100).toFixed(2)}%)`;
+    if (b.pk.style.opacity !== seen) b.pk.style.opacity = seen;
+  }
+  return busy;
+}
+function applySurroundMeters() {
+  const on = surroundMetersOn();
+  document.body.classList.toggle("surround-meters", on);
+  // Only the main window asks for the levels: the panel and the output mix window share the flag.
+  if (!PANEL && !MIXWIN) engine.meterAll?.(on)?.catch(() => {});
+  if (!on) for (const ch of chans) if (ch.mc) ch.mc.target = MC_ORDER.map(() => -200);
+  lastMeterView = ""; // draw every bar again on the next frame
+  wakeMeters();
+}
+
 // A modal dialog (Settings, a tool) covers the mixer with a blurred backdrop. Meters moving
 // behind it make the graphics card redo that blur on every frame, for meters nobody can read,
 // so while one is open the mixer's own meters aren't drawn and its theme effects pause
@@ -1345,16 +1410,12 @@ function frame(t) {
   const viewChanged = view !== lastMeterView;
   lastMeterView = view;
   let busy = false;
+  const showMc = surroundMetersOn() && view === "full";
   for (const ch of chans) {
+    if (showMc && ch.mc) busy = stepSurroundMeter(ch, t, dt, viewChanged) || busy;
     const M = ch.meter;
     for (let c = 0; c < 2; c++) {
-      const target = connected ? M.target[c] : -200;
-      const cur = M.shown[c];
-      const next = target >= cur ? target : Math.max(target, cur - 26 * dt);
-      let changed = false;
-      if (next !== cur) { M.shown[c] = next; changed = true; }
-      if (next > M.peak[c]) { M.peak[c] = next; M.peakAt[c] = t; changed = true; }
-      else if (t - M.peakAt[c] > 1500 && M.peak[c] > next) { M.peak[c] = Math.max(next, M.peak[c] - 20 * dt); changed = true; }
+      const changed = stepLevel(M, c, connected ? M.target[c] : -200, t, dt);
       busy ||= changed;
       if (show && (changed || viewChanged)) {
         const p = dbToPos(M.shown[c]), pk = dbToPos(M.peak[c]);

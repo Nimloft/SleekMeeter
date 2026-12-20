@@ -2746,4 +2746,5 @@ SleekI18n.add("de", "Deutsch", {
   "Limiter {1}": "Limiter {1}",
   "VST ×{1}": "VST ×{1}",
   "Level riding keeps your voice at a steady level": "Level Riding hält deine Stimme auf einem gleichmäßigen Pegel",
+  "Show every channel in the meters of virtual inputs and outputs (L, R, C, LFE, SL, SR, BL, BR), to check 5.1 and 7.1 sound at a glance. Their meters get a little wider; mini mode and the tray panel keep left and right": "Jeden Kanal in den Pegelanzeigen virtueller Eingänge und der Ausgänge zeigen (L, R, C, LFE, SL, SR, BL, BR), um 5.1- und 7.1-Ton auf einen Blick zu prüfen. Ihre Anzeigen werden etwas breiter; Mini-Modus und Tray-Panel bleiben bei links und rechts",
 });

@@ -239,6 +239,12 @@ fn vm_meter_detail(strip: Option<usize>, bus: Option<usize>) {
     vm::set_meter_detail(strip, bus);
 }
 
+/// The mixer's "every channel" meters: send all 8 levels of every virtual input and bus.
+#[tauri::command]
+fn vm_meter_all(on: bool) {
+    vm::set_meter_all(on);
+}
+
 /// Read mic-chain parameters (compressor, gate, denoiser) for the Mic chain panel. A parameter
 /// this edition doesn't have comes back as null, which is how the panel knows what to show.
 #[tauri::command]
@@ -4014,6 +4020,7 @@ fn main() {
             vm_set_float,
             vm_get_floats,
             vm_meter_detail,
+            vm_meter_all,
             audio_events_list,
             audio_events_clear,
             mic_tune_meter,
