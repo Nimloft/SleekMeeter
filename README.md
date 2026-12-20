@@ -75,7 +75,7 @@ In **Check my setup**, choose **Copy audio report**, then open an [issue](https:
 
 ## Support Sleekmeeter
 
-Sleekmeeter is free. If it's useful to you, you can support it on [Ko-fi](https://ko-fi.com/minimalhandle).
+Sleekmeeter is free. If it's useful to you, you can support it on [Ko-fi](https://ko-fi.com/nimloft).
 
 ## License and credits
 
