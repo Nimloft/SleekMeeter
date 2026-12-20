@@ -1139,6 +1139,8 @@ SleekI18n.add("ja", "日本語", {
   "No Voicemeeter virtual outputs were found. Turn on B1 or B2 for the channels you want to hear, and check that Voicemeeter is running.": "Voicemeeter の仮想出力が見つかりません。聴きたいチャンネルで B1 か B2 をオンにして、Voicemeeter が起動しているか確認してください。",
   "No Voicemeeter virtual recording outputs are available.": "使える Voicemeeter の仮想録音出力がありません。",
   "Invalid plugin host response": "プラグインホストの応答が無効です",
+  "VST3 effects found: {1}": "検出した VST3 エフェクト：{1}",
+  "VST3 files skipped: {1}. See the log for details.": "スキップした VST3 ファイル：{1}。詳しくはログをご覧ください。",
   "Rescan plugins": "プラグインを再スキャン",
   "Plugin folders": "プラグインフォルダー",
   "Add a plugin… looks in the usual VST3 folders. If you keep plugins somewhere else, add that folder here and it searches there too. Only VST3 plugins (.vst3) work, not older VST2 ones (.dll).": "「プラグインを追加…」は通常の VST3 フォルダーを探します。プラグインを別の場所に置いている場合は、そのフォルダーをここに追加すると、そこも探します。使えるのは VST3 プラグイン（.vst3）だけで、古い VST2 プラグイン（.dll）は使えません。",

@@ -378,15 +378,23 @@ async function scanPlugins(force) {
   if (!force && !pick.hidden) { pick.hidden = true; return; }
   pick.hidden = true;
   const controls = [btn, $("#vstRescan"), $("#vstBrowse"), $("#vstFolderAdd"), ...$("#vstFolderList").querySelectorAll("button")];
+  $("#vstScanStatus").hidden = true;
   const trigger = force ? $("#vstRescan") : btn;
   controls.forEach(b => b.disabled = true);
   trigger.textContent = "Looking for plugins…";
   sel.textContent = "";
   try {
     if (saveTimer && !await saveNow()) return;
-    vstFound = await engine.vstScan(fail);
+    let warning = "";
+    vstFound = await engine.vstScan(message => { warning = message; });
+    const status = $("#vstScanStatus");
+    status.replaceChildren(Object.assign(document.createElement("span"), { textContent: `VST3 effects found: ${vstFound.length}` }));
+    if (warning) status.append(" ", Object.assign(document.createElement("span"), { textContent: warning }));
+    status.hidden = !vstFound.length;
   } catch (e) {
     vstFound = [];
+    $("#vstScanStatus").textContent = String(e?.message || e);
+    $("#vstScanStatus").hidden = false;
     fail(e);
     return;
   } finally {
@@ -413,6 +421,7 @@ $("#vstBrowse").addEventListener("click", async () => {
   let found = [];
   try { found = await engine.vstBrowse(); } catch (e) { fail(e); return; }
   if (!found.length) return; // cancelled
+  $("#vstScanStatus").hidden = true;
   if (found.length === 1) { addPlugin(found[0]); return; }
   // A file with several effects: offer them in the Add list.
   vstFound = found;
@@ -424,6 +433,7 @@ $("#vstBrowse").addEventListener("click", async () => {
 
 // The user's own plugin folders, searched by Add a plugin… as well as the usual ones.
 function renderVstFolders() {
+  $("#vstScanStatus").hidden = true;
   const list = $("#vstFolderList"), folders = settings.vstFolders || [];
   list.replaceChildren(...folders.map((f, idx) => {
     const row = document.createElement("div");

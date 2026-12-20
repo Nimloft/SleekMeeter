@@ -3897,6 +3897,9 @@ fn main() {
     // The plugin host: a second copy that runs VST3 plugins for the first (pluginhost.rs).
     // It starts no window, tray or single-instance check.
     let args: Vec<String> = std::env::args().collect();
+    if args.get(1).is_some_and(|arg| arg == "--plugin-scan") {
+        return pluginhost::scanner_main();
+    }
     if let Some(i) = args.iter().position(|a| a == "--plugin-host") {
         let parent = args.get(i + 1).and_then(|p| p.parse().ok()).unwrap_or(0);
         pluginhost::child_main(parent);

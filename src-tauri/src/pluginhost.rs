@@ -407,11 +407,92 @@ pub fn scan(folders: Vec<String>) -> Result<Vec<Value>, String> {
     scan_report(folders).map(|(effects, _)| effects)
 }
 
+// A scan must never block or restart the host processing the live mic.
+// Recycle the scanner periodically because loaded DLLs stay resident.
+struct Scanner {
+    child: Child,
+    replies: std::sync::mpsc::Receiver<Value>,
+    remaining: usize,
+}
+
+impl Drop for Scanner {
+    fn drop(&mut self) {
+        let _ = self.child.kill();
+        let _ = self.child.wait();
+    }
+}
+
+impl Scanner {
+    fn start(exe: &std::path::Path) -> std::io::Result<Self> {
+        let mut cmd = Command::new(exe);
+        #[cfg(windows)]
+        {
+            use std::os::windows::process::CommandExt;
+            cmd.creation_flags(0x0800_0000);
+        }
+        let child = cmd.arg("--plugin-scan")
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::null())
+            .spawn()?;
+        let (tx, replies) = channel();
+        let mut scanner = Self { child, replies, remaining: 32 };
+        let stdout = scanner.child.stdout.take().unwrap();
+        std::thread::Builder::new().name("vst-scan-reader".into()).spawn(move || {
+            // Some DLLs also write diagnostics to stdout, sometimes in a local encoding.
+            for line in BufReader::new(stdout).split(b'\n').map_while(Result::ok) {
+                if let Some(payload) = line.strip_prefix(b"VST3:") {
+                    if let Ok(reply) = serde_json::from_slice(payload) {
+                        if tx.send(reply).is_err() {
+                            break;
+                        }
+                    }
+                }
+            }
+        })?;
+        Ok(scanner)
+    }
+
+    fn probe(&mut self, path: &std::path::Path) -> Result<Value, String> {
+        self.remaining -= 1;
+        let input = self.child.stdin.as_mut().ok_or("The plugin host stopped")?;
+        writeln!(input, "{}", json!(path)).map_err(|e| e.to_string())?;
+        let reply = self.replies.recv_timeout(Duration::from_secs(65)).map_err(|e| e.to_string())?;
+        if let Some(error) = reply["err"].as_str() {
+            return Err(error.to_owned());
+        }
+        Ok(reply)
+    }
+}
+
+pub fn scanner_main() {
+    for line in std::io::stdin().lock().lines().map_while(Result::ok) {
+        let Ok(path) = serde_json::from_str::<String>(&line) else { break };
+        let reply = crate::vst::scan_file(path).unwrap_or_else(|e| json!({"err": e}));
+        let mut out = std::io::stdout().lock();
+        if writeln!(out, "\nVST3:{reply}").and_then(|_| out.flush()).is_err() {
+            break;
+        }
+    }
+}
+
 pub fn scan_report(folders: Vec<String>) -> Result<(Vec<Value>, Option<String>), String> {
-    // Each file gets its own deadline. A large collection can take several minutes.
-    collect_effects(crate::vst::scan_files(&folders), |path| {
-        request(json!({ "cmd": "scanFile", "path": path }), Duration::from_secs(65))
-    })
+    let exe = std::env::current_exe().map_err(|e| e.to_string())?;
+    let mut worker = None;
+    collect_effects(crate::vst::scan_files(&folders), |path| probe_file(&exe, &mut worker, path))
+}
+
+fn probe_file(exe: &std::path::Path, worker: &mut Option<Scanner>, path: &std::path::Path) -> Result<Value, String> {
+    if worker.is_none() {
+        *worker = Some(Scanner::start(exe).map_err(|e| e.to_string())?);
+    }
+    let scanner = worker.as_mut().unwrap();
+    let result = scanner.probe(path);
+    if result.is_err() || scanner.remaining == 0 {
+        *worker = None;
+    }
+    // Only a failure to start the scanner itself should stop the search.
+    Ok(result.unwrap_or_else(|e| json!({"loadError": e})))
 }
 
 fn collect_effects(
@@ -420,7 +501,7 @@ fn collect_effects(
 ) -> Result<(Vec<Value>, Option<String>), String> {
     let mut effects = Vec::new();
     let mut interrupted = None;
-    let mut first_failure = None;
+    let mut skipped = 0;
     for path in files {
         let reply = match probe(&path) {
             Ok(reply) => reply,
@@ -438,24 +519,51 @@ fn collect_effects(
             Value::Array(found) => effects.extend(found),
             other => {
                 let error = other["loadError"].as_str().unwrap_or("Invalid plugin host response");
-                log_warn!("Plugins: {error}");
-                first_failure.get_or_insert_with(|| error.to_owned());
+                skipped += 1;
+                log_warn!("Plugins: skipped {}: {error}", path.display());
             }
         }
     }
-    if effects.is_empty() {
-        if let Some(error) = first_failure {
-            return Err(error);
+    if skipped > 0 && interrupted.is_none() {
+        let warning = format!("VST3 files skipped: {skipped}. See the log for details.");
+        if effects.is_empty() {
+            return Err(warning);
         }
+        interrupted = Some(warning);
     }
     effects.sort_by_key(|v| v["name"].as_str().unwrap_or("").to_lowercase());
-    log_info!("Plugins: scan returned {} effects, interrupted: {}", effects.len(), interrupted.is_some());
+    log_info!("Plugins: scan returned {} effects, warnings: {}", effects.len(), interrupted.is_some());
     Ok((effects, interrupted))
 }
 
 #[cfg(test)]
 mod scan_tests {
     use super::*;
+
+    #[test]
+    #[ignore]
+    fn scanner_recovers_after_eight_results() {
+        let exe = std::path::PathBuf::from(std::env::var("SLEEK_TEST_EXE").unwrap());
+        let gain = std::path::PathBuf::from(std::env::var("SLEEK_TEST_VST3").unwrap());
+        let mut worker: Option<Scanner> = None;
+        let mut index = 0;
+        let (effects, warning) = collect_effects(vec![gain; 44], |path| {
+            index += 1;
+            // The mic poller stops an empty live host even during discovery.
+            if index == 5 {
+                sync(Vec::new(), 48_000);
+                assert!(worker.as_mut().unwrap().child.try_wait().unwrap().is_none());
+            }
+            if index == 9 {
+                let child = &mut worker.as_mut().unwrap().child;
+                child.kill().unwrap();
+                child.wait().unwrap();
+            }
+            probe_file(&exe, &mut worker, path)
+        }).unwrap();
+        assert_eq!(effects.len(), 43);
+        assert!(warning.unwrap().contains("skipped: 1"));
+    }
 
     #[test]
     fn large_collection_keeps_effects_around_bad_files() {
@@ -468,7 +576,7 @@ mod scan_tests {
             })
         }).unwrap();
         assert_eq!(effects.len(), 498);
-        assert!(warning.is_none());
+        assert!(warning.unwrap().contains("skipped: 1"));
     }
 
     #[test]
@@ -489,7 +597,7 @@ mod scan_tests {
     fn failed_scan_is_distinct_from_empty_folder() {
         assert!(collect_effects(vec![], |_| unreachable!()).unwrap().0.is_empty());
         let result = collect_effects(vec!["bad.vst3".into()], |_| Ok(json!({"loadError":"bad file"})));
-        assert_eq!(result.unwrap_err(), "bad file");
+        assert!(result.unwrap_err().contains("skipped: 1"));
     }
 }
 
@@ -678,7 +786,6 @@ pub fn child_main(parent: u32) -> ! {
                     crate::vst::sync(w, rate);
                     Ok(crate::vst::status())
                 }
-                "scanFile" => crate::vst::scan_file(s("path")),
                 "describe" => crate::vst::describe(s("path")).map(Value::from),
                 "editor" => crate::vst::open_editor(s("plugin")).map(|_| Value::Null),
                 "getState" => crate::vst::get_state(s("plugin")),
