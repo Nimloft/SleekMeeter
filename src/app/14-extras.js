@@ -1,4 +1,4 @@
-/* Sleekmeeter mixer UI, part 14 of 15: Spectrum analyzer, VBAN, setup templates, Discord, webhooks
+/* Sleekmeeter mixer UI, part 14 of 17: Spectrum analyzer, VBAN, setup templates, Discord, webhooks
    and MQTT, sleep recovery and language settings (0.22 beta 4).
    The parts load in order from index.html as plain scripts sharing one global scope (see
    src/app/README.md), so anything declared at the top of one part is visible in the others. */
@@ -172,6 +172,7 @@ specCanvas.addEventListener("mousemove", (e) => {
 });
 specCanvas.addEventListener("mouseleave", () => { specHover = null; drawSpectrum(); });
 if (!SIDE) engine.onSpectrum((s) => {
+  if (s && s.bands) eqSpectrumIn(s.bands);
   if (!spectrumDlg.open || specFrozen || !s || !s.bands) return;
   const now = performance.now(), dt = specLastDraw ? (now - specLastDraw) / 1000 : 0;
   specLastDraw = now;
@@ -269,7 +270,7 @@ function renderVbanStreams() {
     for (const s of st[dir + "streams"]) {
       const k = (f) => `vban.${dir}stream[${s.i}].${f}`;
       const on = xEl("input", { type: "checkbox", checked: !!s.on });
-      on.setAttribute("aria-label", `Stream ${s.i + 1} on`);
+      on.setAttribute("aria-label", `Use stream ${s.i + 1}`);
       on.addEventListener("change", () => vbanChange(k("on"), on.checked ? 1 : 0));
       const name = xEl("input", { type: "text", value: s.name || "", maxLength: 16, spellcheck: false, autocomplete: "off" });
       name.setAttribute("aria-label", `Stream ${s.i + 1} name`);
@@ -692,7 +693,7 @@ function templateChanges() {
       if (have !== want) lines.push([`${ch.prefix}.${param}`, want, `${want ? "Send" : "Stop sending"} ${s.label || name} ${want ? "to" : "to"} ${displayName(bus)} (${bus.info.id})`]);
     }
     if (typeof s.gain === "number" && Math.abs((d.gain ?? 0) - s.gain) > 0.05) lines.push([`${ch.prefix}.Gain`, s.gain, `Set ${s.label || name} to ${s.gain} dB`]);
-    if (typeof s.mono === "boolean" && !!d.mono !== s.mono) lines.push([`${ch.prefix}.Mono`, s.mono ? 1 : 0, `${s.mono ? "Mono" : "Stereo"} for ${s.label || name}`]);
+    if (typeof s.mono === "boolean" && !!d.mono !== s.mono) lines.push([`${ch.prefix}.Mono`, s.mono ? 1 : 0, s.mono ? `Mono for ${s.label || name}` : `Stereo for ${s.label || name}`]);
     if (s.mute === false && d.mute) lines.push([`${ch.prefix}.Mute`, 0, `Unmute ${s.label || name}`]);
     if (s.icon || s.color) looks.push([ch, { icon: s.icon || look(ch).icon, color: s.color || look(ch).color }]);
   }

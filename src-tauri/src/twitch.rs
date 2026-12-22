@@ -154,7 +154,7 @@ fn handle_reward(
         (hit, t["cooldown"].as_f64().unwrap_or(3.0).clamp(0.0, 600.0))
     };
     let Some(reward) = found else {
-        return Some(format!("an unknown reward from {}", c.name));
+        return Some(format!("an unknown reward · {}", c.name));
     };
     let key = format!("reward:{}", c.reward);
     if let Some(at) = cooldowns.get(&key) {
@@ -172,7 +172,7 @@ fn handle_reward(
     if let Err(e) = actions::perform(app, &action, &target) {
         log_warn!("Twitch reward {label}: {e}");
     }
-    Some(format!("{label} from {}", c.name))
+    Some(format!("{label} · {}", c.name))
 }
 
 fn allowed(who: &str, c: &Chat) -> bool {
@@ -230,7 +230,7 @@ fn handle(
     if let Err(e) = actions::perform(app, &action, &target) {
         log_warn!("Twitch {first}: {e}");
     }
-    Some(format!("{first} from {}", c.name))
+    Some(format!("{first} · {}", c.name))
 }
 
 fn connect(channel: &str) -> Result<TcpStream, String> {

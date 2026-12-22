@@ -1,4 +1,4 @@
-/* Sleekmeeter mixer UI, part 1 of 15: Shared helpers, settings, the channel model, faders, meters and incoming state.
+/* Sleekmeeter mixer UI, part 1 of 17: Shared helpers, settings, the channel model, faders, meters and incoming state.
    The parts load in order from index.html as plain scripts sharing one global scope (see
    src/app/README.md), so anything declared at the top of one part is visible in the others. */
 "use strict";
@@ -8,6 +8,16 @@ const { ICONS, COLORS, svg } = window.SleekIcons;
 const engine = createEngine();
 const $ = (s, el = document) => el.querySelector(s);
 const clone = (o) => JSON.parse(JSON.stringify(o));
+
+// The focus ring is for moving around with the keyboard. The browser also draws it whenever focus
+// comes back from a text field, so typing a level into a box opened with the mouse left a ring on
+// the channel. body.kbd (styles.css) is on from a navigation key until the next click.
+const NAV_KEYS = /^(Tab|F6|Arrow(Up|Down|Left|Right)|Home|End|PageUp|PageDown)$/;
+document.addEventListener("keydown", (e) => {
+  if (!NAV_KEYS.test(e.key) || (e.key !== "Tab" && e.target.matches?.("input:not([type=range]):not([type=checkbox]):not([type=radio]), textarea, select"))) return;
+  document.body.classList.add("kbd");
+}, true);
+document.addEventListener("pointerdown", () => document.body.classList.remove("kbd"), true);
 
 function bindTabs(root, change) {
   const tabs = [...root.querySelectorAll("[role=tab]")];
@@ -418,7 +428,7 @@ function paintLook(ch) {
 }
 
 /* ---------- fader component (vertical in the mixer, horizontal in mini mode) ---------- */
-const mixerUndo = [];
+const mixerUndo = [], mixerRedo = [];
 let gainGesture = null;
 const gainScope = (ch) => ch.kind === "strip" ? (lastState?.buses || []).findIndex((b) => b.sel) : -1;
 function recordMixerChange(changes) {
@@ -426,7 +436,12 @@ function recordMixerChange(changes) {
   if (!changed.length) return;
   mixerUndo.push(changed);
   if (mixerUndo.length > 40) mixerUndo.shift();
-  $("#undoMixer").disabled = false;
+  mixerRedo.length = 0;
+  paintUndo();
+}
+function paintUndo() {
+  $("#undoMixer").disabled = !mixerUndo.length;
+  $("#redoMixer").disabled = !mixerRedo.length;
 }
 function gainMembers(ch) {
   if (gainScope(ch) >= 0) return [ch];
@@ -555,6 +570,7 @@ function makeFader(el, ch) {
     else if (k === "0") v = 0;
     else if (k === "Enter") {
       e.preventDefault();
+      if (e.repeat) return; // still held from setting a level: don't open the box again
       const r = el.getBoundingClientRect();
       return openGainEdit(ch, r.left + r.width / 2, r.top + r.height / 2, el);
     }
@@ -573,23 +589,29 @@ function writeMixerToggle(ch, param, on) {
   if (on && ROUTE.test(param) && partMuted(ch).includes(param)) setPartMuted(ch, partMuted(ch).filter((p) => p !== param));
   sendFloat(`${ch.prefix}.${param}`, on ? 1 : 0);
 }
-function undoMixer() {
+// One step back or forward. Redo is undo with before and after swapped.
+function stepMixer(redo) {
   if (gainGesture) return;
-  const changes = mixerUndo.pop();
-  $("#undoMixer").disabled = !mixerUndo.length;
-  if (!changes) return;
-  const stillMatches = ({ ch, param, after, scope }) => {
+  const step = (redo ? mixerRedo : mixerUndo).pop();
+  if (!step) return;
+  const changes = redo ? step.map((c) => ({ ...c, before: c.after, after: c.before, wasPartMuted: false })) : step;
+  const stillMatches = ({ ch, param, after, scope, slider }) => {
     if (!chans.includes(ch)) return false;
     if (param === "Gain" && scope !== gainScope(ch)) return false;
+    if (slider) return Math.abs((drawerParams(ch)[param] ?? NaN) - after) < 0.06;
     const current = param === "Gain" ? ch.gain : ch.toggles.find((t) => t.param === param)?.btn.getAttribute("aria-pressed") === "true";
     return current === after;
   };
   if (!changes.every(stillMatches)) {
+    // What was undone no longer fits what's there: nothing after it can be redone either.
+    if (redo) mixerRedo.length = 0;
+    paintUndo();
     toast("The mixer has changed since that action");
     return;
   }
-  for (const { ch, param, before, wasPartMuted } of changes) {
-    if (param === "Gain") {
+  for (const { ch, param, before, wasPartMuted, slider } of changes) {
+    if (slider) sendFloat(`${ch.prefix}.${param}`, before);
+    else if (param === "Gain") {
       if (fadesOn()) writeGlide(ch, before);
       else writeGain(ch, before);
     } else if (wasPartMuted) {
@@ -597,15 +619,19 @@ function undoMixer() {
       partMuteOutput(ch, param, true);
     } else writeMixerToggle(ch, param, before);
   }
-  toast("Mixer change undone");
+  (redo ? mixerUndo : mixerRedo).push(step);
+  paintUndo();
+  toast(redo ? "Mixer change redone" : "Mixer change undone");
 }
-$("#undoMixer").addEventListener("click", undoMixer);
+$("#undoMixer").addEventListener("click", () => stepMixer(false));
+$("#redoMixer").addEventListener("click", () => stepMixer(true));
 document.addEventListener("keydown", (e) => {
-  if (e.ctrlKey && !e.shiftKey && !e.altKey && e.key.toLowerCase() === "z"
+  const key = e.key.toLowerCase(), redo = key === "y" ? !e.shiftKey : key === "z" && e.shiftKey;
+  if (e.ctrlKey && !e.altKey && (redo || (key === "z" && !e.shiftKey))
     && !e.target.closest?.("input, textarea, select, [contenteditable]") && !document.querySelector("dialog[open]")
-    && mixerUndo.length) {
+    && (redo ? mixerRedo : mixerUndo).length) {
     e.preventDefault();
-    undoMixer();
+    stepMixer(redo);
   }
 });
 function makeToggle(btn, ch, param) {
@@ -985,6 +1011,7 @@ function buildMixerStrip(ch) {
   } else {
     makeToggle($(".mono", el), ch, "Mono");
     makeToggle($(".eq", el), ch, "EQ.on");
+    $(".eq", el).addEventListener("contextmenu", (e) => { if (layout.edition >= 2) { e.preventDefault(); openEq(ch); } });
     // The bus mode, under Mono and EQ, when it isn't Normal (or auto upmix switches it), so what
     // Voicemeeter plays is visible without its window. Click: the Sound tab, where it's set.
     const mode = Object.assign(document.createElement("button"), { type: "button", className: "tog bus-mode", hidden: true });
@@ -1390,7 +1417,7 @@ function wakeMeters() {
 // next frame is asked for only once it's nearly due: every frame asked for makes the browser do
 // its whole frame work (style, layers) even when nothing is drawn, 240 times a second on a
 // 240 Hz screen.
-// While Sleekmeeter isn't the window in front (body.is-idle, 15-start.js), for example on a second
+// While Sleekmeeter isn't the window in front (body.is-idle, 17-start.js), for example on a second
 // screen during a game, about 30 draws a second: one per levels update, at half the GPU and CPU.
 const DRAW_EVERY_MS = 16, IDLE_DRAW_EVERY_MS = 33;
 const drawEvery = () => (dialogCovers || document.body.classList.contains("is-idle") ? IDLE_DRAW_EVERY_MS : DRAW_EVERY_MS);

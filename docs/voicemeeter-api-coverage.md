@@ -14,16 +14,16 @@ Key: **Yes** Sleekmeeter uses it · **Part** some of it · **No** not used yet. 
 | `Pan_y`, `Color_x/y`, `fx_x/y` | S B P | No | Voicemeeter's colour panel and 5.1 position. Needed for surround users |
 | `Comp`, `Gate`, `Denoiser` knobs | B P | Yes | |
 | `Comp.Ratio`, `Comp.Threshold`, `Gate.Threshold` | P | Yes | Mic Chain |
-| `Comp.GainIn/GainOut/Attack/Release/Knee/MakeUp` | P | No | Potato's full compressor dialog |
-| `Gate.Damping/BPSidechain/Attack/Hold/Release` | P | No | Potato's full gate dialog |
-| `Denoiser.Threshold/Bypass/Leanr` | P | No | |
-| `Pitch.On/DryWet/PitchValue/LoFormant/MedFormant/HiFormant/RecallPreset` | P | No | Potato's voice pitch effect. Streamers would like it |
-| `Karaoke` | B P | No | Removes the voice from music |
+| `Comp.GainIn/GainOut/Attack/Release/Knee/MakeUp` | P | Yes | Voice and effects → Compressor |
+| `Gate.Damping/BPSidechain/Attack/Hold/Release` | P | Yes | Voice and effects → Gate |
+| `Denoiser.Threshold/Bypass/Leanr` | P | Part | `Threshold` is in Voice and effects → Noise, `Bypass` is only read |
+| `Pitch.On/DryWet/PitchValue/LoFormant/MedFormant/HiFormant/RecallPreset` | P | Yes | Voice and effects → Voice effect. `RecallPreset` isn't used: Sleekmeeter has its own voices |
+| `Karaoke` | B P | Yes | Drawer → Remove vocals, on virtual inputs |
 | `Limit` | B P | Yes | |
 | `EQGain1–3` | S B P | Yes | Bass/Mid/Treble on virtual inputs |
-| `EQ.on`, `EQ.AB` | P | Part | `EQ.on` only |
-| `EQ.channel[j].cell[k].on/type/f/gain/q` | P | No | **Parametric EQ on hardware inputs.** Big gap |
-| `Reverb`, `Delay`, `Fx1`, `Fx2`, `PostReverb/PostDelay/PostFx1/PostFx2` | P | No | Potato's effect sends |
+| `EQ.on`, `EQ.AB` | P | Yes | Equalizer window |
+| `EQ.channel[j].cell[k].on/type/f/gain/q` | P | Yes | Equalizer window |
+| `Reverb`, `Delay`, `Fx1`, `Fx2`, `PostReverb/PostDelay/PostFx1/PostFx2` | P | Part | Voice and effects → Reverb and delay. Not `PostFx1/PostFx2` |
 | `App[k].Gain/Mute`, `AppGain`, `AppMute` | P | No | Sleekmeeter does app volumes through Windows instead, which works on every edition |
 | `VAIO` | S B P | Read | Hardware inputs only: the mixer tags an input with VAIO when the VAIO extension is on. Not switched from Sleekmeeter |
 | `Mode` | S B P | No | Virtual-strip mode. Rarely touched |
@@ -37,9 +37,9 @@ Key: **Yes** Sleekmeeter uses it · **Part** some of it · **No** not used yet. 
 | `Mute`, `Mono`, `Gain`, `Label`, `FadeTo`, `Sel`, `Monitor`, `Limit` | S B P | Yes | |
 | `mode.*` | B P | Yes | `LeftOnly` and `RightOnly` were missing and have been added |
 | `EQ.on` | B P | Yes | |
-| `EQ.AB` | B P | No | Two EQ memories |
-| `EQ.channel[j].cell[k].*`, `EQ.channel[j].Trim`, `EQ.channel[j].Delay` | B P | No | **Voicemeeter's bus EQ window.** The biggest gap. People open Voicemeeter just for this |
-| `ReturnReverb/ReturnDelay/ReturnFx1/ReturnFx2` | P | No | Goes with the effect sends |
+| `EQ.AB` | B P | Yes | Equalizer window |
+| `EQ.channel[j].cell[k].*`, `EQ.channel[j].Trim`, `EQ.channel[j].Delay` | B P | Yes | Equalizer window |
+| `ReturnReverb/ReturnDelay/ReturnFx1/ReturnFx2` | P | Yes | Voice and effects → Reverb and delay |
 | `VAIO` | S B P | Read | Hardware outputs only: the mixer shows VAIO after the output's name (A3 VAIO) when it's on. Not switched from Sleekmeeter |
 | `device.*` | S B P | Yes | |
 
@@ -47,7 +47,7 @@ Key: **Yes** Sleekmeeter uses it · **Part** some of it · **No** not used yet. 
 
 | Parameters | Ed. | Sleekmeeter | Notes |
 | --- | --- | --- | --- |
-| `Fx.Reverb.On/AB`, `Fx.Delay.On/AB` | P | No | |
+| `Fx.Reverb.On/AB`, `Fx.Delay.On/AB` | P | Part | `On` only |
 | `patch.asio[i]`, `patch.OutA2–A5[i]`, `Patch.composite[j]`, `Patch.insert[k]`, `Patch.PostFaderComposite`, `Patch.PostFxInsert` | B P | No | ASIO patching and the virtual insert. For advanced users |
 | `Option.sr`, `Option.ASIOsr`, `Option.delay[i]`, `Option.buffer.*`, `Option.mode.exclusif/swift`, `Option.MonitorOnSEL`, `Option.SliderMode` | S B P | Yes | |
 | `Option.LimTypeIn[i]`, `Option.LimTypeOut[i]` | B P | No | Yellow/green limiter type |
@@ -59,8 +59,8 @@ Key: **Yes** Sleekmeeter uses it · **Part** some of it · **No** not used yet. 
 | `Shutdown`, `Show`, `Restart`, `Save`, `Load` | S B P | Yes | |
 | `Lock` | S B P | Yes | Settings → Startup → Lock Voicemeeter's own window. Unlocked again when Sleekmeeter quits |
 | `Eject`, `Reset` | S B P | No | `Reset` wipes the whole setup, so leave it out |
-| `Button[i].State/StateOnly/Trigger/Color` | S B P | No | Macro Buttons. Stream Deck and scene actions could press them |
-| `SaveBUSEQ[j]`, `LoadBUSEQ[j]`, `SaveStripEQ[j]`, `LoadStripEQ[j]` | B P | No | EQ presets, once the parametric EQ is in |
+| `Button[i].State/StateOnly/Trigger/Color` | S B P | No | Macro Buttons are pressed through the API functions below: `State` can't be read back |
+| `SaveBUSEQ[j]`, `LoadBUSEQ[j]`, `SaveStripEQ[j]`, `LoadStripEQ[j]` | B P | No | Sleekmeeter keeps its own EQ presets |
 | `Preset[k].Recall/Store`, `RecallPreset`, `UpdatePreset` | S B P | No | Voicemeeter's own presets. Sleekmeeter scenes do the same job |
 | `DialogShow.VBANCHAT` | S B P | No | |
 
@@ -75,7 +75,7 @@ The recorder (`recorder.*`) and VBAN streams (`vban.*`) are covered by the Recor
 | Login, parameters, levels, device lists | Yes | |
 | `VBVMR_AudioCallbackRegister` and the rest of the audio callback | Yes | Mic clean-up, VST3 plugins, listening EQ |
 | `VBVMR_GetMidiMessage` | No | Sleekmeeter reads MIDI controllers itself |
-| Macro Button functions | No | See `Button[i]` above |
+| Macro Button functions | Yes | Shortcuts, MIDI, Twitch and Stream Deck can press a button (`sound.rs`) |
 | `VBVMR_SetCustomButton` (Voicemeeter 3.1.2.9, Potato) | Yes | The **Sleekmeeter** button (`vmbutton.rs`) uses button 0. Button 1 is still free. Labels fit about 11 characters |
 
 ## Not in the API at all
@@ -91,11 +91,11 @@ These need Voicemeeter's own window, or an API addition from VB-Audio. They come
 
 ## Order of work
 
-1. **Parametric EQ for outputs** (Banana and Potato), then for Potato's hardware inputs, with `EQ.AB` and `Save/LoadBUSEQ`. It's the main reason people still open Voicemeeter.
+1. ~~**Parametric EQ** for outputs and Potato's hardware inputs, with `EQ.AB`.~~ Done in 0.25.
 2. ~~**`VBVMR_SetCustomButton`:** an "Open Sleekmeeter" button on Potato's window.~~ Done.
 3. ~~**`Command.Lock`** offered together with hiding the window.~~ Done.
-4. **Potato Pitch effect** and **Karaoke**, as easy streamer features.
-5. **Full compressor, gate and denoiser settings** in the Mic Chain on Potato.
-6. **Potato effect sends and returns** (`Reverb`, `Delay`, `Fx1/2`, `Return*`, `Fx.*.On`).
-7. **Macro Buttons** for Stream Deck actions.
+4. ~~**Potato Pitch effect** and **Karaoke**.~~ Done in 0.25.
+5. ~~**Full compressor, gate and denoiser settings** on Potato.~~ Done in 0.25.
+6. ~~**Potato effect sends and returns** (`Reverb`, `Delay`, `Fx1/2`, `Return*`, `Fx.*.On`).~~ Done in 0.25.
+7. ~~**Macro Buttons** for Stream Deck and shortcuts.~~ Done in 0.25.
 8. Patching, the limiter type, `Pan_y` and the colour panel, as people ask for them.

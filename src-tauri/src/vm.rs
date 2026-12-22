@@ -44,6 +44,8 @@ type FnGetStringW = unsafe extern "system" fn(*const c_char, *mut u16) -> i32;
 type FnGetLevel = unsafe extern "system" fn(i32, i32, *mut f32) -> i32;
 type FnSetFloat = unsafe extern "system" fn(*const c_char, f32) -> i32;
 type FnSetStringW = unsafe extern "system" fn(*const c_char, *const u16) -> i32;
+type FnButtonGet = unsafe extern "system" fn(i32, *mut f32, i32) -> i32;
+type FnButtonSet = unsafe extern "system" fn(i32, f32, i32) -> i32;
 type FnDevDescW = unsafe extern "system" fn(i32, *mut i32, *mut u16, *mut u16) -> i32;
 type FnScript = unsafe extern "system" fn(*const c_char) -> i32;
 /// VBVMR_SetCustomButton(index, type, state, label, hwnd, command id), Voicemeeter 3.1.2.9.
@@ -108,6 +110,8 @@ pub struct Api {
     cb: Option<CbFns>,
     /// Buttons on Potato's own window. Missing before Voicemeeter 3.1.2.9.
     custom_button: Option<FnCustomButton>,
+    /// Macro Buttons. Missing before Voicemeeter 1.0.7.4, 2.0.5.4 and 3.0.1.4.
+    macro_buttons: Option<(FnButtonGet, FnButtonSet)>,
     /// Potato inputs whose gain layers differ (see layers.rs).
     layer_state: std::sync::Mutex<
         std::collections::HashMap<usize, (crate::layers::Strip, std::time::Instant)>,
@@ -289,8 +293,18 @@ impl Api {
                 .get::<FnCustomButton>(b"VBVMR_SetCustomButton\0")
                 .ok()
                 .map(|f| *f);
+            let macro_buttons = lib
+                .get::<FnButtonGet>(b"VBVMR_MacroButton_GetStatus\0")
+                .ok()
+                .map(|f| *f)
+                .zip(
+                    lib.get::<FnButtonSet>(b"VBVMR_MacroButton_SetStatus\0")
+                        .ok()
+                        .map(|f| *f),
+                );
             Ok(Api {
                 cb,
+                macro_buttons,
                 custom_button,
                 in_dev_count,
                 in_dev_desc,
@@ -355,6 +369,20 @@ impl Api {
         let label = wide(label);
         let r = unsafe { f(index, kind, 0, label.as_ptr(), hwnd, id) };
         Some(if r == 0 { Ok(()) } else { Err(err_text(r)) })
+    }
+    /// Is Macro Button `n` pushed? None when Macro Buttons isn't there to ask.
+    pub fn macro_get(&self, n: i32) -> Option<bool> {
+        let (get, _) = self.macro_buttons?;
+        let mut v = 0f32;
+        (unsafe { get(n, &mut v, 0) } == 0).then_some(v != 0.0)
+    }
+    /// Push Macro Button `n`, or let it go.
+    pub fn macro_set(&self, n: i32, on: bool) -> Result<(), String> {
+        let (_, set) = self.macro_buttons.ok_or("This Voicemeeter has no Macro Buttons")?;
+        match unsafe { set(n, if on { 1.0 } else { 0.0 }, 0) } {
+            0 => Ok(()),
+            e => Err(err_text(e)),
+        }
     }
     pub fn has_audio_callback(&self) -> bool {
         self.cb.is_some()

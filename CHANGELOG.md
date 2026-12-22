@@ -1,5 +1,33 @@
 # Changelog
 
+## 0.25.0-beta.1
+The first test version of 0.25. Voicemeeter's own equalizer is now in Sleekmeeter, with presets and AutoEq imports, and so are Potato's voice effect, full compressor and gate settings, reverb and delay. You can also redo mixer changes, rename and update scenes, and press Macro Buttons from a shortcut or Stream Deck.
+
+**Equalizer (Banana and Potato)**
+- **⋯ → Equalizer…** opens Voicemeeter's six-band parametric EQ for any output, and on Potato for the hardware inputs too. Drag the dots on the curve, scroll on one to change its width, or type exact numbers. You can also open it from a channel's **Sound** tab or by right-clicking an output's **EQ** button.
+- **Presets:** pick one of nine, such as **Voice clarity** or **Footsteps**, or save your own. **Copy to…** puts the same EQ on another channel.
+- **Import…** reads a parametric EQ from AutoEq or Equalizer APO. Voicemeeter has 6 bands, so it keeps the strongest 6 filters and tells you what it left out or changed.
+- **A** and **B** switch between Voicemeeter's two EQ memories. **Match the trim** turns the output down by as much as the EQ boosts, to avoid distortion. **Undo my changes** puts everything back to how it was when you opened the window.
+- **Show the live sound behind the curve** draws what's playing, so you can see what you're changing.
+
+**Voice and effects (Potato)**
+- **⋯ → Voice and effects…** has the voice effect (pitch and formants) with five ready-made voices, every compressor, gate and denoiser setting, and the reverb, delay and external effect sends, with their level on each output.
+
+**Mixer**
+- **Redo** (**Ctrl+Y** or **Ctrl+Shift+Z**, or the new header button) brings back a change you undid. Undo now covers a channel's sliders too: position, compressor, gate, bass, mid, treble, limiter and the level on each output.
+- **Scenes:** **Rename** changes a scene's name and updates your rules, shortcuts, MIDI, Twitch and OBS settings that use it. **Update** saves the current mix over a scene. A scene that only covers some channels or controls keeps covering the same ones.
+- **Quick Actions** (**Ctrl+K**) takes typed commands, such as **music -10** or **mute mic**, and finds actions by their translated names too.
+- **Remove vocals:** a virtual input's **Sound** tab has Voicemeeter's karaoke setting (Banana and Potato).
+- **New actions** for shortcuts, MIDI and Twitch chat: turn an equalizer on or off, load an EQ preset, turn a voice effect on or off, and press a Macro Button. Shortcuts and MIDI can also switch between EQ A and B.
+
+**Fixed**
+- After typing a level and pressing **Enter**, the fader no longer keeps a red box around it. The focus outline now only shows while you use the keyboard.
+- The open tab is highlighted again in a channel's settings, Apps and VBAN. In 15 of the 21 themes you couldn't tell which tab was open.
+- **Translations:** messages made of several sentences, such as Driver check's results, no longer stay partly in English. Icon and colour names, Performance, OBS audio tracks and many tooltips are translated too.
+
+**Stream Deck (plugin 0.25.0.0)**
+- New keys: **Equalizer** (on or off, A or B, or load a preset), **Voice effect** and **Macro Button**.
+
 ## 0.24.0
 Everything since 0.23.0. All of Sleekmeeter now speaks your language, there are eight new themes, 5.1 and 7.1 sound gets its own meters and an automatic up mix, the mixer shows what changes each channel's sound, and you can add your own VST3 plugin folders. Sleekmeeter is now published by Nimloft. It comes with Stream Deck plugin 0.24.1.0, and you need to place your Sleekmeeter keys and dials again after installing it.
 

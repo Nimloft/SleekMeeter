@@ -19,7 +19,9 @@ The mixer window's code, split by area. `index.html` loads the parts in number o
 | `12-mic.js` | Mic clean-up and plugins, Voicemeeter options, hear yourself, setup guide, mic chain, mic tune-up |
 | `13-tools.js` | Check my setup, Windows sound output, crackle doctor, mic coach, backups, Quick Actions, Audio Event History ("My sound just cut out") |
 | `14-extras.js` | Spectrum analyzer, VBAN, setup templates, Discord, webhooks and MQTT, sleep recovery, language |
-| `15-start.js` | Themes, the title bar, and `init()`, which starts the app |
+| `15-eq.js` | Equalizer: the parametric EQ window, EQ presets, Equalizer APO and AutoEq import |
+| `16-voice.js` | Voice and effects (Potato): voice effect, compressor, gate, noise, reverb and delay |
+| `17-start.js` | Themes, the title bar, and `init()`, which starts the app |
 
 ## Rules that keep this working
 
@@ -29,6 +31,6 @@ The mixer window's code, split by area. `index.html` loads the parts in number o
   as soon as that part loads, so it may only *call* things declared in the same or an earlier
   part. Event handlers and functions that run later can use anything. Helpers that are called
   while loading (such as `bindRange`) belong in `01-core.js`.
-- **`init()` runs last** (end of `15-start.js`), once every part has loaded.
+- **`init()` runs last** (end of `17-start.js`), once every part has loaded.
 - Don't name a top-level binding after a real browser global (`history`, `name`, `status`,
   `top`, `location`…): it would hide that global from `engine.js` too.

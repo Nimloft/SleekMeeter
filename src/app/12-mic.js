@@ -1,4 +1,4 @@
-/* Sleekmeeter mixer UI, part 12 of 15: Mic clean-up and plugins, Voicemeeter options, hear yourself, the setup guide, mic chain and mic tune-up.
+/* Sleekmeeter mixer UI, part 12 of 17: Mic clean-up and plugins, Voicemeeter options, hear yourself, the setup guide, mic chain and mic tune-up.
    The parts load in order from index.html as plain scripts sharing one global scope (see
    src/app/README.md), so anything declared at the top of one part is visible in the others. */
 "use strict";
@@ -333,7 +333,7 @@ function renderPlugins() {
     row.className = "rule vst-rule with-presets";
     row.dataset.id = p.id;
     const on = document.createElement("input");
-    on.type = "checkbox"; on.checked = p.on !== false; on.setAttribute("aria-label", `${p.name} on`);
+    on.type = "checkbox"; on.checked = p.on !== false; on.setAttribute("aria-label", `Use ${p.name}`);
     on.addEventListener("change", () => { p.on = on.checked; saveSettings(); setTimeout(refreshMicFx, 800); });
     const name = document.createElement("div");
     name.className = "vst-name";

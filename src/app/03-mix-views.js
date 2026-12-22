@@ -1,4 +1,4 @@
-/* Sleekmeeter mixer UI, part 3 of 15: Output mix, live monitor, Potato output select, Game / Chat balance and the offline overlay.
+/* Sleekmeeter mixer UI, part 3 of 17: Output mix, live monitor, Potato output select, Game / Chat balance and the offline overlay.
    The parts load in order from index.html as plain scripts sharing one global scope (see
    src/app/README.md), so anything declared at the top of one part is visible in the others. */
 "use strict";
@@ -25,7 +25,7 @@ function mixSlider(ch, bus, role) {
     $(".mx-thumb", el).style.bottom = `${p * 100}%`;
     $(".mx-val", el).textContent = fmtDb(s.v);
     el.setAttribute("aria-valuenow", s.v.toFixed(1));
-    el.setAttribute("aria-label", `${displayName(ch)} on ${id} ${displayName(bus)}`);
+    el.setAttribute("aria-label", `Level of ${displayName(ch)} on ${id} · ${displayName(bus)}`);
   };
   const set = (v) => {
     s.v = Math.round(Math.min(MAX_DB, Math.max(MIN_DB, v)) * 10) / 10;

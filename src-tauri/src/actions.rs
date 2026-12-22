@@ -59,7 +59,7 @@ fn random_theme(s: &serde_json::Value, now: &str) -> &'static str {
     pick[(seed % pick.len() as u64) as usize]
 }
 
-/// The themes a command can pick, in the order of Settings → Appearance (15-start.js THEMES).
+/// The themes a command can pick, in the order of Settings → Appearance (17-start.js THEMES).
 pub const THEMES: &[(&str, &str)] = &[
     ("graphite", "Graphite"),
     ("oled", "OLED black"),
@@ -229,6 +229,13 @@ pub fn perform(app: &AppHandle, kind: &str, target: &str) -> Result<(), String> 
             let api = need_api()?;
             crate::upmix::set_mode(app, &api, target)?;
         }
+        // The EQ, its A/B memory, one of your EQ presets, Potato's voice effect, Macro Buttons
+        // (sound.rs).
+        "eq" => crate::sound::toggle_eq(app, &*need_api()?, target)?,
+        "eqab" => crate::sound::toggle_ab(app, &*need_api()?, target)?,
+        "eqpreset" => crate::sound::load_preset(app, &*need_api()?, target)?,
+        "voicefx" => crate::sound::toggle_voice(app, &*need_api()?, target)?,
+        "macrobutton" => crate::sound::macro_button(app, &need_api()?, target)?,
         // Discord's own mute and deafen (discord.rs).
         "discordmute" | "discorddeaf" => {
             let what = if kind == "discordmute" {

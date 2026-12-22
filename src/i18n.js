@@ -71,20 +71,27 @@
     // The most specific pattern wins: "Running on {1}." before "{1}.".
     return out.sort((a, b) => b.fixed - a.fixed);
   }
+  const SENTENCE_END = /(?<=[.!?…])\s+(?=[A-ZÀ-Þ“"(])/;
+  // The most specific pattern that fits. "Version {1}, from {2}." also fits "Version 3, from May.
+  // Working. All fine.", with the other sentences inside {2}: `loose` allows that, for values
+  // that have several sentences of their own (an error message) or a name with a dot in it.
+  function fit(s, loose) {
+    for (const p of patterns) {
+      if (p.need && !s.includes(p.need)) continue;
+      const m = p.re.exec(s);
+      if (!m || (!loose && m.slice(1).some((v) => SENTENCE_END.test(v)))) continue;
+      const vals = {};
+      p.order.forEach((n, i) => { vals[n] = value(m[i + 1]); });
+      return p.out.replace(/\{(\d+)\}/g, (all, n) => (n in vals ? vals[n] : all));
+    }
+    return null;
+  }
   function lookup(s) {
     const hit = dict.get(s);
     if (hit) return hit;
     if (cache.has(s)) return cache.get(s);
-    let found = null;
-    for (const p of patterns) {
-      if (p.need && !s.includes(p.need)) continue;
-      const m = p.re.exec(s);
-      if (!m) continue;
-      const vals = {};
-      p.order.forEach((n, i) => { vals[n] = value(m[i + 1]); });
-      found = p.out.replace(/\{(\d+)\}/g, (all, n) => (n in vals ? vals[n] : all));
-      break;
-    }
+    let found = fit(s, false);
+    if (!found && SENTENCE_END.test(s)) found = sentences(s, true) || fit(s, true);
     if (cache.size > 4000) cache.clear();
     cache.set(s, found);
     return found;
@@ -94,7 +101,7 @@
   function value(v) {
     const s = v.trim();
     if (kept.has(s)) return v;
-    const hit = s && (dict.get(s) || list(s));
+    const hit = s && (dict.get(s) || (SENTENCE_END.test(s) && sentences(s)) || list(s));
     return hit ? v.replace(s, hit) : v;
   }
   function list(s) {
@@ -105,24 +112,47 @@
     return out.every(Boolean) ? out.join("") : null;
   }
   // Text made of several sentences, some added by the code ("… is muted. It's off the stream
-  // now."): each sentence is looked up on its own. Sentences without a translation stay English.
-  function sentences(s) {
-    const parts = s.split(/(?<=[.!?…])\s+(?=[A-Z“"(])/);
+  // now."): each one is looked up on its own, trying the longest run of sentences first, as a
+  // translation can cover several ("Working. Its sound devices in Windows: …"). Sentences without
+  // a translation stay English, or with `all` the whole text is left alone.
+  function sentences(s, all) {
+    const parts = s.split(SENTENCE_END);
+    if (parts.length < 2) return null;
+    let any = false;
+    const out = [], lost = [];
+    for (let i = 0; i < parts.length;) {
+      let hit = null, n = Math.min(parts.length - i, parts.length - 1);
+      for (; n > 0 && !hit; n--) { const run = parts.slice(i, i + n).join(" "); hit = dict.get(run) || fit(run, false); }
+      if (hit) { any = true; out.push(hit); i += n + 1; continue; }
+      if (/[A-Za-z]{2}/.test(parts[i])) lost.push(parts[i]);
+      out.push(parts[i++]);
+    }
+    if (all && lost.length) return null;
+    for (const p of lost) if (missing.size < 3000) missing.add(p);
+    return any ? out.join(" ") : null;
+  }
+  // Facts in a row ("A3 · No playback device"): each on its own. Names and numbers stay.
+  function facts(s) {
+    const parts = s.split(" · ");
     if (parts.length < 2) return null;
     let any = false;
     const out = parts.map((p) => {
-      const hit = lookup(p);
-      if (hit) { any = true; return hit; }
-      if (/[A-Za-z]{2}/.test(p) && missing.size < 3000) missing.add(p);
-      return p;
+      if (kept.has(p)) return p;
+      const hit = lookup(p) || sentences(p);
+      if (hit) any = true;
+      else if (/[A-Za-z]{2}/.test(p) && missing.size < 3000) missing.add(p);
+      return hit || p;
     });
-    return any ? out.join(" ") : null;
+    return any ? out.join(" · ") : null;
   }
+  // Text this file made. Code that copies it (a title into an aria-label) hands it back here.
+  const made = new Set();
   function t(text) {
     if (!dict || !text) return text;
     const trimmed = text.trim().replace(/\s+/g, " ");
-    if (kept.has(trimmed)) return text;
-    const hit = lookup(trimmed) || sentences(trimmed);
+    if (kept.has(trimmed) || made.has(trimmed)) return text;
+    const hit = lookup(trimmed) || facts(trimmed) || sentences(trimmed);
+    if (hit) { if (made.size > 6000) made.clear(); if (!dict.has(hit)) made.add(hit); }
     if (!hit) {
       if (/[A-Za-z]{2}/.test(trimmed) && missing.size < 3000) missing.add(trimmed);
       return text;
@@ -130,7 +160,7 @@
     const lead = /^\s*/.exec(text)[0], tail = /\s*$/.exec(text)[0];
     return lead + hit + tail;
   }
-  const skip = (el) => !el || el.closest?.("script, style, textarea, [data-no-i18n], .meter, .readout, .db, output, code, kbd");
+  const skip = (el) => !el || el.closest?.("script, style, textarea, [data-no-i18n], .meter, .readout, .db, code, kbd");
 
   function doText(node) {
     const st = textState.get(node);
@@ -289,7 +319,7 @@
     if (document.body) restore(document.body);
     dict = next;
     patterns = next ? compile(next) : [];
-    cache.clear();
+    cache.clear(); made.clear();
     missing.clear();
     current = next ? want : "en";
     document.documentElement.lang = current;
@@ -310,7 +340,7 @@
     const next = new Set(Object.values(keptGroups).flat());
     if (next.size === kept.size && [...next].every((s) => kept.has(s))) return;
     kept = next;
-    cache.clear();
+    cache.clear(); made.clear();
     if (!dict || !document.body) return;
     observer.disconnect();
     restore(document.body);

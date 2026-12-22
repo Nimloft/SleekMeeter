@@ -1,4 +1,4 @@
-/* Sleekmeeter mixer UI, part 5 of 15: MIDI controllers, scenes and automatic scene switching.
+/* Sleekmeeter mixer UI, part 5 of 17: MIDI controllers, scenes and automatic scene switching.
    The parts load in order from index.html as plain scripts sharing one global scope (see
    src/app/README.md), so anything declared at the top of one part is visible in the others. */
 "use strict";
@@ -210,6 +210,61 @@ async function openScenePreview(name) {
     add(String(e));
   }
 }
+// Everything that loads a scene by name: app rules, shortcuts, MIDI, Twitch and OBS follow a new name.
+function renameSceneEverywhere(from, to) {
+  const swap = (o, key) => { if (o && o[key] === from) o[key] = to; };
+  for (const r of settings.sceneRules || []) { swap(r, "scene"); swap(r, "restore"); }
+  const tw = settings.twitch || {}, obs = settings.obs || {};
+  for (const a of [...(settings.hotkeys || []), ...((settings.midi || {}).maps || []), ...(tw.commands || []), ...(tw.rewards || [])]) if (a.action === "scene") swap(a, "target");
+  for (const r of obs.rules || []) swap(r, "scene");
+  swap(obs, "liveScene"); swap(obs, "offScene");
+  saveSettings();
+}
+// Save the mix as it is now over a scene, keeping what that scene covers (all of it, or parts).
+async function updateScene(name) {
+  const saved = await engine.scenePreview(name);
+  await engine.saveScene(name, saved?.partial ? saved.scope : null);
+}
+// Two clicks for anything that can't be taken back: the button asks "Confirm" for 3 seconds.
+function confirmButton(label, about, run) {
+  const b = Object.assign(document.createElement("button"), { type: "button", className: "btn del", textContent: label });
+  b.setAttribute("aria-label", about);
+  let armed = 0;
+  b.addEventListener("click", async () => {
+    if (!armed) { b.textContent = "Confirm"; armed = setTimeout(() => { armed = 0; b.textContent = label; }, 3000); return; }
+    clearTimeout(armed);
+    armed = 0;
+    b.textContent = label;
+    try { await run(); } catch (e) { fail(e); }
+  });
+  return b;
+}
+function startSceneRename(li, name) {
+  const form = Object.assign(document.createElement("form"), { className: "scene-rename" });
+  const input = Object.assign(document.createElement("input"), { type: "text", value: name, maxLength: 48, autocomplete: "off", spellcheck: false });
+  input.setAttribute("aria-label", "New scene name");
+  const cancel = Object.assign(document.createElement("button"), { type: "button", className: "btn", textContent: "Cancel" });
+  form.append(input, Object.assign(document.createElement("button"), { type: "submit", className: "btn primary", textContent: "Rename" }), cancel);
+  cancel.addEventListener("click", renderScenes);
+  input.addEventListener("keydown", (e) => { if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); renderScenes(); } });
+  form.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const want = input.value.trim();
+    if (!want || want === name) return renderScenes();
+    try {
+      const to = await engine.renameScene(name, want);
+      renameSceneEverywhere(name, to);
+      if ($("#sceneNow b")?.textContent === name) setScene(to);
+      if (previewScene === name) closeScenePreview();
+      toast(`Renamed to “${to}”. Stream Deck keys that load it need the new name picked again.`, undefined, 5000);
+      await renderScenes();
+      renderRules();
+    } catch (err) { fail(err); input.focus(); }
+  });
+  li.replaceChildren(form);
+  input.focus();
+  input.select();
+}
 async function renderScenes() {
   const names = await engine.listScenes().catch((e) => { fail(e); return []; });
   list.textContent = "";
@@ -221,14 +276,13 @@ async function renderScenes() {
     const li = document.createElement("li");
     const load = Object.assign(document.createElement("button"), { type: "button", className: "load", textContent: n });
     load.addEventListener("click", () => openScenePreview(n));
-    const del = Object.assign(document.createElement("button"), { type: "button", className: "btn del", textContent: "Delete" });
-    del.setAttribute("aria-label", `Delete ${n}`);
-    let armed = false;
-    del.addEventListener("click", async () => {
-      if (!armed) { armed = true; del.textContent = "Confirm"; setTimeout(() => { armed = false; del.textContent = "Delete"; }, 3000); return; }
-      try { await engine.deleteScene(n); if ($("#sceneNow b")?.textContent === n) $("#sceneNow").hidden = true; toast(`Deleted “${n}”`); renderScenes(); } catch (e) { fail(e); }
-    });
-    li.append(load, del);
+    const update = confirmButton("Update", `Save the current mix over ${n}`, async () => { await updateScene(n); setScene(n); if (previewScene === n) closeScenePreview(); toast(`Updated “${n}”`); });
+    update.title = "Save the mix as it is now over this scene";
+    const rename = Object.assign(document.createElement("button"), { type: "button", className: "btn", textContent: "Rename" });
+    rename.setAttribute("aria-label", `Rename ${n}`);
+    rename.addEventListener("click", () => startSceneRename(li, n));
+    const del = confirmButton("Delete", `Delete ${n}`, async () => { await engine.deleteScene(n); if ($("#sceneNow b")?.textContent === n) $("#sceneNow").hidden = true; toast(`Deleted “${n}”`); renderScenes(); });
+    li.append(load, update, rename, del);
     list.appendChild(li);
   }
 }

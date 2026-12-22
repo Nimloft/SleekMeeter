@@ -69,6 +69,9 @@
     <button class="btn icon full-only" id="undoMixer" type="button" disabled title="Undo mixer change (Ctrl+Z)" aria-label="Undo mixer change">
       <svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 4 3 8l4 4M3 8h9a4 4 0 0 1 0 8H8"/></svg>
     </button>
+    <button class="btn icon full-only" id="redoMixer" type="button" disabled title="Redo mixer change (Ctrl+Y)" aria-label="Redo mixer change">
+      <svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 4l4 4-4 4M17 8H8a4 4 0 0 0 0 8h4"/></svg>
+    </button>
         <button class="btn full-only solo-clear" id="clearSolosBtn" type="button" hidden title="Turn Solo off on every input">Clear all solos</button>
     <div class="bar-group full-only" id="streamGroup" role="group" aria-label="Streaming tools">
     <div class="menu-wrap streamer" id="streamWrap">
@@ -122,6 +125,8 @@
         <button role="menuitem" type="button" data-action="quick">Quick Actions… <kbd>Ctrl+K</kbd></button>
         <hr role="separator">
         <div class="menu-label" role="presentation">Microphone & mix</div>
+        <button role="menuitem" type="button" data-action="eq">Equalizer…</button>
+        <button role="menuitem" type="button" data-action="voice">Voice and effects…</button>
         <button role="menuitem" type="button" data-action="chain">Mic Chain…</button>
         <button role="menuitem" type="button" data-action="coach">Mic coach…</button>
         <button role="menuitem" type="button" data-action="hear">Hear yourself…</button>
@@ -257,6 +262,7 @@
     <ul id="quickResults" role="listbox" aria-label="Actions"></ul>
     <p class="hint" id="quickEmpty" role="status" hidden>No matching actions.</p>
     <p class="hint quick-keys"><kbd>↑</kbd> <kbd>↓</kbd> Move · <kbd>Enter</kbd> Open · <kbd>Esc</kbd> Close</p>
+    <p class="hint">You can also type what to do: <b>music -10</b> sets a level, <b>mute mic</b> mutes. <b>unmute</b>, <b>solo</b> and <b>unsolo</b> work too.</p>
   </dialog>
 
   <dialog class="dlg events-dlg" id="audioEventsDlg" aria-labelledby="audioEventsTitle">
@@ -1005,6 +1011,112 @@
     </div>
   </dialog>
 
+  <dialog class="dlg eq-dlg" id="eqDlg" aria-labelledby="eqTitle">
+    <form method="dialog" class="dlg-head">
+      <h2 id="eqTitle">Equalizer</h2>
+      <button class="btn icon" value="close" aria-label="Close">
+        <svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"><path d="M5 5l10 10M15 5L5 15" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+      </button>
+    </form>
+    <div class="eq-bar">
+      <div class="field wide"><label for="eqWhich">Channel</label><select id="eqWhich"></select></div>
+      <div class="field wide"><label for="eqSpeaker">Speakers</label><select id="eqSpeaker"></select></div>
+      <div class="btn-row">
+        <button class="tog eq" id="eqOn" type="button" aria-pressed="false">EQ off</button>
+        <span class="eq-ab" role="group" aria-label="EQ memory" title="Voicemeeter keeps two EQs for each channel. Switch between them to compare">
+          <button class="tog eq" id="eqA" type="button" aria-pressed="true" data-no-i18n>A</button><button class="tog eq" id="eqB" type="button" aria-pressed="false" data-no-i18n>B</button>
+        </span>
+      </div>
+    </div>
+    <p class="hint" id="eqMissing" hidden>Reading the EQ from Voicemeeter…</p>
+    <div id="eqBody">
+      <div class="eq-wrap"><svg id="eqGraph" role="group" aria-label="EQ curve"></svg></div>
+      <p class="hint">Drag a dot to change its frequency and gain. Scroll on it to make it wider or narrower, double-click it to flatten it.</p>
+      <p class="hint" id="eqClip" role="status" hidden></p>
+      <p class="hint" id="eqDiffer" hidden>The speakers have different settings. This shows the front left one; what you change here changes on all of them.</p>
+      <div class="eq-table">
+        <div class="eq-row eq-head" aria-hidden="true"><span></span><span></span><span>Type</span><span>Frequency (Hz)</span><span>Gain (dB)</span><span>Q (width)</span></div>
+        <div id="eqRows"></div>
+      </div>
+      <div class="eq-sides" id="eqSides">
+        <label for="eqTrim">Trim (dB)</label><input type="number" id="eqTrim" min="-24" max="24" step="0.5">
+        <button class="btn" id="eqSafe" type="button" title="Turns the output down by as much as the EQ boosts, so nothing gets louder than it came in">Match the trim</button>
+        <label for="eqDelay">Delay (ms)</label><input type="number" id="eqDelay" min="0" max="500" step="1" title="Delays this speaker, for one that's closer to you than the others">
+      </div>
+      <div class="btn-row eq-tools">
+        <select id="eqPreset" aria-label="EQ preset"></select>
+        <button class="btn" id="eqPresetDelete" type="button" hidden>Delete preset</button>
+        <button class="btn" id="eqSave" type="button">Save as a preset…</button>
+        <button class="btn" id="eqImportOpen" type="button">Import…</button>
+        <button class="btn" id="eqExport" type="button">Copy as text</button>
+        <button class="btn" id="eqCopy" type="button">Copy to…</button>
+        <button class="btn" id="eqRevert" type="button" title="Puts this EQ back to how it was when you opened it">Undo my changes</button>
+      </div>
+      <div class="btn-row" id="eqSaveRow" hidden>
+        <input type="text" id="eqName" maxlength="40" aria-label="Preset name" placeholder="Preset name" autocomplete="off" spellcheck="false">
+        <button class="btn primary" id="eqSaveGo" type="button">Save</button>
+      </div>
+      <div class="btn-row" id="eqCopyRow" hidden>
+        <select id="eqCopyTo" aria-label="Copy this EQ to"></select>
+        <button class="btn primary" id="eqCopyGo" type="button">Copy</button>
+      </div>
+      <div class="eq-import" id="eqImport" hidden>
+        <label for="eqText">Paste an Equalizer APO or AutoEq parametric EQ</label>
+        <textarea id="eqText" rows="5" spellcheck="false" placeholder="Filter 1: ON PK Fc 105 Hz Gain -5.4 dB Q 0.70"></textarea>
+        <div class="btn-row"><button class="btn primary" id="eqImportGo" type="button">Use it</button></div>
+        <p class="hint" id="eqImportNote" role="status"></p>
+      </div>
+      <label class="check"><input type="checkbox" id="eqShowLive"><span>Show the live sound behind the curve</span></label>
+      <p class="hint" id="eqLiveNote" role="status"></p>
+    </div>
+  </dialog>
+
+  <dialog class="dlg voice-dlg" id="voiceDlg" aria-labelledby="voiceTitle">
+    <form method="dialog" class="dlg-head">
+      <h2 id="voiceTitle">Voice and effects</h2>
+      <button class="btn icon" value="close" aria-label="Close">
+        <svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"><path d="M5 5l10 10M15 5L5 15" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+      </button>
+    </form>
+    <div class="field wide"><label for="voiceWhich">Input</label><select id="voiceWhich"></select></div>
+    <div class="ui-tabs" id="voiceTabs" role="tablist" aria-label="Effects">
+      <button class="btn" id="voice_pitch_tab" data-tab="pitch" type="button" role="tab" aria-controls="voice_pitch">Voice effect</button>
+      <button class="btn" id="voice_comp_tab" data-tab="comp" type="button" role="tab" aria-controls="voice_comp">Compressor</button>
+      <button class="btn" id="voice_gate_tab" data-tab="gate" type="button" role="tab" aria-controls="voice_gate">Gate</button>
+      <button class="btn" id="voice_noise_tab" data-tab="noise" type="button" role="tab" aria-controls="voice_noise">Noise</button>
+      <button class="btn" id="voice_fx_tab" data-tab="fx" type="button" role="tab" aria-controls="voice_fx">Reverb and delay</button>
+    </div>
+    <div class="voice-body">
+      <div id="voice_pitch" role="tabpanel" aria-labelledby="voice_pitch_tab" tabindex="0">
+        <p class="hint">Change how your voice sounds, live, for everyone who hears this input.</p>
+        <div class="btn-row" id="voicePresets"><button class="btn" type="button" data-voice="off">My own voice</button></div>
+        <div id="voice_pitch_rows"></div>
+        <button class="linkish" id="voiceHear" type="button">Hear yourself…</button>
+      </div>
+      <div id="voice_comp" role="tabpanel" aria-labelledby="voice_comp_tab" tabindex="0" hidden>
+        <p class="hint">Evens out loud and quiet speech.</p>
+        <div id="voice_comp_rows"></div>
+      </div>
+      <div id="voice_gate" role="tabpanel" aria-labelledby="voice_gate_tab" tabindex="0" hidden>
+        <p class="hint">Keeps the mic quiet while you're not talking.</p>
+        <div id="voice_gate_rows"></div>
+      </div>
+      <div id="voice_noise" role="tabpanel" aria-labelledby="voice_noise_tab" tabindex="0" hidden>
+        <p class="hint">Removes steady hiss and fan noise.</p>
+        <div id="voice_noise_rows"></div>
+      </div>
+      <div id="voice_fx" role="tabpanel" aria-labelledby="voice_fx_tab" tabindex="0" hidden>
+        <p class="hint">Send this input to Voicemeeter's effects, then choose below which output you hear them on.</p>
+        <div id="voice_fx_rows"></div>
+        <h3>The effects</h3>
+        <div id="voice_fx_shared"></div>
+        <h3>How loud they are on an output</h3>
+        <div class="field wide"><label for="voiceReturn">Output</label><select id="voiceReturn"></select></div>
+        <div id="voice_fx_returns"></div>
+      </div>
+    </div>
+  </dialog>
+
   <dialog class="dlg spectrum-dlg" id="spectrumDlg" aria-labelledby="spectrumTitle">
     <form method="dialog" class="dlg-head">
       <h2 id="spectrumTitle">Spectrum analyzer</h2>
@@ -1656,6 +1768,7 @@
       <section data-settings-category="tools" data-settings-keywords="mic microphone tune coach record playback level">
         <h3>Microphone tools</h3>
         <div class="tool-list">
+          <div class="tool-row"><button class="btn" type="button" data-tool="voice">Voice and effects…</button><span class="hint">Change your voice, and set Potato's compressor, gate, reverb and delay in detail.</span></div>
           <div class="tool-row"><button class="btn" type="button" data-tool="chain">Mic Chain…</button><span class="hint">Tune your mic step by step: level, gate, compressor and clean-up.</span></div>
           <div class="tool-row"><button class="btn" type="button" data-tool="coach">Mic coach…</button><span class="hint">Listens while you talk and points out pops, harsh S sounds, boom, distance and clipping.</span></div>
           <div class="tool-row"><button class="btn" type="button" data-tool="hear">Hear yourself…</button><span class="hint">Record a few seconds and play back how you sound.</span></div>
@@ -1666,6 +1779,7 @@
         <div class="tool-list">
           <div class="tool-row"><button class="btn" type="button" data-tool="apps">Apps · Volumes…</button><span class="hint">Each app's volume, and which channel it plays through.</span></div>
           <div class="tool-row"><button class="btn" type="button" data-tool="flow">Apps · Audio Flow…</button><span class="hint">Where every app's sound goes, through Voicemeeter to your outputs.</span></div>
+          <div class="tool-row"><button class="btn" type="button" data-tool="eq">Equalizer…</button><span class="hint">Shape the sound of an output or mic with six bands, presets and AutoEq imports.</span></div>
           <div class="tool-row"><button class="btn" type="button" data-tool="outputs">Output profiles…</button><span class="hint">Switch between saved sets of output devices.</span></div>
           <div class="tool-row"><button class="btn" type="button" data-tool="fallbacks">Device fallbacks…</button><span class="hint">What an output switches to when its device goes away.</span></div>
           <div class="tool-row"><button class="btn" type="button" data-tool="scenes">Scenes…</button><span class="hint">Save and load whole mixer setups, and switch them automatically.</span></div>
@@ -1831,6 +1945,8 @@
   <script src="app/12-mic.js"></script>
   <script src="app/13-tools.js"></script>
   <script src="app/14-extras.js"></script>
-  <script src="app/15-start.js"></script>
+  <script src="app/15-eq.js"></script>
+  <script src="app/16-voice.js"></script>
+  <script src="app/17-start.js"></script>
 </body>
 </html>

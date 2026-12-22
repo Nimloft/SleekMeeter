@@ -1,4 +1,4 @@
-/* Sleekmeeter mixer UI, part 13 of 15: Check my setup, Windows sound output, the crackle doctor, mic coach, backups, Quick Actions and Audio Event History.
+/* Sleekmeeter mixer UI, part 13 of 17: Check my setup, Windows sound output, the crackle doctor, mic coach, backups, Quick Actions and Audio Event History.
    The parts load in order from index.html as plain scripts sharing one global scope (see
    src/app/README.md), so anything declared at the top of one part is visible in the others. */
 "use strict";
@@ -697,6 +697,7 @@ function quickActions() {
     ["Audio Event History", "Tools", "timeline log fallback device plugin quarantine", openAudioEvents],
     ["OBS audio tracks", "Tools", "stream vod recording duplicate desktop capture", openObsAudio],
     ["Game / Chat balance", "Tools", "chatmix discord headset", openBalance],
+    ["Equalizer", "Tools", "eq parametric bands autoeq peace headphones bass treble preset", () => openEq()],
     ["Mic Chain", "Tools", "microphone tune-up wizard calibration room tone gate gain compressor denoiser", openChain],
     ["Apps · Volumes", "Tools", "windows application mixer per-app volume", () => openAppVolumes()],
     ["Apps · Audio Flow", "Tools", "route inspector guided audio test", () => openAppVolumes("flow")],
@@ -721,6 +722,7 @@ function quickActions() {
   ];
   if (connected) {
     actions.push(["Listen to a mix", "Tools", "monitor stream headphones audition", openMonitor]);
+    if (layout.edition === 3) actions.push(["Voice and effects", "Tools", "pitch voice changer formant reverb delay echo compressor gate potato", () => openVoice()]);
     if (layout.edition === 3) actions.push(["Personal / Stream mix", "Tools", "output mix gain layers streamer view audience", openPairMix]);
     if (layout.edition >= 2) actions.push(["Recorder", "Stream", "record playback multitrack mp3 wav", () => $("#recBtn").click()]);
     for (const ch of chans) actions.push([displayName(ch), "Channel", `${ch.info.id || ""} ${ch.kind === "strip" ? "input" : "output"} ${ch.data?.device || ""}`, () => {
@@ -740,6 +742,7 @@ function quickActions() {
 // The same tools as Quick Actions, listed with what each one does, so Settings search finds them.
 // Each entry calls its tool only when clicked: some live in parts that load after this one.
 const settingsTools = {
+  eq: () => openEq(), voice: () => openVoice(),
   chain: () => openChain(), coach: () => openCoach(), hear: () => openHear(),
   apps: () => openAppVolumes(), flow: () => openAppVolumes("flow"), outputs: () => $("#outputsBtn").click(),
   fallbacks: () => openOutputFallback(), scenes: () => $("#scenesBtn").click(), balance: () => openBalance(),
@@ -750,8 +753,8 @@ const settingsTools = {
 };
 // Tools that need Voicemeeter running, or Potato, are left out until they'd work.
 function paintSettingsTools() {
-  for (const b of document.querySelectorAll('#settingsContent [data-tool="pairmix"], #settingsContent [data-tool="monitor"]')) {
-    const ok = connected && (b.dataset.tool !== "pairmix" || layout.edition === 3);
+  for (const b of document.querySelectorAll('#settingsContent [data-tool="pairmix"], #settingsContent [data-tool="monitor"], #settingsContent [data-tool="eq"], #settingsContent [data-tool="voice"]')) {
+    const ok = connected && (b.dataset.tool === "monitor" || layout.edition >= (b.dataset.tool === "eq" ? 2 : 3));
     (b.closest(".tool-row") || b).hidden = !ok;
   }
 }
@@ -772,18 +775,51 @@ function paintQuickSelection(scroll = false) {
     if (scroll) selected.scrollIntoView({ block: "nearest" });
   } else quickSearch.removeAttribute("aria-activedescendant");
 }
+// Typed commands: "music -10", "mute mic", "unmute game", "solo mic". The words before or after the
+// number pick the channel, by its name or its id (A1).
+const QUICK_VERBS = { mute: ["Mute", true], unmute: ["Mute", false], solo: ["Solo", true], unsolo: ["Solo", false] };
+const quickVerbTitle = (verb, name) => (verb === "mute" ? `Mute ${name}` : verb === "unmute" ? `Unmute ${name}` : verb === "solo" ? `Solo ${name}` : `Turn off Solo on ${name}`);
+function quickCommands(query) {
+  if (!connected || !query) return [];
+  const find = (words) => {
+    const want = words.trim();
+    if (!want) return [];
+    const hit = (ch, test) => [displayName(ch), ch.info.id || ""].some((n) => n && test(n.toLowerCase()));
+    for (const test of [(n) => n === want, (n) => n.startsWith(want), (n) => n.includes(want)]) {
+      const list = chans.filter((ch) => hit(ch, test));
+      if (list.length) return list.slice(0, 3);
+    }
+    return [];
+  };
+  const level = /^(.+?)\s+([-+−]?\d+(?:[.,]\d+)?)\s*(?:db)?$/.exec(query);
+  if (level) {
+    const db = Math.max(MIN_DB, Math.min(MAX_DB, parseFloat(level[2].replace("−", "-").replace(",", "."))));
+    return find(level[1]).map((ch) => [`Set ${displayName(ch)} to ${fmtDb(db)} dB`, "Channel", "", () => glideGain(ch, db), ""]);
+  }
+  // "Mute" and "Solo" also work as this language writes them ("muet micro").
+  const typedVerb = query.split(/\s+/)[0], rest = query.split(/\s+/).slice(1);
+  const verb = QUICK_VERBS[typedVerb] ? typedVerb : ["mute", "solo"].find((v) => (window.SleekI18n?.t(v === "mute" ? "Mute" : "Solo") || "").toLowerCase() === typedVerb), what = QUICK_VERBS[verb];
+  if (!what) return [];
+  return find(rest.join(" ")).filter((ch) => ch.toggles.some((t) => t.param === what[0])).map((ch) => [quickVerbTitle(verb, displayName(ch)), "Channel", "", () => {
+    const t = ch.toggles.find((x) => x.param === what[0]);
+    if ((t.btn.getAttribute("aria-pressed") === "true") !== what[1]) t.btn.click();
+  }, ""]);
+}
 function renderQuickActions() {
   const query = quickSearch.value.trim().toLowerCase(), words = query.split(/\s+/);
   const previous = quickSelected || query ? quickMatches[quickSelected] : null;
   const recents = query ? [] : quickRecent.map(key => quickItems.find(entry => quickKey(entry) === key)).filter(Boolean);
   const ranked = quickItems.filter(entry => !recents.includes(entry)).map((entry) => {
     const [name, group, terms] = entry, title = name.toLowerCase();
-    const haystack = `${title} ${group.toLowerCase()} ${terms.toLowerCase()}`;
+    // In another language, both the words on screen and the English ones find it.
+    const shown = window.SleekI18n?.t(name) || name;
+    const haystack = `${title} ${shown.toLowerCase()} ${group.toLowerCase()} ${terms.toLowerCase()}`;
     const score = !query ? 0 : words.every((word) => haystack.includes(word))
       ? title === query ? 4 : title.startsWith(query) ? 3 : title.includes(query) ? 2 : 1 : -1;
     return { entry, score };
   }).filter(({ score }) => score >= 0).sort((a, b) => b.score - a.score).map(({ entry }) => entry);
-  quickMatches = [...recents, ...ranked].slice(0, 20);
+  const typed = quickCommands(query);
+  quickMatches = [...typed, ...recents, ...ranked].slice(0, 20);
   quickSelected = Math.max(0, quickMatches.indexOf(previous));
   quickList.replaceChildren(...quickMatches.map(([name, group], i) => {
     const el = Object.assign(document.createElement("li"), { id: `quick-result-${i}`, textContent: name });
@@ -801,7 +837,7 @@ function runQuickAction(i) {
   const action = entry?.[3];
   if (!action) return;
   const key = quickKey(entry);
-  quickRecent = [key, ...quickRecent.filter(saved => saved !== key)].slice(0, QUICK_RECENT_LIMIT);
+  if (entry[4] !== "") quickRecent = [key, ...quickRecent.filter(saved => saved !== key)].slice(0, QUICK_RECENT_LIMIT);
   try { localStorage.setItem(QUICK_RECENT_KEY, JSON.stringify(quickRecent)); } catch { /* Recent actions still work for this session. */ }
   quickDlg.close();
   action();
@@ -878,7 +914,7 @@ function renderAudioEvents() {
     return li;
   }));
   $("#audioEventClear").disabled = !audioEvents.length;
-  eventStatus.textContent = shown.length ? `${shown.length} ${shown.length === 1 ? "event" : "events"}` :
+  eventStatus.textContent = shown.length ? shown.length === 1 ? "1 event" : `${shown.length} events` :
     selected ? "No events in this category." : "No audio events recorded yet.";
 }
 async function refreshAudioEvents() {

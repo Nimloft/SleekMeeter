@@ -5,6 +5,32 @@ use std::path::{Path, PathBuf};
 pub fn path(xml: &Path) -> PathBuf {
     xml.with_extension("partial.json")
 }
+/// Move a scene and the files beside it to another name, all or nothing.
+pub fn rename_files(old: &Path, new: &Path) -> Result<(), String> {
+    let files = |xml: &Path| {
+        [
+            xml.to_path_buf(),
+            path(xml),
+            xml.with_extension("levels.json"),
+            xml.with_extension("micfx.json"),
+        ]
+    };
+    let mut moved: Vec<(std::path::PathBuf, std::path::PathBuf)> = Vec::new();
+    for (a, b) in files(old).into_iter().zip(files(new)) {
+        if !a.exists() {
+            continue;
+        }
+        if let Err(e) = std::fs::rename(&a, &b) {
+            for (a, b) in moved.iter().rev() {
+                let _ = std::fs::rename(b, a);
+            }
+            return Err(format!("Couldn't rename the scene: {e}"));
+        }
+        moved.push((a, b));
+    }
+    Ok(())
+}
+
 pub fn replace_files(
     xml: &Path,
     contents: &[u8],
@@ -271,6 +297,24 @@ pub fn script(scene: &Value, snapshot: &Value) -> Result<Vec<String>, String> {
 mod tests {
     use super::*;
     use serde_json::json;
+    #[test]
+    fn renaming_moves_every_file_of_a_scene_or_none() {
+        let dir = std::env::temp_dir().join(format!("sleek-scene-rename-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let (old, new) = (dir.join("old.xml"), dir.join("new.xml"));
+        replace_files(&old, b"full", None, Some(b"levels"), Some(b"mics")).unwrap();
+        rename_files(&old, &new).unwrap();
+        assert!(!old.exists() && !old.with_extension("levels.json").exists());
+        assert_eq!(std::fs::read(&new).unwrap(), b"full");
+        assert_eq!(std::fs::read(new.with_extension("levels.json")).unwrap(), b"levels");
+        assert_eq!(std::fs::read(new.with_extension("micfx.json")).unwrap(), b"mics");
+        // A file that can't take its new name (a folder is in the way) puts the others back.
+        let blocked = dir.join("blocked.xml");
+        std::fs::create_dir_all(blocked.with_extension("micfx.json").join("x")).unwrap();
+        assert!(rename_files(&new, &blocked).is_err());
+        assert!(new.exists() && new.with_extension("levels.json").exists() && !blocked.exists());
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
     #[test]
     fn successful_scene_conversion_publishes_matching_sidecars() {
         let dir = std::env::temp_dir().join(format!(

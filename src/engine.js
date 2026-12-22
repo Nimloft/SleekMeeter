@@ -2,11 +2,12 @@
  * Engine layer. The UI only ever talks to this object:
  *   start(onState, onLevels)   onState(snapshot), onLevels({inputs:[[l,r]...], outputs:[[l,r]...]} in dBFS)
  *   getFloats(names) -> [number|null]   read mic-chain parameters (null = this edition has none)
+ *   setFloats([[name, value], …])   many EQ, compressor, voice effect… settings as one change (sound.rs)
  *   setFloat(name, value) / setString(name, value)   Voicemeeter parameters, e.g. "Strip[0].Gain"
  *   launch() / showWindow()    start Voicemeeter / bring its own window back
  *   hideWindow()               hide Voicemeeter's own window now
  *   devices()                  {inputs:[{type,name}], outputs:[...]}
- *   listScenes() / saveScene(n) / loadScene(n) / deleteScene(n)
+ *   listScenes() / saveScene(n) / loadScene(n) / deleteScene(n) / renameScene(from, to) -> the new name
  *   getSettings() / saveSettings(s) -> {problems:[...]}
  *   windowMini(mini, rows, width, height)  resize the window for mini mode (height fits the channels)
  *   openMixer() / closePanel() / onPanelShown(cb)   the tray volume panel
@@ -133,7 +134,7 @@
     loudness: { on: false, target: -14 },
     midi: { on: false, maps: [] },
     micFx: { aecRef: "Bus[0]", chains: [{ id: "c1", target: "Strip[0]", on: false, engine: "cpu", effect: "denoiser", strength: 100, aec: false, plugins: [] }] },
-    vstPresets: [],
+    vstPresets: [], eqPresets: [], eqLive: false,
     appRoutes: {},
     appRouteInputs: {},
     resume: { on: true, delaySecs: 4, fixWindows: true },
@@ -160,6 +161,7 @@
     setFloat(name, value) { return this.invoke("vm_set_float", { name, value }); }
     setString(name, value) { return this.invoke("vm_set_string", { name, value }); }
     getFloats(names) { return this.invoke("vm_get_floats", { names }); }
+    setFloats(values) { return this.invoke("vm_set_floats", { values }); }
     audioEvents() { return this.invoke("audio_events_list"); }
     audioReportFormats() { return this.invoke("audio_report_formats"); }
     clearAudioEvents() { return this.invoke("audio_events_clear"); }
@@ -179,6 +181,7 @@
     loadScene(name) { return this.invoke("scene_load", { name }); }
     scenePreview(name) { return this.invoke("scene_preview", { name }); }
     deleteScene(name) { return this.invoke("scene_delete", { name }); }
+    renameScene(from, to) { return this.invoke("scene_rename", { from, to }); }
     getSettings() { return this.invoke("settings_get"); }
     saveSettings(value) { return this.invoke("settings_set", { value }); }
     windowMini(mini, rows, width, height) { return this.invoke("window_mini", { mini, rows, width, height }); }
@@ -444,6 +447,32 @@
       this.onState(snap);
     }
 
+    // EQ and effects as Potato starts them. undefined: not one of these settings on this edition.
+    soundParam(name) {
+      const ed = this.layout.edition, set = (this._sound ||= {});
+      const eq = /^(Strip|Bus)\[(\d)\]\.EQ\.(.+)$/.exec(name);
+      if (eq) {
+        const bus = eq[1] === "Bus", list = bus ? this.state.buses : this.state.strips;
+        if (!list[+eq[2]] || ed < (bus ? 2 : 3)) return undefined;
+        if (bus && eq[3] === "on") return list[+eq[2]].eq ? 1 : 0;
+        const ab = eq[3] === "on" || eq[3] === "AB" ? "" : `#${set[`${eq[1]}[${eq[2]}].EQ.AB`] || 0}`;
+        if (name + ab in set) return set[name + ab];
+        const cell = /^channel\[[0-7]\]\.cell\[([0-5])\]\.(on|type|f|gain|q)$/.exec(eq[3]);
+        if (cell) return { on: 1, type: 0, gain: 0, q: 3, f: [50, 200, 800, 2000, 8000, 12000][+cell[1]] }[cell[2]];
+        if (/^channel\[[0-7]\]\.(Trim|Delay)$/.test(eq[3])) return bus ? 0 : undefined;
+        return eq[3] === "on" || eq[3] === "AB" ? 0 : undefined;
+      }
+      const tail = name.replace(/^(Strip|Bus)\[\d\]\./, ""), strip = name.startsWith("Strip");
+      if (strip && tail === "Karaoke") return ed >= 2 ? set[name] ?? 0 : undefined;
+      if (ed < 3) return undefined;
+      const start = strip ? { "Pitch.On": 0, "Pitch.DryWet": 100, "Pitch.PitchValue": 0, "Pitch.LoFormant": 0, "Pitch.MedFormant": 0, "Pitch.HiFormant": 0,
+        "Comp.Attack": 10, "Comp.Release": 50, "Comp.Knee": 0.5, "Comp.GainIn": 0, "Comp.GainOut": 0, "Comp.MakeUp": 1,
+        "Gate.Damping": -60, "Gate.BPSidechain": 100, "Gate.Attack": 10, "Gate.Hold": 200, "Gate.Release": 1250, "Denoiser.Threshold": 0,
+        Reverb: 0, Delay: 0, Fx1: 0, Fx2: 0, PostReverb: 0, PostDelay: 0, PostFx1: 0, PostFx2: 0 }
+        : { ReturnReverb: 0, ReturnDelay: 0, ReturnFx1: 0, ReturnFx2: 0, "Fx.Reverb.On": 0, "Fx.Reverb.AB": 0, "Fx.Delay.On": 0, "Fx.Delay.AB": 0 };
+      return tail in start ? set[name] ?? start[tail] : undefined;
+    }
+    async setFloats(values) { for (const [n, v] of values) await this.setFloat(n, v, true); this.emit(); }
     getFloats(names) {
       this._chain = this._chain || {};
       const OPT = { "Option.sr": 48000, "Option.ASIOsr": 0, "Option.buffer.mme": 512, "Option.buffer.wdm": 512, "Option.buffer.ks": 512, "Option.buffer.asio": 0,
@@ -455,12 +484,15 @@
           if (this.layout.edition < 3 && (n === "Option.MonitorOnSEL" || n === "Option.SliderMode")) return null;
           return n in (this._opts || {}) ? this._opts[n] : OPT[n];
         }
+        if (/^(Bus\[|Fx\.)/.test(n)) return this.soundParam(n) ?? null;
         const m = /^Strip\[(\d)\]\.(.+)$/.exec(n);
         const strip = m && this.state.strips[+m[1]];
         if (!strip) return null;
         if (m[2] === "Gain") return strip.gain;
         const layer = /^GainLayer\[(\d+)\]$/.exec(m[2]);
         if (layer) return strip.layers?.[+layer[1]] ?? null;
+        const sound = this.soundParam(n);
+        if (sound !== undefined) return sound;
         if (+m[1] > 1) return null;
         if (n in this._chain) return this._chain[n];
         const d = { Comp: 0, Gate: 0, Denoiser: 0, "Comp.Threshold": -30, "Comp.Ratio": 2, "Gate.Threshold": -60 };
@@ -514,7 +546,11 @@
     onMicTuneEnded(cb) { this._micTuneEnded = cb; return Promise.resolve(); }
     // No fades in the simulator: the send just switches.
     routeMute(strip, out, mute) { return this.setFloat(`Strip[${strip}].${out}`, mute ? 0 : 1); }
-    setFloat(name, value) {
+    setFloat(name, value, quiet = false) {
+      if (this.soundParam(name) !== undefined) {
+        const eq = /^(.+?\])\.EQ\.channel/.exec(name);
+        this._sound[eq ? `${name}#${this._sound[`${eq[1]}.EQ.AB`] || 0}` : name] = value;
+      }
       if (name === "Command.Restart" && value === 1) {
         this.audioEvents();
         this._audioEvents.unshift({ at: Date.now(), kind: "device", title: "Audio engine restarted manually", detail: "Requested in Sleekmeeter", target: "" });
@@ -559,7 +595,7 @@
           obj[k] = typeof obj[k] === "boolean" ? !!value : value;
         }
       }
-      this.emit();
+      if (!quiet) this.emit();
       return Promise.resolve();
     }
     setString(name, value) {
@@ -632,6 +668,14 @@
     }
     scenePreview(name) {
       return Promise.resolve({ ...structuredClone(this.sceneMixes.get(name)), currentMics: this.sceneMics(!!this.sceneMixes.get(name)?.partial) });
+    }
+    renameScene(from, to) {
+      to = to.trim();
+      if (!to) return Promise.reject(new Error("Give the scene a name"));
+      if (to !== from && this.scenes.some((s) => s.toLowerCase() === to.toLowerCase() && s !== from)) return Promise.reject(new Error(`There's already a scene called “${to}”`));
+      this.scenes = this.scenes.map((s) => (s === from ? to : s)).sort((a, b) => a.localeCompare(b));
+      if (this.sceneMixes.has(from)) { const mix = this.sceneMixes.get(from); this.sceneMixes.delete(from); this.sceneMixes.set(to, mix); }
+      return Promise.resolve(to);
     }
     deleteScene(name) { this.sceneMixes.delete(name); this.scenes = this.scenes.filter((s) => s !== name); return Promise.resolve(); }
     getSettings() { return Promise.resolve(JSON.parse(JSON.stringify(this.settings))); }

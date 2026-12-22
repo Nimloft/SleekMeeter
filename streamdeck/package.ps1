@@ -40,13 +40,12 @@ $pluginDirectory = Join-Path $PSScriptRoot 'com.nimloft.sleekmeeter.sdPlugin'
 $manifestFile = Join-Path $pluginDirectory 'manifest.json'
 $raw = [IO.File]::ReadAllText($manifestFile)
 $manifest = $raw | ConvertFrom-Json
-# Stream Deck requires four numeric components. Keep the existing 0.24.1.0
-# release as a floor while the app is still on the 0.24.0 beta line.
+# Stream Deck requires four numeric components, and never less than the released 0.24.1.0.
 $appVersion = (Get-Content -Raw -LiteralPath (Join-Path (Split-Path $PSScriptRoot -Parent) 'package.json') | ConvertFrom-Json).version
 if ($appVersion -notmatch '^(\d+\.\d+\.\d+)(?:[-+].*)?$') { throw "Invalid app version: $appVersion" }
 $pluginVersion = "$($Matches[1]).0"
 if ([version]$pluginVersion -lt [version]'0.24.1.0') { $pluginVersion = '0.24.1.0' }
-if ($manifest.UUID -ne 'com.nimloft.sleekmeeter' -or $manifest.Actions.Count -ne 34) {
+if ($manifest.UUID -ne 'com.nimloft.sleekmeeter' -or $manifest.Actions.Count -ne 37) {
     throw 'Unexpected plugin identity or action count; refusing to package.'
 }
 foreach ($requiredFile in @('bin\plugin.js', 'bin\ws.js', 'bin\studio.js', 'bin\media-session.js', 'bin\media-session.ps1', 'bin\symbols.json', 'ui\pi.html', 'layouts\channel.json')) {

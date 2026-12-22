@@ -126,6 +126,25 @@ function renderKey(c,e) {
       const key=s.channel||'Bus[0]',level=lim[key]&&lim[key]!=='off'?lim[key]:'';
       return draw({name:ch?ch.name:'VOLUME LIMIT',icon:'speaker',caption:level?'LIMIT '+level.replace('-','−')+' DB':'NO LIMIT',color:level?C.green:C.muted,active:!!level});
     }
+    case 'eq':{
+      // The equalizer of one channel: on or off, which of its two memories plays, or a preset to load.
+      const so=st.sound;if(!so)return tile({name:'EQUALIZER',icon:'faders',caption:'Update Sleekmeeter',color:C.muted});
+      const key=s.channel||'Bus[0]',on=so.eq&&so.eq[key],what=s.what||'toggle';
+      if(on===undefined)return tile({name:'EQUALIZER',icon:'settings',caption:Object.keys(so.eq||{}).length?'Choose channel':'Banana or Potato',color:C.amber});
+      const c=[...(st.buses||[]),...(st.strips||[])].find(x=>x.key===key),name=c?c.name:'EQUALIZER';
+      if(what==='ab'){const ab=(so.ab&&so.ab[key])||'A';return draw({name,icon:'faders',caption:'EQ '+ab,color:ab==='B'?C.amber:C.cyan,active:!!on});}
+      if(what==='preset')return s.preset?draw({name,icon:'faders',caption:String(s.preset).toUpperCase(),color:C.cyan,active:false}):tile({name:'EQ PRESET',icon:'settings',caption:'Choose preset',color:C.amber});
+      return draw({name,icon:'faders',caption:on?'EQ ON':'EQ OFF',color:on?C.green:C.muted,active:!!on});
+    }
+    case 'voicefx':{
+      // Potato's voice effect (pitch and formants) on one mic.
+      const so=st.sound;if(!so)return tile({name:'VOICE EFFECT',icon:'mic',caption:'Update Sleekmeeter',color:C.muted});
+      const key=s.channel||'Strip[0]',on=so.voice&&so.voice[key];
+      if(on===undefined)return tile({name:'VOICE EFFECT',icon:'settings',caption:Object.keys(so.voice||{}).length?'Choose mic':'Potato only',color:C.amber});
+      const c=(st.strips||[]).find(x=>x.key===key);
+      return draw({name:c?c.name:'VOICE EFFECT',icon:'mic',caption:on?'EFFECT ON':'EFFECT OFF',color:on?C.amber:C.muted,active:!!on});
+    }
+    case 'macrobutton':return st.sound?draw({name:'MACRO BUTTON',icon:'play',caption:'BUTTON '+(parseInt(s.button,10)||0),color:C.cyan,active:false}):tile({name:'MACRO BUTTON',icon:'play',caption:'Update Sleekmeeter',color:C.muted});
     case 'busmode':{
       // An output's bus mode: auto upmix on or off for it, or one mode (a second press: Normal).
       const au=st.autoUpmix;if(!au)return tile({name:'BUS MODE',icon:'speaker',caption:'Update Sleekmeeter',color:C.muted});

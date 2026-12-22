@@ -1,4 +1,4 @@
-/* Sleekmeeter mixer UI, part 15 of 15: Themes, the title bar, and starting the app.
+/* Sleekmeeter mixer UI, part 17 of 17: Themes, the title bar, and starting the app.
    The parts load in order from index.html as plain scripts sharing one global scope (see
    src/app/README.md), so anything declared at the top of one part is visible in the others. */
 "use strict";

@@ -85,6 +85,9 @@ When Sleekmeeter installs the new plugin, it deletes the old `com.minimalhandle.
 | **Discord mute** | Key | Mute or deafen yourself in Discord, and shows which. Needs Discord linked in **Settings → Connected apps → Discord**. |
 | **Go-live check** | Key | Runs the go-live check and shows **ALL GOOD**, what to check or how many problems for two minutes. Says **ON AIR** while OBS is streaming. |
 | **Stream loudness** | Key | Your stream's loudness in LUFS (the last 3 seconds, or the whole stream) against your target: green on target, amber too quiet, red too loud. Press to start the whole-stream reading again. |
+| **Equalizer** | Key | Turn a channel's Voicemeeter EQ on or off, switch between its A and B memories, or load one of your EQ presets. Banana and Potato. |
+| **Voice effect** | Key | Voicemeeter Potato: turn a mic's voice effect on or off. Choose the voice in Sleekmeeter's Voice and effects window. |
+| **Macro Button** | Key | Press a button in VB-Audio's MacroButtons app, or switch it on and off. |
 | **Theme** | Key | Switch Sleekmeeter to a theme, or the next one each press. |
 | **Fix my audio** | Key | Puts Windows' sound back on Voicemeeter and restarts the audio engine, or just restarts the engine. |
 

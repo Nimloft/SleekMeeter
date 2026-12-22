@@ -1,4 +1,4 @@
-/* Sleekmeeter mixer UI, part 10 of 15: Be right back, OBS, the soundboard, Twitch, going live, loudness and Sleekmeeter Remote.
+/* Sleekmeeter mixer UI, part 10 of 17: Be right back, OBS, the soundboard, Twitch, going live, loudness and Sleekmeeter Remote.
    The parts load in order from index.html as plain scripts sharing one global scope (see
    src/app/README.md), so anything declared at the top of one part is visible in the others. */
 "use strict";
@@ -321,7 +321,8 @@ const TW_ACTIONS = [["brb", "Be right back on or off"], ["scene", "Load a scene"
   ["mute", "Mute or unmute"], ["output", "Switch to an output profile"], ["outputnext", "Next output profile"],
   ["duck", "Talk-over ducking on or off"], ["record", "Start or stop recording"],
   ["replay", "Save an instant replay"], ["musicguard", "Music off stream on or off"],
-  ["micfx", "Mic clean-up on or off"], ["autoupmix", "Auto upmix on or off"], ["busmode", "Switch an output's bus mode"]];
+  ["micfx", "Mic clean-up on or off"], ["autoupmix", "Auto upmix on or off"], ["busmode", "Switch an output's bus mode"],
+  ["eq", "Equalizer on or off"], ["eqpreset", "Load an EQ preset"], ["voicefx", "Voice effect on or off"], ["macrobutton", "Press a Macro Button"]];
 const TW_NO_TARGET = new Set(["brb", "soundstop", "outputnext", "duck", "record", "replay", "musicguard"]);
 let twitchState = null;
 function applyTwitch(st) {
@@ -341,7 +342,7 @@ function twTarget(sel, cmd, typed = "What's typed after it") {
   sel.style.visibility = none ? "hidden" : "visible";
   if (none) { cmd.target = ""; return; }
   // Auto upmix and bus modes: always a fixed output (and mode), picked like a shortcut's.
-  if (cmd.action === "autoupmix" || cmd.action === "busmode") { fillTarget(sel, cmd); return; }
+  if (["autoupmix", "busmode", "eq", "eqpreset", "voicefx", "macrobutton"].includes(cmd.action)) { fillTarget(sel, cmd); return; }
   sel.setAttribute("aria-label", "On");
   if (cmd.action === "scene" || cmd.action === "sound") sel.appendChild(new Option(typed, ""));
   const names = cmd.action === "mute" ? chans.map((ch) => [displayName(ch), ch.prefix])

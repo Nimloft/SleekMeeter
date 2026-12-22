@@ -142,7 +142,7 @@ try {
     await engine.setString(guitar.prefix + '.Label', 'Music');
     openAppVolumes();
   })()`);
-  const discordRoute = `document.querySelector('#appVolList select[aria-label="Discord output"]')`;
+  const discordRoute = `document.querySelector('#appVolList select[aria-label="Output for Discord"]')`;
   await waitFor(`[...(${discordRoute}?.options || [])].some(o => o.value === 'local-cable-a-16ch' && o.text === 'Music')`, 'Apps lists the named 16-channel cable');
   assert.equal(await run(`${discordRoute}.selectedOptions[0].text`), 'Windows default');
   assert(await run(`[...${discordRoute}.options].some(o => o.text === 'Speakers (Realtek USB Audio)')`));

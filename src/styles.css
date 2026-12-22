@@ -110,6 +110,9 @@ button, input, select { font: inherit; color: inherit; letter-spacing: inherit; 
 button { cursor: default; }
 :focus { outline: none; }
 :focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+/* No ring while the mouse is in use (body.kbd, 01-core.js): the browser would draw one on whatever
+   gets focus back from a text field. Fields themselves keep theirs. */
+body:not(.kbd) :not(input, textarea, select):focus-visible { outline: none !important; }
 [hidden] { display: none !important; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
@@ -762,7 +765,9 @@ html:has(> body.is-panel) { background: rgba(0, 0, 0, .004); }
 .drawer-head { display: flex; align-items: center; gap: 12px; padding: 16px 16px 12px; border-bottom: 1px solid var(--line); }
 .ui-tabs { display: flex; flex-wrap: wrap; gap: 5px; padding-bottom: 6px; margin-bottom: 8px; border-bottom: 1px solid var(--line); }
 .ui-tabs .btn { min-height: 32px; height: auto; padding: 5px 10px; white-space: normal; overflow-wrap: anywhere; }
-.ui-tabs .btn[aria-selected="true"] { color: var(--ink); background: var(--key-hi); box-shadow: inset 0 -3px var(--amber); }
+.ui-tabs .btn[aria-selected="true"] { color: var(--ink); background: var(--key-hi); }
+/* Themes restyle every .btn, so the line under the open tab has to win over them. These seven mark it their own way. */
+body:not([data-theme="arcade"], [data-theme="block"], [data-theme="bubblegum"], [data-theme="glass"], [data-theme="neon"], [data-theme="terminal"], [data-theme="transit"]) :is(.ui-tabs, .mic-tabs) .btn[aria-selected="true"] { box-shadow: inset 0 -3px var(--amber) !important; }
 .drawer > .ui-tabs { padding: 8px 12px; margin-bottom: 0; }
 .drawer-body [role="tabpanel"] { overflow-wrap: anywhere; }
 .input-fx-warning { position: absolute; right: 4px; top: 4px; z-index: 2; min-width: 20px; min-height: 20px; padding: 0 4px; border: 1px solid var(--amber); border-radius: 5px; background: var(--well); color: var(--amber); font-weight: 700; }
@@ -1507,3 +1512,57 @@ body.reorder-active, body.reorder-active * { cursor: grabbing !important; }
 .tool-row .btn { justify-self: stretch; min-height: 32px; height: auto; padding-block: 5px; line-height: 1.25; text-align: left; white-space: normal; overflow-wrap: anywhere; }
 .tool-row .hint { margin: 0; }
 .sound-check select { flex: 1 1 160px; min-width: 0; }
+
+/* ---------- 0.25: equalizer, voice and effects, renaming scenes ---------- */
+.dlg.eq-dlg { width: min(940px, calc(100vw - 32px)); }
+.dlg.voice-dlg { width: min(640px, calc(100vw - 32px)); }
+.eq-bar { display: grid; grid-template-columns: 1.4fr 1fr auto; gap: 8px 14px; align-items: center; margin-bottom: 10px; }
+.eq-bar .field { margin: 0; grid-template-columns: auto 1fr; }
+.eq-bar .field select { grid-column: 2; min-width: 0; width: 100%; }
+.eq-bar .btn-row { margin: 0; flex-wrap: nowrap; }
+.eq-bar .tog { height: 32px; padding: 0 12px; }
+.eq-bar .tog[aria-pressed="true"] { background: var(--amber) !important; color: var(--on-ink) !important; }
+.eq-ab { display: inline-flex; gap: 4px; }
+.eq-wrap { background: var(--well); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+#eqGraph { display: block; width: 100%; height: clamp(200px, 36vh, 320px); touch-action: none; }
+#eqGraph text { font-size: 10px; fill: var(--muted); user-select: none; pointer-events: none; }
+.eq-grid line { stroke: var(--line); stroke-width: 1; }
+.eq-grid line.zero { stroke: var(--muted); }
+.eq-live { fill: var(--cyan); opacity: .22; }
+.eq-fill { fill: var(--amber); opacity: .16; }
+.eq-one { fill: none; stroke: var(--ink-2); stroke-width: 1; stroke-dasharray: 3 4; opacity: .7; }
+.eq-line { fill: none; stroke: var(--amber); stroke-width: 2.5; stroke-linejoin: round; }
+#eqGraph.off .eq-line, #eqGraph.off .eq-fill { opacity: .35; }
+.eq-dot { cursor: grab; outline: none; }
+.eq-dot:active { cursor: grabbing; }
+.eq-dot circle { fill: var(--panel-hi); stroke: var(--amber); stroke-width: 2; }
+.eq-dot circle.eq-hit { fill: transparent; stroke: none; }
+#eqGraph .eq-dot text { fill: var(--ink); font-weight: 700; font-size: 11px; }
+.eq-dot.off { opacity: .45; }
+.eq-dot.picked circle:not(.eq-hit) { stroke-width: 3.5; }
+.kbd .eq-dot:focus-visible circle:not(.eq-hit) { stroke: var(--ink); }
+.eq-table { margin: 10px 0; overflow-x: auto; }
+.eq-row { display: grid; grid-template-columns: 22px 18px minmax(110px, 1.3fr) repeat(3, minmax(80px, 1fr)); gap: 6px 10px; align-items: center; min-width: 480px; padding: 3px 6px; border-radius: 6px; }
+.eq-row.picked { background: var(--field); }
+.eq-row.eq-head { font-size: var(--s-1); color: var(--muted); }
+.eq-num { font-weight: 700; color: var(--ink-2); text-align: center; }
+.eq-row select, .eq-row input[type="number"], .eq-sides input, .eq-dlg .btn-row input[type="text"] { height: 30px; min-width: 0; width: 100%; padding: 0 8px; border: 0; border-radius: 6px; background: var(--field); color: var(--ink); font: inherit; font-variant-numeric: tabular-nums; box-shadow: inset 0 0 0 1px var(--line); }
+.eq-row select { background: var(--key); }
+.eq-row input:disabled { opacity: .4; }
+.eq-sides { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; margin: 6px 0 10px; color: var(--ink-2); }
+.eq-sides[hidden] { display: none; }
+.eq-sides input { width: 84px; }
+.eq-sides label[for="eqDelay"] { margin-left: 12px; }
+.eq-tools select { flex: 1 1 190px; min-width: 0; }
+.eq-dlg .btn-row input[type="text"], #eqCopyTo { flex: 1 1 200px; width: auto; }
+.eq-import textarea { width: 100%; margin: 6px 0; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--field); color: var(--ink); font: var(--s-1) Consolas, monospace; resize: vertical; }
+#eqBody[inert] { opacity: .5; }
+@media (max-width: 720px) { .eq-bar { grid-template-columns: 1fr; } }
+.voice-dlg .ui-tabs { margin: 12px 0; flex-wrap: wrap; }
+.voice-row { margin: 10px 0; }
+.voice-row .hint { margin: 2px 0 0; }
+.voice-row .field { grid-template-columns: 170px 1fr 64px; margin: 0; }
+.voice-body h3 { margin: 18px 0 6px; }
+.voice-body .btn-row { margin: 8px 0 12px; }
+.scene-rename { display: flex; flex: 1; gap: 6px; }
+.scene-rename input { flex: 1; min-width: 0; height: 40px; padding: 0 12px; border: 0; border-radius: 6px; background: var(--field); color: var(--ink); font: inherit; box-shadow: inset 0 0 0 1px var(--line); }

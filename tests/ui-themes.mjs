@@ -6,7 +6,7 @@
 // tray panel (both layouts) and the volume overlay at their own window sizes, where nothing may
 // reach past the window's edge.
 //   node tests/ui-themes.mjs [theme ...]
-// A new theme only needs adding to THEMES in src/app/15-start.js: this test reads that list.
+// A new theme only needs adding to THEMES in src/app/17-start.js: this test reads that list.
 import { spawn } from 'node:child_process';
 import { createServer } from 'node:http';
 import { readFileSync, mkdirSync } from 'node:fs';
@@ -14,7 +14,7 @@ import { resolve, extname } from 'node:path';
 import assert from 'node:assert/strict';
 
 const only = process.argv.slice(2);
-const root = resolve('src'), output = resolve('dist/ui-themes', String(Date.now()));
+const root = resolve('src'), output = resolve('dist/ui-themes', `${Date.now()}-${process.pid}`);
 mkdirSync(output, { recursive: true });
 const server = createServer((req, res) => {
   const path = resolve(root, '.' + new URL(req.url, 'http://localhost').pathname);
@@ -26,9 +26,10 @@ const server = createServer((req, res) => {
   } catch { res.writeHead(404).end(); }
 });
 await new Promise(ok => server.listen(0, '127.0.0.1', ok));
-const port = server.address().port;
+// THEMES_PORT runs several at once (one group of themes each).
+const port = server.address().port, DEBUG_PORT = +process.env.THEMES_PORT || 9336;
 const edge = spawn(process.env.EDGE || 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe',
-  ['--headless=new', '--remote-debugging-port=9336', `--user-data-dir=${output}/profile`, '--mute-audio', '--hide-scrollbars', '--window-size=1280,800', 'about:blank'],
+  ['--headless=new', `--remote-debugging-port=${DEBUG_PORT}`, `--user-data-dir=${output}/profile`, '--mute-audio', '--hide-scrollbars', '--window-size=1280,800', 'about:blank'],
   { stdio: 'ignore', windowsHide: true });
 const sleep = ms => new Promise(ok => setTimeout(ok, ms));
 
@@ -110,7 +111,7 @@ let socket;
 try {
   let target;
   for (let i = 0; i < 60 && !target; i++) {
-    try { target = (await (await fetch('http://127.0.0.1:9336/json/list')).json()).find(t => t.type === 'page'); } catch {}
+    try { target = (await (await fetch(`http://127.0.0.1:${DEBUG_PORT}/json/list`)).json()).find(t => t.type === 'page'); } catch {}
     if (!target) await sleep(100);
   }
   assert(target, 'Headless Edge started');

@@ -53,6 +53,11 @@ const ALLOWED: &[&str] = &[
     "fixaudio",
     "loudreset",
     "duckamount",
+    "eq",
+    "eqab",
+    "eqpreset",
+    "voicefx",
+    "macrobutton",
 ];
 
 static STATUS: Mutex<Value> = Mutex::new(Value::Null);
@@ -403,6 +408,8 @@ fn state_json(app: &AppHandle) -> Value {
         "soundLimit": crate::soundfx::limits_state(&app.state::<Settings>().0.locked()["soundFx"]),
         // Auto upmix: { available, on, bus, mode } (upmix.rs).
         "autoUpmix": crate::upmix::api_state(app),
+        // EQ on or off and its memory, voice effects, and your EQ presets (sound.rs).
+        "sound": crate::sound::api_state(app),
         "strips": list("strips", "Strip", "Input"),
         "buses": list("buses", "Bus", "Output"),
         "scenes": crate::scene_list().unwrap_or_default(),

@@ -1,4 +1,4 @@
-/* Sleekmeeter mixer UI, part 8 of 15: Per-app volume and routing, the apps tray, saved assignments, signal paths and guided tests.
+/* Sleekmeeter mixer UI, part 8 of 17: Per-app volume and routing, the apps tray, saved assignments, signal paths and guided tests.
    The parts load in order from index.html as plain scripts sharing one global scope (see
    src/app/README.md), so anything declared at the top of one part is visible in the others. */
 "use strict";
@@ -227,7 +227,7 @@ function makeAppRow(a) {
     + `<input type="range" min="0" max="100" step="1"><output></output><button type="button" class="tog mute" aria-pressed="false">Mute</button>`
     + `<div class="app-route"><select class="route" title="Which output this app plays to"></select><small class="app-route-status" hidden></small></div>`;
   const row = { el, slider: $("input", el), out: $("output", el), mute: $(".mute", el), name: $(".t", el), live: $(".live", el), route: $(".route", el), pids: a.pids || [], lockUntil: 0, isMuted: false };
-  row.route.setAttribute("aria-label", `${a.name} output`);
+  row.route.setAttribute("aria-label", `Output for ${a.name}`);
   row.route.addEventListener("change", async () => {
     const dev = row.route.value;
     const ch = channelForDevice(dev);
@@ -523,7 +523,7 @@ function paintAppAssignments() {
     const state = !id ? "Waiting to reset to Windows default"
       : gone ? "Its playback device no longer exists. Assign it to an input again"
       : changed ? `Assigned to previous device · ${playbackName(id)}`
-      : elsewhere.length ? `Windows is ${confirmed ? "also " : ""}playing it on ${elsewhere.join(", ")}`
+      : elsewhere.length ? confirmed ? `Windows is also playing it on ${elsewhere.join(", ")}` : `Windows is playing it on ${elsewhere.join(", ")}`
       : confirmed ? "Routed" : "Saved · waiting for audio";
     const item = document.createElement("li");
     item.append(document.createTextNode(`${exe} → ${name || (id ? playbackName(id) : "Windows default")} · ${state}`));
@@ -1059,7 +1059,7 @@ function paintStripApps() {
       box.appendChild(b);
     }
     stack.hidden = !mine.length;
-    stack.setAttribute("aria-label", `${mine.length} ${mine.length === 1 ? "app" : "apps"} on ${displayName(ch)}`);
+    stack.setAttribute("aria-label", mine.length === 1 ? `1 app on ${displayName(ch)}` : `${mine.length} apps on ${displayName(ch)}`);
     stack.title = "Click to keep the app list open";
     if (mine.length) stack.innerHTML = APPS_GLYPH;
     else {

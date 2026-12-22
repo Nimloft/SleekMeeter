@@ -1,4 +1,4 @@
-/* Sleekmeeter mixer UI, part 2 of 15: The channel drawer: a channel's settings, sound and devices.
+/* Sleekmeeter mixer UI, part 2 of 17: The channel drawer: a channel's settings, sound and devices.
    The parts load in order from index.html as plain scripts sharing one global scope (see
    src/app/README.md), so anything declared at the top of one part is visible in the others. */
 "use strict";
@@ -81,8 +81,16 @@ function rangeField(parent, { id, label, param, min, max, step, center, format, 
     input.style.setProperty("--track-bg",
       `linear-gradient(to right, var(--track) ${a}%, var(--acc) ${a}%, var(--acc) ${b}%, var(--track) ${b}%)`);
   };
-  input.addEventListener("input", () => { paint(); sendFloat(`${drawerCh.prefix}.${param}`, +input.value); });
-  input.addEventListener("dblclick", () => { input.value = reset; paint(); sendFloat(`${drawerCh.prefix}.${param}`, reset); });
+  // Undo puts the slider back to where it was before the drag, not to every point on the way.
+  let before = null;
+  const start = () => { before ??= drawerParams(drawerCh)[param] ?? null; };
+  const done = () => {
+    if (before != null) recordMixerChange([{ ch: drawerCh, param, before, after: +input.value, slider: true }]);
+    before = null;
+  };
+  input.addEventListener("input", () => { start(); paint(); sendFloat(`${drawerCh.prefix}.${param}`, +input.value); });
+  input.addEventListener("change", done);
+  input.addEventListener("dblclick", () => { start(); input.value = reset; paint(); sendFloat(`${drawerCh.prefix}.${param}`, reset); done(); });
   input._paint = paint;
   parent.appendChild(row);
   return input;
@@ -295,6 +303,11 @@ function buildDrawerBody() {
       textContent: isHw(ch) ? "Open this input’s effects chain…" : "Clean up voices or add plugins…" });
     open.addEventListener("click", () => openInputEffects(ch));
     effects.append(open);
+    if (layout.edition === 3) {
+      const voice = Object.assign(document.createElement("button"), { type: "button", className: "btn", textContent: isHw(ch) ? "Voice and effects…" : "Reverb and delay…" });
+      voice.addEventListener("click", () => openVoice(ch, isHw(ch) ? "pitch" : "fx"));
+      effects.append(voice);
+    }
     const pos = section("Position");
     rangeField(pos, { id: "fPan", label: "Pan", param: "Pan_x", min: -0.5, max: 0.5, step: 0.01, center: 0, reset: 0,
       format: (v) => (Math.abs(v) < 0.005 ? "C" : (v < 0 ? "L " : "R ") + Math.round(Math.abs(v) * 200)) });
@@ -333,6 +346,7 @@ function buildDrawerBody() {
       const f = (v) => (v > 0 ? "+" : v < 0 ? "−" : "") + Math.abs(v).toFixed(1);
       rangeField(eq, { id: "fEq1", label: "Bass", param: "EQGain1", min: -12, max: 12, step: 0.5, center: 0, reset: 0, format: f });
       rangeField(eq, { id: "fEq2", label: "Mid", param: "EQGain2", min: -12, max: 12, step: 0.5, center: 0, reset: 0, format: f });
+      if (layout.edition >= 2) karaokeField(section("Karaoke"), ch);
       rangeField(eq, { id: "fEq3", label: "Treble", param: "EQGain3", min: -12, max: 12, step: 0.5, center: 0, reset: 0, format: f });
     }
   } else {
@@ -360,6 +374,12 @@ function buildDrawerBody() {
     const open = Object.assign(document.createElement("button"), { type: "button", className: "btn", textContent: "Add VST3 plugins to this output…" });
     open.addEventListener("click", () => openInputEffects(ch));
     plug.append(open);
+  }
+  if (eqCan(ch)) {
+    const eqSec = section("Equalizer");
+    const edit = Object.assign(document.createElement("button"), { type: "button", className: "btn", textContent: "Open the equalizer…" });
+    edit.addEventListener("click", () => openEq(ch));
+    eqSec.append(edit, Object.assign(document.createElement("p"), { className: "hint", textContent: "Voicemeeter's own six-band EQ, with presets and AutoEq imports." }));
   }
   soundFxSection(ch);
   // With Solo, Mono and EQ hidden from the mixer, they're still here.
@@ -486,12 +506,18 @@ function fillDevices() {
   }
 }
 
+// A channel's slider settings as Voicemeeter last reported them, by parameter name.
+function drawerParams(ch) {
+  const d = (ch && ch.data) || {};
+  const map = { Pan_x: d.pan, Comp: d.comp, Gate: d.gate, EQGain1: (d.eq || [])[0], EQGain2: (d.eq || [])[1], EQGain3: (d.eq || [])[2], Limit: d.limit };
+  (d.layers || []).forEach((v, j) => { map[`GainLayer[${j}]`] = v; });
+  return map;
+}
 function renderDrawerValues() {
   const ch = drawerCh, d = ch && ch.data;
   if (!d) return;
   renderDrawerHead();
-  const map = { Pan_x: d.pan, Comp: d.comp, Gate: d.gate, EQGain1: (d.eq || [])[0], EQGain2: (d.eq || [])[1], EQGain3: (d.eq || [])[2], Limit: d.limit };
-  (d.layers || []).forEach((v, j) => { map[`GainLayer[${j}]`] = v; });
+  const map = drawerParams(ch);
   drawerBody.querySelectorAll("input[type=range]").forEach((inp) => {
     const v = map[inp.dataset.param];
     if (v === undefined || document.activeElement === inp) return;

@@ -163,6 +163,19 @@ function buildFields() {
     const chans = (lists ? [...lists.buses, ...lists.strips] : []).map((c) => ({ v: c.key, t: c.name }));
     h += row("Channel", `<select data-k="channel">${opts(chans, settings.channel || "Bus[0]")}</select>`);
     h += `<p class="hint">Switches the volume limit on this output off, and back on at its level with the next press, so a jump scare or someone shouting can't blast your ears. Pick the level first in Sleekmeeter: click the output's icon, then Sound → Volume limit. Green means on.</p>`;
+  } else if (action === "eq" || action === "voicefx") {
+    const has = lists && lists.sound ? lists.sound[action === "eq" ? "eq" : "voice"] || {} : {};
+    const chans = (lists ? [...lists.buses, ...lists.strips] : []).filter((c) => c.key in has).map((c) => ({ v: c.key, t: c.name }));
+    h += row(action === "eq" ? "Channel" : "Mic", `<select data-k="channel">${opts(chans, settings.channel || (action === "eq" ? "Bus[0]" : "Strip[0]"))}</select>`);
+    if (action === "eq") {
+      h += row("When pressed", `<select data-k="what">${opts([{ v: "toggle", t: "Turn the EQ on or off" }, { v: "ab", t: "Switch between A and B" }, { v: "preset", t: "Load a preset" }], settings.what || "toggle")}</select>`);
+      if (settings.what === "preset") h += row("Preset", `<select data-k="preset">${opts((lists && lists.sound ? lists.sound.presets || [] : []).map((x) => ({ v: x, t: x })), settings.preset || "", "Pick a preset…")}</select>`);
+      h += `<p class="hint">Voicemeeter's own equalizer: outputs on Banana and Potato, and Potato's hardware inputs. Save presets in Sleekmeeter's Equalizer window (⋯ → Equalizer).</p>`;
+    } else h += `<p class="hint">Voicemeeter Potato only. Switches this mic's voice effect on or off. Choose the voice in Sleekmeeter: ⋯ → Voice and effects.</p>`;
+  } else if (action === "macrobutton") {
+    h += row("Button", `<select data-k="button">${opts(Array.from({ length: 80 }, (_, i) => ({ v: String(i), t: "Button " + i })), String(settings.button || "0"))}</select>`);
+    h += row("When pressed", `<select data-k="how">${opts([{ v: "press", t: "Press and let go" }, { v: "toggle", t: "Switch on or off" }], settings.how || "press")}</select>`);
+    h += `<p class="hint">Presses a button in VB-Audio's MacroButtons app, which has to be running. Its number is shown when you edit the button there.</p>`;
   } else if (action === "busmode") {
     const outs = (lists ? lists.buses : []).map((c) => ({ v: c.key, t: c.name }));
     const modes = (lists && lists.busModes ? lists.busModes : []).filter(([v]) => v !== "normal").map(([v, t]) => ({ v, t }));

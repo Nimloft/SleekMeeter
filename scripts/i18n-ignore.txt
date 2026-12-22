@@ -140,3 +140,37 @@ BR
 
 # The value of a bus mode option in a shortcut row (Bus[0]:normal)
 {1}:normal
+
+# Names, ids, file names, log lines, Voicemeeter parameters and the Equalizer APO format
+{1} ({2}) at {3}
+{1} {2} · ch {3}
+{1} {2}.xml
+{1} at {2}:{3}
+{1}_about
+{1}-{2}-{3} {4}:{5}:{6} UTC
+apps-{1}
+BP
+bus-{1}
+Crash: {1}
+Filter {1}: {2} {3} Fc {4} Hz{5}{6}
+Fx1
+Fx2
+Gain {1} dB
+HP
+HSC
+in{1}
+input:not([type=range]):not([type=checkbox]):not([type=radio]), textarea, select
+LP
+LSC
+NO
+OFF
+ON
+out{1}
+PK
+PostDelay
+PostReverb
+ReturnDelay
+ReturnFx1
+ReturnFx2
+Unhandled: {1}
+wdm|{1}

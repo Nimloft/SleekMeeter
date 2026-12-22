@@ -15,13 +15,14 @@ import { readFileSync, mkdirSync, writeFileSync } from 'node:fs';
 import { resolve, extname } from 'node:path';
 import { inflateSync } from 'node:zlib';
 import assert from 'node:assert/strict';
+import { open, allViews } from './views.mjs';
 
 const args = process.argv.slice(2), report = args.includes('--report'), states = args.includes('--states'), only = args.filter((a) => !a.startsWith('--'));
 // Text needs 3:1 against what is behind it (WCAG's floor for large text and for controls). A
 // switch needs its knob to stand out 1.6:1 from its track; when off, 2:1 from the row it sits in;
 // when on, its lit track 1.4:1 from the row, so it can be found and on and off told apart.
 const TEXT = 3, KNOB = 1.6, KNOB_ROW = 2, LIT = 1.4;
-const root = resolve('src'), output = resolve('dist/ui-contrast', String(Date.now()));
+const root = resolve('src'), output = resolve('dist/ui-contrast', `${Date.now()}-${process.pid}`);
 mkdirSync(output, { recursive: true });
 const server = createServer((req, res) => {
   const path = resolve(root, '.' + new URL(req.url, 'http://localhost').pathname);
@@ -118,7 +119,7 @@ function collect(rootSel) {
     // Inside the element's border: a line box can be taller than a small button, and the border isn't what the text sits on.
     const k = e.closest('button, .route, .tog, .chip, .btn, [role=button], .bus-tag') || e, ks = getComputedStyle(k), box = k.getBoundingClientRect();
     const bl = box.left + parseFloat(ks.borderLeftWidth) + 1, bt = box.top + parseFloat(ks.borderTopWidth) + 1, br = box.right - parseFloat(ks.borderRightWidth) - 1, bb = box.bottom - parseFloat(ks.borderBottomWidth) - 1;
-    for (const q of r.getClientRects()) { const a = clipTo({ left: Math.max(q.left, bl), top: Math.max(q.top, bt), right: Math.min(q.right, br), bottom: Math.min(q.bottom, bb) }, e); if (a && top(e, a)) rects.push([a.l, a.t, a.r - a.l, a.b - a.t]); }
+    for (const q of r.getClientRects()) { const a = clipTo({ left: Math.max(q.left, bl), top: Math.max(q.top, bt), right: Math.min(q.right, br), bottom: Math.min(q.bottom, bb) }, e); if (a && a.b - a.t >= Math.min(8, q.height * 0.6) && top(e, a)) rects.push([a.l, a.t, a.r - a.l, a.b - a.t]); } // A sliver at a scroll edge isn't readable anyway: the next step shows the line whole.
     if (rects.length) items.push({ cls: (k !== e ? k.className + ' > ' : '') + e.tagName + '.' + e.className + (e.closest('.strip, .mini-row') ? ' in ' + e.closest('.strip, .mini-row').className : ''), what: name(e, t), color: [c[0], c[1], c[2], c[3] * o], rects });
   }
   for (const e of host.querySelectorAll('select, input[type=text], input[type=number], input[type=search], textarea')) {
@@ -150,55 +151,6 @@ function collect(rootSel) {
   return { items, switches };
 }
 
-// The views: each opens something and names the part to check; long ones are scrolled through.
-async function open(view) {
-  const sleep = ms => new Promise(ok => setTimeout(ok, ms));
-  const txt = (e) => (e.innerText || e.textContent || '').trim();
-  const bar = (n) => [...document.querySelectorAll('.bar button')].find((b) => (b.getAttribute('aria-label') || b.title || txt(b)).startsWith(n));
-  document.querySelectorAll('dialog[open]').forEach((d) => d.close());
-  document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
-  document.body.click();
-  if (document.body.classList.contains('is-mini')) bar('Full mixer')?.click();
-  await sleep(60);
-  const within = (p, ms = 900) => Promise.race([Promise.resolve().then(p).catch(() => {}), sleep(ms)]);
-  const [kind, arg] = view.split(':');
-  if (kind === 'mixer') return 'body';
-  if (kind === 'mini') { bar('Mini mode')?.click(); await sleep(150); return 'body'; }
-  if (kind === 'menu') {
-    const go = { about: () => document.querySelector('button.brand').click(), more: () => bar('More actions')?.click(), apps: () => bar('App volumes')?.click(), outputs: () => bar('Switch between saved output')?.click(), scenes: () => bar('Scenes')?.click(), stream: () => bar('Stream')?.click() };
-    go[arg](); await sleep(150);
-    const m = [...document.querySelectorAll('.menu, [popover], .about-pop')].find((e) => e.getBoundingClientRect().height > 10 && getComputedStyle(e).display !== 'none' && getComputedStyle(e).visibility !== 'hidden' && !e.hidden);
-    if (!m) return null;
-    m.id ||= 'contrast-' + arg;
-    return '#' + m.id;
-  }
-  if (kind === 'settings') {
-    openSettings(); await sleep(100);
-    [...document.querySelectorAll('.settings-nav .btn')].find((b) => txt(b) === arg)?.click();
-    document.querySelectorAll('#settingsDlg details').forEach((x) => { x.open = true; });
-    await sleep(150);
-    return '#settingsDlg';
-  }
-  if (kind === 'dialog') {
-    const d = document.getElementById(arg);
-    const how = {
-      quickDlg: () => openQuickActions(), audioEventsDlg: () => openAudioEvents(), micTuneDlg: () => openMicTune(), mixViewDlg: () => mixViewBtn.click(),
-      mixMonitorDlg: () => openMonitor(), balanceDlg: () => openBalance(), obsAudioDlg: () => openObsAudio(), outputsDlg: () => document.querySelector('#settingsContent [data-tool="outputs"]').click(),
-      healthDlg: () => document.querySelector('#settingsContent [data-tool="health"]').click(), perfDlg: () => openPerf(), crackleDlg: () => openCrackle(), driversDlg: () => openDrivers(),
-      coachDlg: () => openCoach(), goLiveDlg: () => document.getElementById('goLiveBtn').click(), setupDlg: () => openSetup(), optDlg: () => openOptions(), hearDlg: () => openHear(),
-      chainDlg: () => openChain(), historyDlg: () => openHistory(), appsDlg: () => openAppVolumes(), recDlg: () => document.getElementById('recBtn').click(),
-      whatsNewDlg: () => document.getElementById('whatsNewBtn').click(), spectrumDlg: () => openSpectrum(), vbanDlg: () => openVban(), templatesDlg: () => openTemplates(),
-    }[arg];
-    if (how) await within(how);
-    await sleep(250);
-    document.querySelectorAll('dialog[open]').forEach((x) => { if (x !== d) x.close(); });
-    if (!d.open) d.showModal();
-    d.querySelectorAll('details').forEach((x) => { x.open = true; });
-    await sleep(120);
-    return '#' + arg;
-  }
-  return null;
-}
 // Puts every control in `sel` into a state as if pointed at (hover), focused from the keyboard
 // (focus) or held down (pressed: hover and active together); null clears it. Each :hover,
 // :focus-visible and :active rule gets a twin right after it that matches a class instead, so
@@ -278,9 +230,7 @@ try {
   const MAIN = `typeof chans !== 'undefined' && chans.some(ch => ch.mixerEl)`;
   await load('index.html?chrome', MAIN);
   const themes = only.length ? only : await run(`THEMES.map(t => t[0])`);
-  const sections = await run(`[...document.querySelectorAll('.settings-nav .btn')].map(b => b.textContent.trim())`);
-  const dialogs = await run(`[...document.querySelectorAll('dialog')].map(d => d.id).filter(id => id && id !== 'settingsDlg')`);
-  const VIEWS = ['mixer', 'mini', ...['about', 'more', 'apps', 'outputs', 'scenes', 'stream'].map((m) => 'menu:' + m), ...sections.map((s) => 'settings:' + s), ...dialogs.map((d) => 'dialog:' + d)];
+  const { sections, dialogs, views: VIEWS } = await allViews(run);
 
   const problems = [], faint = {};
   let measured = 0, switched = 0;

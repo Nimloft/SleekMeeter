@@ -1,6 +1,6 @@
 {
   "Name": "Sleekmeeter",
-  "Version": "0.24.1.0",
+  "Version": "0.25.0.0",
   "Author": "Nimloft",
   "SupportURL": "https://discord.gg/9C76hdZ5qu",
   "Description": "Studio live controls for Sleekmeeter: channel and app volume dials, live meters, and Now Playing with Windows media-session artwork and timeline.",
@@ -199,6 +199,57 @@
       "States": [
         {
           "Image": "imgs/keys/level",
+          "ShowTitle": false
+        }
+      ]
+    },
+    {
+      "Name": "Equalizer",
+      "UUID": "com.nimloft.sleekmeeter.eq",
+      "Icon": "imgs/actions/level",
+      "Tooltip": "Turn a channel's EQ on or off, switch between A and B, or load a preset.",
+      "Controllers": [
+        "Keypad"
+      ],
+      "PropertyInspectorPath": "ui/pi.html",
+      "UserTitleEnabled": false,
+      "States": [
+        {
+          "Image": "imgs/keys/level",
+          "ShowTitle": false
+        }
+      ]
+    },
+    {
+      "Name": "Voice effect",
+      "UUID": "com.nimloft.sleekmeeter.voicefx",
+      "Icon": "imgs/actions/mic",
+      "Tooltip": "Turn a mic's voice effect on or off. Voicemeeter Potato only.",
+      "Controllers": [
+        "Keypad"
+      ],
+      "PropertyInspectorPath": "ui/pi.html",
+      "UserTitleEnabled": false,
+      "States": [
+        {
+          "Image": "imgs/keys/mic",
+          "ShowTitle": false
+        }
+      ]
+    },
+    {
+      "Name": "Macro Button",
+      "UUID": "com.nimloft.sleekmeeter.macrobutton",
+      "Icon": "imgs/actions/sound",
+      "Tooltip": "Press a button in VB-Audio's MacroButtons app.",
+      "Controllers": [
+        "Keypad"
+      ],
+      "PropertyInspectorPath": "ui/pi.html",
+      "UserTitleEnabled": false,
+      "States": [
+        {
+          "Image": "imgs/keys/sound",
           "ShowTitle": false
         }
       ]

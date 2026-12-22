@@ -143,6 +143,17 @@ test('Volume limit key shows the limit, off and update states',()=>{
  e.st.soundLimit={'Bus[0]':'-12'};assert.match(decode(studio.renderKey(k,e)),/LIMIT −12 DB/);
  e.st.soundLimit={'Bus[0]':'off'};assert.match(decode(studio.renderKey(k,e)),/NO LIMIT/);
 });
+test('Equalizer, voice effect and Macro Button keys show their state, setup and update states',()=>{
+ const e=environment(),show=(action,settings={})=>decode(studio.renderKey({action,settings},e));
+ for(const a of ['eq','voicefx','macrobutton'])assert.match(show(a),/Update Sleekmeeter/);
+ e.st.sound={eq:{},ab:{},voice:{},presets:[]};
+ assert.match(show('eq'),/Banana or Potato/);assert.match(show('voicefx'),/Potato only/);assert.match(show('macrobutton',{button:'12'}),/BUTTON 12/);
+ e.st.buses=[{key:'Bus[0]',name:'Headphones'}];e.st.strips=[{key:'Strip[0]',name:'Shure'}];
+ e.st.sound={eq:{'Bus[0]':true,'Strip[0]':false},ab:{'Bus[0]':'B'},voice:{'Strip[0]':true},presets:['Night']};
+ assert.match(show('eq'),/EQ ON/);assert.match(show('eq',{channel:'Strip[0]'}),/EQ OFF/);assert.match(show('eq',{channel:'Bus[3]'}),/Choose channel/);
+ assert.match(show('eq',{what:'ab'}),/EQ B/);assert.match(show('eq',{what:'preset'}),/Choose preset/);assert.match(show('eq',{what:'preset',preset:'Night'}),/NIGHT/);
+ assert.match(show('voicefx'),/EFFECT ON/);
+});
 test('Bus mode key shows auto upmix, a chosen mode and setup states',()=>{
  const e=environment(),auto={action:'busmode',settings:{channel:'Bus[1]'}},mode={action:'busmode',settings:{channel:'Bus[1]',what:'UpMix41'}};
  assert.match(decode(studio.renderKey(auto,e)),/Update Sleekmeeter/);

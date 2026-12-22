@@ -1,4 +1,4 @@
-/* Sleekmeeter mixer UI, part 4 of 15: The header (pin, mini mode, more menu) and the settings dialog.
+/* Sleekmeeter mixer UI, part 4 of 17: The header (pin, mini mode, more menu) and the settings dialog.
    The parts load in order from index.html as plain scripts sharing one global scope (see
    src/app/README.md), so anything declared at the top of one part is visible in the others. */
 "use strict";
@@ -65,6 +65,8 @@ function menuAction(a) {
   if (a === "restart") engine.setFloat("Command.Restart", 1).then(() => toast("Restarting audio engine")).catch(fail);
   if (a === "options") openOptions();
   if (a === "setup") openSetup();
+  if (a === "eq") openEq();
+  if (a === "voice") openVoice();
   if (a === "balance") openBalance();
   if (a === "hear") openHear();
   if (a === "chain") openChain();
@@ -548,6 +550,8 @@ const ACTIONS = [["mute", "Mute or unmute"], ["ptt", "Push to talk (hold)"], ["p
   ["micfx", "Mic clean-up on or off"], ["micengine", "Noise removal: NVIDIA or CPU"], ["volumelimit", "Volume limit on or off"],
   ["autoupmix", "Auto upmix on or off"], ["busmode", "Switch an output's bus mode"], ["chatgame", "Game / Chat toward game"],
   ["chatchat", "Game / Chat toward chat"], ["chatcentre", "Game / Chat restore centre"],
+  ["eq", "Equalizer on or off"], ["eqpreset", "Load an EQ preset"], ["eqab", "Switch between EQ A and B"], ["voicefx", "Voice effect on or off"],
+  ["macrobutton", "Press a Macro Button"],
   ["discordmute", "Discord mute on or off"], ["discorddeaf", "Discord deafen on or off"], ["vban", "Send a VBAN command"]];
 // Mic clean-up targets: every mic, or one hardware input. [label, target] pairs.
 const micTargets = () => {
@@ -555,7 +559,9 @@ const micTargets = () => {
   return [["Every mic", ""], ...chans.filter((ch) => { const m = /^Strip\[(\d+)\]$/.exec(ch.prefix); return m && +m[1] < hw; }).map((ch) => [displayName(ch), ch.prefix])];
 };
 // Bus modes and auto upmix: Banana and Potato only (Standard has no bus modes).
-const offerAction = (v, now) => layout.edition >= 2 || !["autoupmix", "busmode"].includes(v) || v === now;
+const offerAction = (v, now) => v === now || (v === "voicefx" ? layout.edition === 3 : layout.edition >= 2 || !["autoupmix", "busmode", "eq", "eqpreset", "eqab"].includes(v));
+// Actions whose second box holds something other than one channel ("Bus[0]:My EQ", "12:toggle").
+const COMBINED = new Set(["busmode", "eqpreset", "macrobutton"]);
 // Actions that aren't about one channel.
 const NO_TARGET = new Set(["window", "duck", "record", "outputnext", "brb", "soundstop", "replay", "musicguard", "chatgame", "chatchat", "chatcentre", "discordmute", "discorddeaf"]);
 // Actions whose second box is a list of names, not channels.
@@ -600,6 +606,39 @@ function fillTarget(tgt, h) {
     tgt.value = h.target;
     return;
   }
+  if (h.action === "eq" || h.action === "eqab" || h.action === "voicefx") {
+    tgt.setAttribute("aria-label", "Channel");
+    const list = h.action === "voicefx" ? hwInputs() : eqChannels();
+    for (const ch of list) tgt.appendChild(new Option(displayName(ch), ch.prefix));
+    if (!list.some((c) => c.prefix === h.target)) h.target = list[0]?.prefix || "";
+    tgt.value = h.target;
+    return;
+  }
+  if (h.action === "eqpreset") {
+    // "Bus[0]:My headphones": one of your own presets on one channel, grouped by channel.
+    tgt.setAttribute("aria-label", "Channel and EQ preset");
+    if (!eqPresets().length) { tgt.appendChild(new Option("Save an EQ preset first", "")); tgt.value = h.target = ""; return; }
+    for (const ch of eqChannels()) {
+      const group = Object.assign(document.createElement("optgroup"), { label: displayName(ch) });
+      for (const p of eqPresets()) group.appendChild(new Option(p.name, `${ch.prefix}:${p.name}`));
+      tgt.appendChild(group);
+    }
+    if (![...tgt.options].some((o) => o.value === h.target)) h.target = tgt.options[0]?.value || "";
+    tgt.value = h.target;
+    return;
+  }
+  if (h.action === "macrobutton") {
+    tgt.setAttribute("aria-label", "Macro Button");
+    const group = (label, how) => {
+      const g = Object.assign(document.createElement("optgroup"), { label });
+      for (let n = 0; n < 80; n++) g.appendChild(new Option(`Button ${n}`, `${n}${how}`));
+      tgt.appendChild(g);
+    };
+    group("Press and let go", ""); group("Switch on or off", ":toggle");
+    if (!/^\d+(:toggle)?$/.test(h.target || "")) h.target = "0";
+    tgt.value = h.target;
+    return;
+  }
   if (h.action === "busmode") {
     // "Bus[0]:UpMix41": one output and one mode, grouped by output. A second press goes back to Normal.
     tgt.setAttribute("aria-label", "Output and bus mode");
@@ -636,7 +675,7 @@ function renderHotkeys() {
       h.action = act.value;
       tgt.disabled = NO_TARGET.has(h.action);
       if (tgt.disabled) h.target = "";
-      else { if (!NAMED[h.action] && !/^(Strip|Bus)\[/.test(h.target || "")) h.target = ""; else if (NAMED[h.action]) h.target = ""; fillTarget(tgt, h); }
+      else { if (COMBINED.has(h.action)) h.target = ""; else if (!NAMED[h.action] && !/^(Strip|Bus)\[/.test(h.target || "")) h.target = ""; else if (NAMED[h.action]) h.target = ""; fillTarget(tgt, h); }
       syncHold();
       saveSettings();
     });

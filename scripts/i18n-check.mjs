@@ -76,7 +76,9 @@ function literals(src) {
             run(true);
             const expr = src.slice(from, i - 1);
             // Markup or a list built inside ${…} is its own block, not a value in this text.
-            s += /<|\.map\(|\.join\(|html|Html|row|Row/.test(expr) ? '\u0000' : `{${++n}}`;
+            // A plain list ("Muted on A1, A2") is a value.
+            const list = /\.join\("(, | · | and |; )"\)$/.test(expr.trim()) && !/</.test(expr);
+            s += !list && /<|\.map\(|\.join\(|html|Html|row|Row/.test(expr) ? '\u0000' : `{${++n}}`;
             continue;
           }
           s += src[i++];
@@ -141,7 +143,8 @@ function looksLikeText(s) {
   if (/^[!^$"]|="|\$\d/.test(s)) return false;                     // chat commands, regexes, markup bits
   if (!/ /.test(s) && /[./]/.test(s) && !/[.!?…]$/.test(s)) return false; // Recorder.FileType, prefix/live
   if (/\b\d+px\b/.test(s)) return false;                           // fonts and sizes
-  if (/\{\d+\}/.test(s) && /^[^A-Za-z]*[A-Za-z]{1,4}[^A-Za-z]*$/.test(bare)) return false; // "{1} MB", "{1} kHz"
+  if (/\{\d+\}/.test(s) && /^[^A-Za-z]*(MB|GB|KB|kHz|Hz|dB|dBFS|LUFS|LU|kbps|ms|min|px|fps|bit|VST|to|en|deg)[^A-Za-z]*$/.test(bare)) return false; // "{1} MB", "{1} kHz"
+  if (/^[A-Z][a-z]+: ?\{\d+\}$/.test(s)) return true; // "Theme: {1}"
   if (/^[a-z]+ \{\d+\}$/.test(s)) return false; // "tog {1}"
   // search words: "solo unsolo silence"
   if (/^[a-z0-9-]+( [a-z0-9-]+){2,}$/.test(s) && !/\b(a|an|the|and|or|to|of|in|on|for|with|your|you|it|is|from|at|by|as|this|that|than)\b/.test(s)) return false;

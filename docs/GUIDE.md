@@ -8,6 +8,8 @@ Everything Sleekmeeter does and where to find it. For a quick overview, see the 
   - [Where every setting is](#where-every-setting-is)
   - [Themes](#themes)
   - [Rearranging channels](#rearranging-channels)
+  - [Equalizer (Banana and Potato)](#equalizer-banana-and-potato)
+  - [Voice and effects (Potato)](#voice-and-effects-potato)
   - [Listening EQ, Steadier volume and Volume limit](#listening-eq-steadier-volume-and-volume-limit)
   - [A different mix on each output (Potato)](#a-different-mix-on-each-output-potato)
   - [Surround sound: every channel, and auto upmix](#surround-sound-every-channel-and-auto-upmix)
@@ -46,6 +48,7 @@ Everything Sleekmeeter does and where to find it. For a quick overview, see the 
   - [Level history](#level-history)
   - [Tray volume panel](#tray-volume-panel)
   - [Shortcuts and the volume overlay](#shortcuts-and-the-volume-overlay)
+  - [Renaming and updating scenes](#renaming-and-updating-scenes)
   - [Switching scenes automatically](#switching-scenes-automatically)
   - [Updates](#updates)
   - [Startup](#startup)
@@ -65,12 +68,13 @@ Everything Sleekmeeter does and where to find it. For a quick overview, see the 
 | Click a strip's icon | Open its Routing, Sound, Apps or Appearance settings |
 | **Scenes** | Save or recall your whole Voicemeeter setup |
 | **Stream** menu | Go-live check, Be right back, Recorder (Banana and Potato), Soundboard, and Music off stream and Save a replay once they're set up |
-| **Undo** button (or **Ctrl+Z**) | Undo a recent fader, mute or routing change |
+| **Undo** button (or **Ctrl+Z**) | Undo a recent fader, mute, routing or channel slider change |
+| **Redo** button (or **Ctrl+Y**, **Ctrl+Shift+Z**) | Bring back the change you just undid |
 | Pin button | Keep Sleekmeeter on top of other windows |
 | Mini mode button | Switch to a small window with one row per channel |
 | Gear button | Searchable Settings, with categories for appearance, mixing, microphones, streaming, connected apps (OBS, Twitch, Discord, webhooks), remote controls and system options |
 | **⋯** menu | Grouped audio tools and appearance options, including Focused mixer |
-| **Ctrl+K** | Open Quick Actions and search for a channel, scene, output profile, tool or setting |
+| **Ctrl+K** | Open Quick Actions and search for a channel, scene, output profile, tool or setting, or type what to do: **music -10**, **mute mic**, **unmute**, **solo**, **unsolo** |
 
 Use **Pin** beside an action in the Stream menu to put its button on the toolbar too. Live, recording, and BRB indicators give you shortcuts to their controls. Click the Voicemeeter status indicator to open **Check my setup**. **Settings → Streaming → Streamer mode** controls whether the Stream menu and pins appear.
 
@@ -135,7 +139,7 @@ The header and **⋯** menu hold the tools you open rather than set:
 | Where | What's there |
 | --- | --- |
 | Header | **Apps** (Volumes, Saved assignments, Audio Flow), **Mix** (Potato), **Outputs** (output profiles and fallbacks), **Scenes** (and **Switch automatically** rules), Undo, **Clear all solos** (only while an input is soloed), **Stream** menu, Keep on top, Mini mode |
-| **⋯ → Microphone & mix** | Mic Chain, Mic coach, Hear yourself, Game / Chat balance |
+| **⋯ → Microphone & mix** | Equalizer, Voice and effects, Mic Chain, Mic coach, Hear yourself, Game / Chat balance |
 | **⋯ → Set up** | Setup guide, Setup templates, VBAN network audio |
 | **⋯ → Audio troubleshooting** | Crackle doctor, Driver check, Audio Event History, Level history (its on/off switch is at the top of its window), Spectrum analyzer, Restart audio engine |
 | **⋯ → Mixer layout** | Show or hide all device names, Focused mixer, Reset channel order (also in Settings → Mixer layout) |
@@ -209,6 +213,32 @@ Small tags under a channel's name show everything that changes how it sounds, so
 
 A tag only shows while that setting is on. Hover over a tag for details, and click it to open where it's set: the channel's **Sound** tab, or the input's effects for mic clean-up. When there isn't room for every tag, the last one says how many more there are (**+2**), and hovering over it names them. Bus modes and the output **EQ** button already show on the mixer, so they don't get a tag. Don't want the tags? Turn on **Settings → Appearance & layout → Mixer layout → Hide the tags under each channel's name**.
 
+### Equalizer (Banana and Potato)
+
+**⋯ → Equalizer…** shapes sound with Voicemeeter's own six-band parametric EQ: on every output, and on Potato's hardware inputs too. You can also open it from a channel's **Sound** tab, or by right-clicking an output's **EQ** button. The EQ runs inside Voicemeeter, so it keeps working when Sleekmeeter is closed.
+
+- **Change a band:** drag its dot sideways for the frequency and up or down for the gain. Scroll on it for the width (Q), and double-click it to set its gain to 0. With the keyboard, use the arrow keys (hold **Shift** for fine steps), **Page Up / Page Down** for Q and **Space** to turn the band on or off. The table under the curve has the same settings as numbers.
+- **Speakers:** changes go to all eight speaker channels of an output unless you pick one. If they already differ, the window says so.
+- **A and B:** Voicemeeter keeps two EQs per channel. Switch between them to compare.
+- **Trim and delay** (outputs): **Match the trim** turns the output down by as much as the EQ boosts, so nothing gets louder than it came in. Delay is per speaker, for one that's closer to you than the others.
+- **Presets:** pick a built-in one, or **Save as a preset…** to keep your own. Shortcuts, MIDI, Twitch chat and Stream Deck keys can load your own presets.
+- **Import…** takes the parametric EQ text from [AutoEq](https://autoeq.app) or Equalizer APO. Voicemeeter has 6 bands, its Q starts at 1 and its gain stops at 12 dB, so a longer or wider EQ is fitted to that and the window says what changed. **Copy as text** gives you the same format back.
+- **Show the live sound behind the curve** draws what's playing on that channel, when Windows has a way to listen to it.
+
+The curve is calculated by Sleekmeeter and is a close guide, not a measurement of Voicemeeter's filters.
+
+This isn't the same as the **EQ preset** on the **Sound** tab (below), which Sleekmeeter runs itself and which works on every edition. Using both adds them together.
+
+### Voice and effects (Potato)
+
+**⋯ → Voice and effects…** has the settings that Potato keeps behind its own dialogs. Pick an input, then a tab:
+
+- **Voice effect:** changes your voice's pitch and formants, live. Start from **Deep**, **Giant**, **Lighter**, **Tiny** or **Disguise**, and use **Hear yourself…** to check it. **My own voice** turns it off.
+- **Compressor**, **Gate** and **Noise:** every setting behind the three knobs. Moving a knob changes the settings under it.
+- **Reverb and delay:** how much of an input goes to each effect, and how loud the effects are on each output. An effect is only heard when it's on, an input sends to it and an output has it turned up. Voicemeeter doesn't let other apps change the reverb's and delay's own settings (room size, time and so on).
+
+**Remove vocals**, on the **Sound** tab of Banana's and Potato's virtual inputs, is Voicemeeter's karaoke setting.
+
 ### Listening EQ, Steadier volume and Volume limit
 
 Each output's and input's **Sound** tab (click its icon) has an **EQ preset**, **Steadier volume** and a **Volume limit**:
@@ -237,7 +267,7 @@ You can do both without opening the mixer. The **Auto upmix on or off** action (
 
 ### Smooth fades
 
-Use **Undo mixer change** in the toolbar or **Ctrl+Z** to reverse recent mixer fader, mute, and routing edits made in that window. A linked fader move or drag counts as one change. Undo skips an action if its affected controls have since changed.
+Use **Undo mixer change** in the toolbar or **Ctrl+Z** to reverse recent mixer fader, mute, and routing edits made in that window, and changes to the sliders in a channel's settings. **Redo** (**Ctrl+Y**) brings an undone change back until you make a new one. A linked fader move or drag counts as one change. Undo skips an action if its affected controls have since changed.
 
 In **Settings → Mixing → Linked fader groups**, add a group and choose its channels. Main faders in a group move by the same dB until one reaches its limit. Per-output input mixes are independent. Hold **Alt** when you start dragging or when using the wheel or fader keys to adjust just one member.
 
@@ -502,7 +532,7 @@ Sleekmeeter joins your chat as a silent, anonymous viewer: **no sign-in, nothing
 
 There's a plugin for the Elgato Stream Deck in the [`streamdeck`](../streamdeck) folder, built for the **Stream Deck +**: each of the four dials becomes the level control for a channel (turn to change the level, press or tap to mute), and the keys can mute channels (or mute an input on some outputs only, like right-clicking Mute), switch routes, load scenes, play sounds, save a replay, switch output profiles, balance Game / Chat, and turn Be right back, recording, Music off stream, ducking and mic clean-up on or off, with the keys lighting up to match. If Sleekmeeter finds the Stream Deck app it offers to install the plugin (also in Settings → Controls & remote → Stream Deck), or double-click `Sleekmeeter-Studio.streamDeckPlugin` yourself. Then paste the Sleekmeeter Remote address once. The [plugin's readme](../streamdeck/README.md) has the steps.
 
-The dials also show what's playing, with album art, and can control one app's volume, an input's level on one output (**Output mix**, Potato), the Game / Chat balance or how far talk-over ducking turns things down. Hold a channel dial down while you turn it for fine 0.1 dB steps. Plugin 0.22 adds keys for **Discord mute** and deafen, the **Go-live check** (it says ON AIR while OBS streams), **Stream loudness** in LUFS, **Theme**, **Fix my audio**, and **Next scene** / **Previous scene**; the mic key flashes while you talk into it muted. Plugin 0.24.0.2 adds a **Bus mode** key for auto upmix or an output's bus mode (Banana and Potato). For your other keys, the [icon pack](../streamdeck/Sleekmeeter-Studio-Icons.streamDeckIconPack) adds 425 icons in the same style to the Stream Deck icon library.
+The dials also show what's playing, with album art, and can control one app's volume, an input's level on one output (**Output mix**, Potato), the Game / Chat balance or how far talk-over ducking turns things down. Hold a channel dial down while you turn it for fine 0.1 dB steps. Plugin 0.22 adds keys for **Discord mute** and deafen, the **Go-live check** (it says ON AIR while OBS streams), **Stream loudness** in LUFS, **Theme**, **Fix my audio**, and **Next scene** / **Previous scene**; the mic key flashes while you talk into it muted. Plugin 0.24.0.2 adds a **Bus mode** key for auto upmix or an output's bus mode (Banana and Potato). Plugin 0.25 adds **Equalizer** (on or off, A or B, or one of your presets), **Voice effect** (Potato) and **Macro Button** keys. For your other keys, the [icon pack](../streamdeck/Sleekmeeter-Studio-Icons.streamDeckIconPack) adds 425 icons in the same style to the Stream Deck icon library.
 
 **Settings → Controls & remote → Stream Deck → Save Stream Deck + profile** gives you an editable starting layout with mic, game, chat and music dials, four mute keys and keys for scenes, BRB and output switching. Import it in the Stream Deck app after installing the Sleekmeeter plugin and confirm the channels and scenes in the action settings.
 
@@ -531,6 +561,10 @@ Double-click the tray icon to open a small volume panel: one fader and mute butt
 Global shortcuts work in any app. The defaults are **Ctrl+Alt+M** (mute input 1), **Ctrl+Alt+Up / Down** (A1 volume) and **Ctrl+Alt+S** (show or hide Sleekmeeter); change or add them in Settings, including hold-to-talk, switching output profiles, talk-over ducking and recording. When a level changes while Sleekmeeter isn't in front — from a shortcut, a MIDI controller or a Stream Deck — a small overlay shows which channel changed and its new level. Choose which screen it appears on in **Settings → Appearance & layout → Volume overlay**, and untick **Show in the volume overlay** in a channel's settings to leave that channel out. To get rid of the overlay completely, including messages like Be right back and warnings like "You're muted", untick **Show the volume overlay** there.
 
 For an input you've assigned apps to (in **Apps**), the overlay shows the app's own icon instead of the channel's, for example Spotify on Music or Discord on your chat input. If several apps are assigned, the one playing on that input comes first, then one that's running. If none of them is running, the channel keeps its own icon. To always use the channel icons, untick **Show the app's icon for an input you've assigned apps to**.
+
+### Renaming and updating scenes
+
+In **Scenes**, **Update** saves the mix as it is now over a scene (press it twice). A scene that only covers some channels or controls keeps covering the same ones. **Rename** also changes the name in your rules, shortcuts, MIDI buttons, Twitch commands and OBS settings. Stream Deck keys keep the old name, so pick the scene again on those.
 
 ### Switching scenes automatically
 

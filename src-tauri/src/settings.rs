@@ -140,6 +140,8 @@ pub fn defaults() -> Value {
         "mini": false,
         // Load a scene when an app starts: [{ "app": "obs64.exe", "scene": "Streaming", "restore": "Default" }]
         "sceneRules": [],
+        // Your own EQ presets: [{ "name", "trim", "bands": [{ "on", "type", "f", "gain", "q" } × 6] }]
+        "eqPresets": [],
         // On for every build, test versions and local -dev builds included, so each one moves on
         // to the full release when it's out.
         "checkUpdates": true,

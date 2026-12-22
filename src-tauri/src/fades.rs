@@ -654,6 +654,13 @@ static LAST_SCENE: std::sync::Mutex<String> = std::sync::Mutex::new(String::new(
 pub fn last_scene() -> String {
     LAST_SCENE.locked().clone()
 }
+/// A renamed scene is still the one loaded last.
+pub fn rename_scene(from: &str, to: &str) {
+    let mut last = LAST_SCENE.locked();
+    if *last == from {
+        *last = to.to_string();
+    }
+}
 /// A deleted scene is no longer the one loaded last.
 pub fn forget_scene(name: &str) {
     let mut last = LAST_SCENE.locked();

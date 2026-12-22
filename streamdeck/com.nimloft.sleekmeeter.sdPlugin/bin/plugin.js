@@ -599,6 +599,15 @@ function onKeyDown(context, c) {
     case 'micfx': return act(context, 'micfx', s.channel || '');
     case 'micengine': return act(context, 'micengine', s.channel || '');
     case 'volumelimit': return act(context, 'volumelimit', s.channel || 'Bus[0]');
+    case 'eq': {
+      // The equalizer of one channel: on or off, its A and B memories, or one of your presets.
+      const what = s.what || 'toggle', ch = s.channel || 'Bus[0]';
+      if (what === 'ab') return act(context, 'eqab', ch);
+      if (what === 'preset') return s.preset ? act(context, 'eqpreset', `${ch}:${s.preset}`) : showAlert(context);
+      return act(context, 'eq', ch);
+    }
+    case 'voicefx': return act(context, 'voicefx', s.channel || 'Strip[0]');
+    case 'macrobutton': return act(context, 'macrobutton', `${Math.min(79, Math.max(0, parseInt(s.button, 10) || 0))}${s.how === 'toggle' ? ':toggle' : ''}`);
     case 'busmode': {
       // Auto upmix on or off for this output, or one bus mode (Normal again on a second press).
       if (!st || !st.autoUpmix || !st.autoUpmix.available) return showAlert(context);
@@ -631,6 +640,7 @@ function listsFor(context) {
     appsStatus,
     themes: studio.THEMES.map(([id, name]) => [id, name]),
     busModes: studio.BUS_MODES,
+    sound: st && st.sound ? st.sound : null,
   };
 }
 function toPI(action, context, payload) {

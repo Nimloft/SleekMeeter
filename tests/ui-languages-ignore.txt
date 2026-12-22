@@ -1,0 +1,32 @@
+# Text on screen that is the same in every language, one regular expression per line, matched
+# against the whole text (tests/ui-languages.mjs).
+
+# Numbers with units, frequencies, times and dates
+[-+−]?[\d.,]+ ?(dB|dBFS|dB RMS|dB/s|ms|s|min|h|Hz|kHz|kbps|MB)
+\d+ h \d+ min
+\d{1,2} \w+ \d{4}, [\d:]+( [AP]M)?
+\w+ \d{1,2}, \d{4}, [\d:]+( [AP]M)?
+
+# Speaker channels, keys, brands and languages
+L|R|C|LFE|SL|SR|BL|BR|dB|OBS
+Ctrl\+.*
+English|Deutsch|Français|Español|Português \(Brasil\)|日本語
+Voicemeeter (Banana |Potato )?[\d.]+
+sleekmeeter\.app|voicemeeter\.com
+unmute|solo|unsolo|music -10|mute mic
+browser-preview
+
+# What the simulated PC calls things: channels, devices, apps, scenes
+(A|B|A\d|B\d|\d+)( ·)? (Headphones|Speakers|Stream mic|Stream mix|Recording|Realtek Audio|LG UltraGear|Mic|Guitar|Synth|Desktop|Discord|Game)
+Shure MV7|Focusrite .*|LG UltraGear.*|Realtek Audio.*|Arturia MiniFuse|Webcam Microphone|Microphone \(Shure MV7\)
+CABLE-. (In|Out)put.*|VB-Audio .*|(Speakers|.* · Voicemeeter .*|Voicemeeter .*) \(.*\)|Voicemeeter Out [AB]\d
+\w+\.exe
+Starting soon|Just chatting|Gameplay|Ending|Desktop Audio|Stream Mix
+Strip\[\d\]
+
+# Sample text: What's new is written in English, and the preview's audio events
+Everything since .*|Fixed:|In its own window:|Swap route:|Now Playing|Stream Deck \(plugin .*\)
+like a Voicemeeter macro with|pop it out onto a second screen|works with Windows' default PowerShell setting
+
+# Spelled the same in some languages
+Band \d|Build .*|(\d+ kHz · )?\d+ ch

@@ -72,6 +72,7 @@ mod routing;
 mod upmix;
 mod selftest;
 mod settings;
+mod sound;
 mod soundfx;
 mod sounds;
 mod spectrum;
@@ -355,6 +356,13 @@ fn vm_get_floats(vm: State<'_, Vm>, names: Vec<String>) -> Result<Vec<Option<f32
         .collect())
 }
 
+/// Set many sound settings (EQ, compressor, voice effect…) as one change. See sound.rs.
+#[tauri::command]
+fn vm_set_floats(vm: State<'_, Vm>, values: Vec<(String, f32)>) -> Result<(), String> {
+    sound::set_many(api(&vm)?, &values)
+        .inspect_err(|e| log_warn!("Setting {} sound settings failed: {e}", values.len()))
+}
+
 /// Parameters the panels may read: the mic chain ("Strip[2].Comp", "Strip[0].Gate.Threshold",
 /// "Strip[1].Denoiser") and Voicemeeter's own options ("Option.sr", "Option.buffer.wdm").
 fn readable_param(name: &str) -> bool {
@@ -365,6 +373,7 @@ fn readable_param(name: &str) -> bool {
                 .all(|c| c.is_ascii_alphanumeric() || c == '.' || c == '[' || c == ']');
     }
     chain_param(name)
+        || sound::param(name).is_some()
         || name
             .strip_prefix("Strip[")
             .and_then(|s| s.split_once("]."))
@@ -850,6 +859,30 @@ fn scene_load(app: AppHandle, name: String) -> Result<(), String> {
         .inspect_err(|e| log_error!("Loading scene {name:?} failed: {e}"))?;
     hooks::fire(&app, "scene", json!({ "name": name }));
     Ok(())
+}
+
+/// Give a scene another name. Its levels, mic and partial files move with it; if one can't, the
+/// ones already moved go back, so a scene is never left in two halves.
+#[tauri::command]
+fn scene_rename(from: String, to: String) -> Result<String, String> {
+    let (old, new) = (scene_path(&from)?, scene_path(&to)?);
+    if !old.is_file() {
+        return Err(format!("The scene “{from}” no longer exists"));
+    }
+    let name = new
+        .file_stem()
+        .map(|s| s.to_string_lossy().into_owned())
+        .unwrap_or_default();
+    // Windows ignores capitals in file names: changing only those is still allowed.
+    let same = old.to_string_lossy().to_lowercase() == new.to_string_lossy().to_lowercase();
+    if new.exists() && !same {
+        return Err(format!("There's already a scene called “{name}”"));
+    }
+    partial_scene::rename_files(&old, &new)
+        .inspect_err(|e| log_error!("Renaming scene {from:?} failed: {e}"))?;
+    fades::rename_scene(&from, &name);
+    log_info!("Renamed scene {from:?} to {name:?}");
+    Ok(name)
 }
 
 #[tauri::command]
@@ -4019,6 +4052,7 @@ fn main() {
             vm_snapshot,
             vm_set_float,
             vm_get_floats,
+            vm_set_floats,
             vm_meter_detail,
             vm_meter_all,
             audio_events_list,
@@ -4059,6 +4093,7 @@ fn main() {
             scene_load,
             scene_preview,
             scene_delete,
+            scene_rename,
             settings_get,
             settings_set,
             mix_preference_set,
