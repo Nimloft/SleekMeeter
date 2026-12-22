@@ -137,6 +137,9 @@ pub fn defaults() -> Value {
         // Levels on the overlay when they change while you're in another app.
         "overlay": true,
         "alwaysOnTop": false,
+        // The mixer window keeps its place and size; and the padlock, which ignores clicks in it.
+        "windowFixed": false,
+        "uiLocked": false,
         "mini": false,
         // Load a scene when an app starts: [{ "app": "obs64.exe", "scene": "Streaming", "restore": "Default" }]
         // "when" is "" (an app), "device", "time" ("from", "to", "days"), "discord", "live" or
@@ -225,7 +228,9 @@ pub fn defaults() -> Value {
         // who can use them: "broadcaster", "mods" or "everyone".
         // Channel point rewards that ask the viewer for text show up in chat with their id:
         // rewards [{ "id", "name", "action", "target" }] (anyone who redeems one may run it).
-        "twitch": { "on": false, "channel": "", "who": "mods", "cooldown": 3, "commands": [], "rewards": [] },
+        "twitch": { "on": false, "channel": "", "who": "mods", "cooldown": 3, "commands": [], "rewards": [], "events": [] },
+        // The same commands and events from YouTube chat (`key`: your own API key).
+        "youtube": { "on": false, "channel": "", "key": "" },
         // Control from a phone on the same network. `key` is the secret in the address.
         "remote": { "on": false, "port": 8787, "key": "", "scope": "network" },
         // Record how loud each channel is, for the level history.
@@ -276,6 +281,10 @@ pub fn defaults() -> Value {
         // Your mic, for Discord's mute and the "mic muted" that webhooks and MQTT report.
         "myMic": "Strip[0]",
         // Discord voice (discord.rs): your own Discord application's id and secret.
+        // Keep apps at a similar loudness: `target` in dB, `skip` = apps left alone.
+        "autoLevel": { "on": false, "target": -18, "skip": [] },
+        // The song on the OBS overlay; `browsers`: also what a web browser plays.
+        "overlaySong": { "on": false, "browsers": false },
         "discord": { "on": false, "clientId": "", "clientSecret": "", "muteSync": false },
         // Webhooks [{ "url", "format": "json" | "discord", "events": [], "on" }] and MQTT (hooks.rs).
         "hooks": {

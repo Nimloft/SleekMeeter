@@ -115,7 +115,7 @@ pub fn param(name: &str) -> Option<(f32, f32)> {
         "Gate.Attack" => (0.0, 1000.0),
         "Gate.Hold" | "Gate.Release" => (0.0, 5000.0),
         "Denoiser.Threshold" => (0.0, 10.0),
-        "Pitch.On" => (0.0, 1.0),
+        "Pitch.On" | "Denoiser.Bypass" => (0.0, 1.0),
         "Pitch.DryWet" => (-100.0, 100.0),
         "Pitch.PitchValue" | "Pitch.LoFormant" | "Pitch.MedFormant" | "Pitch.HiFormant" => {
             (-12.0, 12.0)
@@ -124,6 +124,70 @@ pub fn param(name: &str) -> Option<(f32, f32)> {
         "PostReverb" | "PostDelay" | "PostFx1" | "PostFx2" => (0.0, 1.0),
         _ => return None,
     })
+}
+
+/// Every EQ setting of a channel, in the order they're put back: the type before what it uses.
+pub fn eq_names(key: &str) -> Vec<String> {
+    let mut out = Vec::new();
+    for c in 0..EQ_CHANNELS {
+        for k in 0..EQ_BANDS {
+            for p in ["type", "f", "gain", "q", "on"] {
+                out.push(format!("{key}.EQ.channel[{c}].cell[{k}].{p}"));
+            }
+        }
+        if key.starts_with("Bus") {
+            out.push(format!("{key}.EQ.channel[{c}].Trim"));
+            out.push(format!("{key}.EQ.channel[{c}].Delay"));
+        }
+    }
+    out.push(format!("{key}.EQ.on"));
+    out
+}
+
+/// Every voice and effects setting of a Potato channel. The compressor and gate knobs move the
+/// settings under them, so they come first. Virtual inputs only have the effect sends.
+pub fn effect_names(key: &str, hardware: bool) -> Vec<String> {
+    let tails: &[&str] = if key.starts_with("Bus") {
+        &["ReturnReverb", "ReturnDelay", "ReturnFx1", "ReturnFx2"]
+    } else {
+        &[
+            "Reverb",
+            "Delay",
+            "Fx1",
+            "Fx2",
+            "PostReverb",
+            "PostDelay",
+            "PostFx1",
+            "PostFx2",
+            "Comp",
+            "Gate",
+            "Denoiser",
+            "Comp.GainIn",
+            "Comp.GainOut",
+            "Comp.Ratio",
+            "Comp.Threshold",
+            "Comp.Attack",
+            "Comp.Release",
+            "Comp.Knee",
+            "Comp.MakeUp",
+            "Gate.Threshold",
+            "Gate.Damping",
+            "Gate.BPSidechain",
+            "Gate.Attack",
+            "Gate.Hold",
+            "Gate.Release",
+            "Denoiser.Threshold",
+            "Denoiser.Bypass",
+            "Pitch.PitchValue",
+            "Pitch.LoFormant",
+            "Pitch.MedFormant",
+            "Pitch.HiFormant",
+            "Pitch.DryWet",
+            "Pitch.On",
+        ]
+    };
+    let n = if hardware || key.starts_with("Bus") { tails.len() } else { 8 };
+    tails[..n].iter().map(|t| format!("{key}.{t}")).collect()
 }
 
 /// One script line for a setting, kept inside its range.
@@ -261,10 +325,16 @@ pub fn load_preset(app: &AppHandle, api: &Api, target: &str) -> Result<(), Strin
         .split_once(':')
         .ok_or("Choose a channel and an EQ preset")?;
     channel(target)?;
-    let preset = app.state::<Settings>().0.locked()["eqPresets"]
-        .as_array()
-        .and_then(|l| l.iter().find(|p| p["name"].as_str() == Some(name)))
-        .cloned()
+    let s = app.state::<Settings>().0.locked().clone();
+    let find = |n: &str| {
+        s["eqPresets"]
+            .as_array()
+            .and_then(|l| l.iter().find(|p| p["name"].as_str() == Some(n)))
+            .cloned()
+    };
+    // One renamed since this was set up is still found.
+    let name = &crate::settings::renamed(&s, "eqpreset", name, |n| find(n).is_some());
+    let preset = find(name)
         .ok_or_else(|| format!("There's no EQ preset “{name}”"))?;
     set_many(api, &preset_values(target, &preset)?)?;
     osd(app, target, name, true, true);

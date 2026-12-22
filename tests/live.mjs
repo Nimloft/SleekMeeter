@@ -409,6 +409,44 @@ async function checks(page, seeded, dir) {
   } catch (e) { record(false, 'tray panel mic row', e.message); }
   finally { if (micOnForPanel) await setChain({ on: false }).catch(() => {}); }
 
+  // 14. What Voicemeeter's own API takes for the equalizer, limiter type, patching and position
+  // pads: each value is changed, read back and put back, one step from where it was. Output
+  // parameters are tried on the last virtual output, which is least likely to be heard.
+  const edition = info.edition, hw = [0, 2, 3, 5][edition], out = [0, 1, 4, 7][edition];
+  const tryValue = async (name, value) => {
+    const [was] = await page.run(`return await engine.getFloats([${JSON.stringify(name)}])`);
+    if (was == null) return `${name} can't be read`;
+    const want = value === was ? value - 1 : value;
+    try {
+      await page.run(`return await engine.setFloat(${JSON.stringify(name)}, ${want})`);
+      const got = await waitFor(async () => { const [v] = await page.run(`return await engine.getFloats([${JSON.stringify(name)}])`); return Math.abs(v - want) < 0.05 ? { v } : null; }, 2000, 100);
+      return got ? '' : `${name} didn't become ${want}`;
+    } finally { await page.run(`return await engine.setFloat(${JSON.stringify(name)}, ${was})`); }
+  };
+  const tryAll = async (label, list) => {
+    const bad = [];
+    for (const [name, value] of list) { const e = await tryValue(name, value).catch((x) => `${name}: ${x.message}`); if (e) bad.push(e); }
+    record(!bad.length, label, bad.join('; ') || `${list.length} parameters`);
+  };
+  if (edition < 2) record('skip', 'equalizer, limiter type and patching', 'needs Banana or Potato');
+  else {
+    // The band is off while its type goes through all seven, so nothing is heard.
+    const cell = `Bus[${out}].EQ.channel[0].cell[5]`;
+    const [wasOn] = await page.run(`return await engine.getFloats(['${cell}.on'])`);
+    await page.run(`return await engine.setFloat('${cell}.on', 0)`);
+    await tryAll('equalizer: all seven filter types', [0, 1, 2, 3, 4, 5, 6].map((t) => [`${cell}.type`, t]));
+    await tryAll('equalizer: frequency, gain and width', [[`${cell}.f`, 5000], [`${cell}.gain`, 3], [`${cell}.q`, 2]]);
+    await page.run(`return await engine.setFloat('${cell}.on', ${wasOn || 0})`);
+    await tryAll('limiter type', [['Option.LimTypeIn[0]', 1], [`Option.LimTypeOut[${out}]`, 1]]);
+    await tryAll('patching: the last virtual insert channel', [[`Patch.insert[${edition === 3 ? 33 : 21}]`, 1]]);
+  }
+  await tryAll('position and color pads', [[`Strip[${hw}].Pan_x`, 0.2], [`Strip[${hw}].Pan_y`, 0.2], ['Strip[0].Color_x', 0.2], ['Strip[0].Color_y', 0.2]]);
+  // Button 79 is the last one and rarely has anything on it. Switched twice, so it ends as it was.
+  const press = () => remote('POST', '/api/action', { action: 'macrobutton', target: '79:toggle' }).then(() => '', (e) => e.message);
+  const first = await press();
+  if (/isn't running/.test(first)) record('skip', 'Macro Buttons', 'the MacroButtons app isn\'t running');
+  else { await sleep(300); const second = await press(); record(!first && !second, 'Macro Buttons: button 79 on and off', first || second); }
+
   // Leave the copy's Sound tab as it was.
   await page.run(`settings.soundFx = ${JSON.stringify(seeded.soundFx || {})}; return await saveNow();`);
   void dir;

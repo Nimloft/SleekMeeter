@@ -725,6 +725,9 @@ pub fn load_scene(app: &AppHandle, xml: PathBuf, done: Option<Value>) -> Result<
             }
         }
         api.script(&lines)?;
+        for part in crate::partial_scene::sound_values(&scene, &snapshot)?.chunks(500) {
+            crate::sound::set_many(&api, part)?;
+        }
         if scene["scope"]["levels"].as_bool().unwrap_or(false) {
             if let Some(channels) = scene["channels"].as_object() {
                 let selected: Map<String, Value> = channels
@@ -785,6 +788,7 @@ pub fn load_scene(app: &AppHandle, xml: PathBuf, done: Option<Value>) -> Result<
             let api = api.clone();
             std::thread::spawn(move || {
                 std::thread::sleep(Duration::from_millis(500));
+                crate::share::scene_devices(&api, &saved);
                 restore_modes(&api, &saved);
             });
         }
@@ -835,6 +839,7 @@ pub fn load_scene(app: &AppHandle, xml: PathBuf, done: Option<Value>) -> Result<
         // A scene saved while ducking holds the ducked level: bring those back up.
         std::thread::sleep(Duration::from_millis(500));
         let layered = restore_layers(&api, &levels);
+        crate::share::scene_devices(&api, &levels);
         restore_modes(&api, &levels);
         let mut fix = Vec::new();
         for (key, lv) in levels.iter() {

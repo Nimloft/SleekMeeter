@@ -11,6 +11,63 @@ pinBtn.addEventListener("click", () => {
   toast(settings.alwaysOnTop ? "Sleekmeeter stays on top" : "Sleekmeeter no longer stays on top");
   saveSettings();
 });
+/* ---------- the padlock and a window that stays put ---------- */
+const lockBtn = $("#lockBtn");
+const LOCK_HOLD_MS = 700;
+function applyWindowLocks() {
+  if (SIDE) return;
+  const on = !!settings.uiLocked;
+  document.body.classList.toggle("ui-locked", on);
+  document.body.classList.toggle("win-fixed", !!settings.windowFixed);
+  lockBtn.setAttribute("aria-pressed", String(on));
+  lockBtn.ariaLabel = on ? "Unlock the mixer" : "Lock the mixer";
+  lockBtn.title = on ? "The mixer is locked. Hold this for a second to unlock it" : "Lock the mixer: ignores clicks, so you can't change anything by accident";
+  $('#moreMenu [data-action="fixwindow"]').setAttribute("aria-checked", String(!!settings.windowFixed));
+}
+function setWindowFixed(on) {
+  settings.windowFixed = on;
+  applyWindowLocks(); syncChecks(); saveSettings();
+  toast(on ? "The window stays where it is now" : "The window can be moved again");
+}
+function setUiLock(on) {
+  if (on) {
+    setMenu(false); setStreamMenu(false); closeGainEdit();
+    if (drawerCh) closeDrawer();
+  }
+  settings.uiLocked = on;
+  applyWindowLocks(); saveSettings();
+  toast(on ? "Mixer locked. Stream Deck, shortcuts and the phone page still work. Hold the padlock to unlock it." : "Mixer unlocked");
+}
+// Locked: nothing you click, scroll or type in the mixer does anything. Only real input is stopped
+// (isTrusted), so what a shortcut, a Stream Deck key or the phone starts still runs, and so does a
+// window that such a key opened. On window and capturing, so it comes before every other listener.
+if (!SIDE) for (const type of ["pointerdown", "mousedown", "touchstart", "click", "dblclick", "auxclick", "contextmenu", "wheel", "keydown", "dragstart", "dragover", "drop"]) {
+  window.addEventListener(type, (e) => {
+    if (!settings.uiLocked || !e.isTrusted || document.querySelector("dialog:modal")) return;
+    // The padlock itself works, but it keeps the focus after a click: Ctrl+K there is still the mixer's.
+    if (e.composedPath().includes(lockBtn) && (type !== "keydown" || ["Enter", " "].includes(e.key))) return;
+    e.stopImmediatePropagation();
+    // Tab still reaches the padlock, and the wheel still scrolls a mixer that's wider than its window.
+    if (type !== "wheel" && !(type === "keydown" && e.key === "Tab")) e.preventDefault();
+  }, { capture: true, passive: false });
+}
+// One click locks. Unlocking takes a hold, so a stray click can't do it; from the keyboard, Enter is enough.
+let lockHold = 0, lockHeld = false;
+const endLockHold = () => { clearTimeout(lockHold); lockHold = 0; lockBtn.classList.remove("holding"); };
+lockBtn.addEventListener("pointerdown", (e) => {
+  lockHeld = false;
+  if (e.button !== 0 || !settings.uiLocked) return;
+  endLockHold();
+  lockBtn.classList.add("holding");
+  lockHold = setTimeout(() => { endLockHold(); lockHeld = true; setUiLock(false); }, LOCK_HOLD_MS);
+});
+for (const type of ["pointerup", "pointerleave", "pointercancel"]) lockBtn.addEventListener(type, endLockHold);
+lockBtn.addEventListener("click", (e) => {
+  if (lockHeld) { lockHeld = false; return; } // the end of the hold that unlocked it
+  if (!settings.uiLocked) setUiLock(true);
+  else if (e.detail === 0) setUiLock(false);
+  else toast("Hold the padlock for a second to unlock the mixer");
+});
 function setMini(on, save) {
   settings.mini = on;
   document.body.classList.toggle("is-mini", on);
@@ -85,6 +142,7 @@ function menuAction(a) {
   }
   if (a === "simple") setSimple(!settings.simpleMode);
   if (a === "resetorder") { settings.order = {}; applyOrder(); saveSettings(); toast("Channels are back in Voicemeeter's order"); }
+  if (a === "fixwindow") setWindowFixed(!settings.windowFixed);
   if (a === "unsolo") chans.forEach((ch) => { if (ch.kind === "strip" && ch.data && ch.data.solo) sendFloat(`${ch.prefix}.Solo`, 0); });
 }
 $("#setFocused").addEventListener("change", (e) => setSimple(e.target.checked));
@@ -308,7 +366,7 @@ const CHECKS = {
   setStartWithWindows: "startWithWindows", setStartInTray: "startInTray",
   setLaunchVoicemeeter: "launchVoicemeeter", setHideVoicemeeter: "hideVoicemeeter", setLockVoicemeeter: "lockVoicemeeter", setVmButton: "vmButton", setOsdOn: "osdOn", setOverlay: "overlay",
   setCheckUpdates: "checkUpdates", setBetaUpdates: "betaUpdates", setAutoRestart: "autoRestart", setBtWarn: "btWarn", setKeepWindowsOutput: "keepWindowsOutput", setUsagePing: "usagePing", setPanelDocked: "panelDocked", setPanelIcons: "panelIcons", setPanelMeters: "panelMeters", setPanelMute: "panelMute", setExtraBuses: "showExtraBuses",
-  setHideSoloMono: "hideSoloMono", setHideFxTags: "hideFxTags", setStreamerMode: "streamerMode", setLockArrangement: "lockArrangement",
+  setHideSoloMono: "hideSoloMono", setHideFxTags: "hideFxTags", setStreamerMode: "streamerMode", setLockArrangement: "lockArrangement", setWindowFixed: "windowFixed",
   setRouteNames: "routeNames", setSurroundMeters: "surroundMeters",
   setPanelRestore: "panelRestore", setPanelDiscord: "panelDiscord", setPanelMicFx: "panelMicFx",
   setOsdDiscord: "osdDiscord", setOsdAppIcons: "osdAppIcons", setPanelAppIcons: "panelAppIcons",
@@ -325,6 +383,7 @@ for (const [id, key] of Object.entries(CHECKS)) {
     if (key === "surroundMeters") applySurroundMeters();
     if (key === "streamerMode") applyStreamer();
     if (key === "lockArrangement") applyArrangementLock();
+    if (key === "windowFixed") applyWindowLocks();
     if (key === "checkUpdates") { if (e.target.checked) checkForUpdate(); else $("#updateWrap").hidden = true; }
     if (key === "betaUpdates") { $("#updateWrap").hidden = true; checkForUpdate(); }
   });
@@ -442,7 +501,7 @@ const settingsCategories = [
   ["devices", "Audio devices", "Devices coming back, waking from sleep, Windows sound, output profiles and fallbacks."],
   ["microphone", "Microphone", "Your mic, the muted-mic warning, levels, noise clean-up and VST3 processing."],
   ["streaming", "Streaming", "Be right back, going live, stream loudness and instant replay."],
-  ["connections", "Connected apps", "OBS Studio, Twitch chat, Discord, webhooks and MQTT."],
+  ["connections", "Connected apps", "OBS Studio, Twitch and YouTube chat, Discord, webhooks and MQTT."],
   ["controls", "Controls & remote", "Shortcuts, MIDI controllers, Stream Deck and Sleekmeeter Remote."],
   ["system", "System & backup", "Startup, language, privacy, updates, backups, performance and diagnostics."],
   ["tools", "Tools", "Every tool in Sleekmeeter, one click away. They're also in the ⋯ menu and Quick Actions (Ctrl+K)."],
@@ -566,9 +625,9 @@ const micTargets = () => {
 // Bus modes and auto upmix: Banana and Potato only (Standard has no bus modes).
 const offerAction = (v, now) => v === now || (v === "voicefx" ? layout.edition === 3 : layout.edition >= 2 || !["autoupmix", "busmode", "eq", "eqpreset", "eqab"].includes(v));
 // Actions whose second box holds something other than one channel ("Bus[0]:My EQ", "12:toggle").
-const COMBINED = new Set(["busmode", "eqpreset", "macrobutton", "routeon", "routeoff", "obsstream", "obsrecord", "obsreplay", "wait"]);
+const COMBINED = new Set(["busmode", "eqpreset", "macrobutton", "routeon", "routeoff", "obsstream", "obsrecord", "obsreplay", "wait", "if"]);
 // Actions that aren't about one channel.
-const NO_TARGET = new Set(["window", "duck", "record", "outputnext", "brb", "brbon", "brboff", "soundstop", "replay", "musicguard", "chatgame", "chatchat", "chatcentre", "discordmute", "discorddeaf"]);
+const NO_TARGET = new Set(["window", "duck", "record", "outputnext", "brb", "brbon", "brboff", "soundstop", "replay", "musicguard", "chatgame", "chatchat", "chatcentre", "discordmute", "discorddeaf", "endif"]);
 // Actions whose second box is a list of names, not channels.
 const NAMED = { output: "Output profile", scene: "Scene", sound: "Sound", soundstopone: "Sound", vban: "VBAN command", macro: "Macro", obsscene: "OBS scene" };
 const NONE_YET = { output: "Save a profile first", scene: "Save a scene first", vban: "Save a VBAN command first", macro: "Make a macro first", obsscene: "Connect OBS first" };
@@ -662,6 +721,28 @@ function fillTarget(tgt, h) {
       tgt.appendChild(group);
     }
     if (![...tgt.options].some((o) => o.value === h.target)) h.target = tgt.options[0]?.value || "";
+    tgt.value = h.target;
+    return;
+  }
+  if (h.action === "if") {
+    // A macro's "Only if": "muted:Strip[0]", "app:discord.exe", "live"… with "!" for the opposite.
+    tgt.setAttribute("aria-label", "What has to be true");
+    const group = (label, pairs) => {
+      if (!pairs.length) return;
+      const g = Object.assign(document.createElement("optgroup"), { label });
+      for (const [v, yes, no] of pairs) g.append(new Option(yes, v), new Option(no, `!${v}`));
+      tgt.appendChild(g);
+    };
+    const now = String(h.target || "").replace(/^!/, ""), apps = [...macroApps];
+    if (now.startsWith("app:") && !apps.includes(now.slice(4))) apps.unshift(now.slice(4));
+    group("Streaming and calls", [["live", "I'm live (OBS)", "I'm not live (OBS)"], ["recording", "OBS is recording", "OBS isn't recording"],
+      ["discord", "I'm in a Discord call", "I'm not in a Discord call"], ["brb", "Be right back is on", "Be right back is off"]]);
+    group("Mutes", chans.map((c) => [`muted:${c.prefix}`, `${displayName(c)} is muted`, `${displayName(c)} isn't muted`]));
+    group("Scenes", knownScenes.map((n) => [`scene:${n}`, `Scene “${n}” is loaded`, `Scene “${n}” isn't loaded`]));
+    group("Output profiles", (settings.outputProfiles || []).map((p) => [`output:${p.name}`, `Outputs “${p.name}” are on`, `Outputs “${p.name}” aren't on`]));
+    group("Apps", apps.map((a) => [`app:${a}`, `${a} is running`, `${a} isn't running`]));
+    if (h.target && ![...tgt.options].some((o) => o.value === h.target)) tgt.prepend(new Option(`${now.slice(now.indexOf(":") + 1)} (deleted)`, h.target));
+    h.target ||= "live";
     tgt.value = h.target;
     return;
   }
@@ -773,6 +854,11 @@ const removeButton = (label, run) => {
   b.addEventListener("click", run);
   return b;
 };
+// "PadLB+PadA" → "Gamepad LB + A", "Ctrl+Mouse4" → "Ctrl+Mouse 4".
+function keysText(keys) {
+  if (/(^|\+)Pad/.test(keys || "")) return SleekI18n.t("Gamepad {1}").replace("{1}", keys.split("+").map((k) => k.replace(/^Pad/, "")).join(" + "));
+  return (keys || "").replace(/Mouse(\d)/, (_, n) => SleekI18n.t("Mouse {1}").replace("{1}", n));
+}
 function renderHotkeys() {
   engine.listScenes().then((n) => { if (n.join("|") !== knownScenes.join("|")) { knownScenes = n; if ((settings.hotkeys || []).some((h) => h.action === "scene")) renderHotkeys(); } }).catch(() => {});
   const list = $("#hotkeyList");
@@ -784,8 +870,8 @@ function renderHotkeys() {
     const keys = document.createElement("button");
     keys.type = "button";
     keys.className = "keys" + (h.keys ? "" : " empty");
-    keys.textContent = h.keys || "Set shortcut";
-    keys.setAttribute("aria-label", h.keys ? `Shortcut ${h.keys}, click to change` : "Set shortcut");
+    keys.textContent = keysText(h.keys) || "Set shortcut";
+    keys.setAttribute("aria-label", h.keys ? `Shortcut ${keysText(h.keys)}, click to change` : "Set shortcut");
     keys.addEventListener("click", () => recordKeys(keys, h));
     row.append(act, tgt, keys, removeButton("Remove shortcut", () => { settings.hotkeys.splice(idx, 1); renderHotkeys(); saveSettings(); }));
     list.appendChild(row);
@@ -821,18 +907,35 @@ function keyName(code) {
     MediaPlayPause: "MediaPlayPause", AudioVolumeMute: "AudioVolumeMute", AudioVolumeUp: "AudioVolumeUp", AudioVolumeDown: "AudioVolumeDown" };
   return map[code] || null;
 }
+let learnedButton = null;
+engine.onButtonLearned((keys) => learnedButton?.(keys)).catch(() => {});
 function recordKeys(btn, h) {
   btn.classList.add("recording");
   btn.classList.remove("empty");
-  btn.textContent = "Press keys… (Esc to cancel)";
+  btn.textContent = "Press keys or a button… (Esc to cancel)";
   btn.focus();
+  const modsOf = (e) => [e.ctrlKey && "Ctrl", e.altKey && "Alt", e.shiftKey && "Shift", e.metaKey && "Super"].filter(Boolean);
+  // The mouse's middle and side buttons, anywhere in the window. Left and right stay as they are.
+  const onMouse = (e) => {
+    const name = { 1: "Mouse3", 3: "Mouse4", 4: "Mouse5" }[e.button];
+    if (!name) return;
+    e.preventDefault(); e.stopPropagation();
+    if (e.type !== "mousedown") return;
+    h.keys = [...modsOf(e), name].join("+");
+    // The side buttons go back a page when they come up: keep listening until then.
+    window.addEventListener("mouseup", (up) => up.preventDefault(), { capture: true, once: true });
+    done(true);
+  };
+  window.addEventListener("mousedown", onMouse, true);
+  learnedButton = (keys) => { h.keys = keys; done(true); };
+  engine.buttonLearn(true).catch(() => {});
   const onKey = (e) => {
     e.preventDefault(); e.stopPropagation();
     if (e.key === "Escape") return done();
     if (e.key === "Backspace" || e.key === "Delete") { h.keys = ""; return done(true); }
     const key = keyName(e.code);
     if (!key) return; // a modifier on its own, keep listening
-    const mods = [e.ctrlKey && "Ctrl", e.altKey && "Alt", e.shiftKey && "Shift", e.metaKey && "Super"].filter(Boolean);
+    const mods = modsOf(e);
     if (!mods.length && !/^F\d/.test(key) && !/^Media|^Audio/.test(key)) {
       btn.textContent = "Add Ctrl, Alt or Shift";
       return;
@@ -841,6 +944,9 @@ function recordKeys(btn, h) {
     done(true);
   };
   const done = (changed) => {
+    if (learnedButton) engine.buttonLearn(false).catch(() => {});
+    learnedButton = null;
+    window.removeEventListener("mousedown", onMouse, true);
     btn.removeEventListener("keydown", onKey, true);
     btn.removeEventListener("blur", cancel);
     btn.classList.remove("recording");

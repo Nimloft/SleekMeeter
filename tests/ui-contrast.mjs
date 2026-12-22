@@ -287,6 +287,13 @@ try {
   for (const theme of themes) {
     await load('index.html?chrome', MAIN);
     await run(`settings.theme = ${JSON.stringify(theme)}; applyTheme(); new Promise(ok => setTimeout(ok, 50))`);
+    // A pressed button in a window or the drawer must not look like an unpressed one.
+    problems.push(...(await run(`(() => {
+      const box = $('#appsDlg').appendChild(document.createElement('div')); $('#appsDlg').showModal();
+      const look = (cls, on) => { const b = document.createElement('button'); b.className = cls; b.style.transition = 'none'; b.setAttribute('aria-pressed', on); box.append(b); const s = getComputedStyle(b); return s.backgroundColor + s.backgroundImage; };
+      const same = ['btn', 'tog', 'tog mute', 'tog solo', 'tog app-level', 'route a', 'route b'].filter((c) => look(c, true) === look(c, false));
+      box.remove(); $('#appsDlg').close(); return same;
+    })()`)).map((c) => `${theme}: a pressed .${c} in a window looks unpressed`));
     for (const view of VIEWS) {
       const sel = await run(`(${open})(${JSON.stringify(view)})`);
       if (!sel) continue;

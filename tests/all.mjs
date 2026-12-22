@@ -20,7 +20,7 @@ const jobs = [
   ...split('ui-contrast.mjs', themes, 1, 'CONTRAST_PORT'),
   ...split('ui-languages.mjs', languages, 1, 'LANGUAGES_PORT'),
   ...split('ui-themes.mjs', themes, 5, 'THEMES_PORT'),
-  ...['tests/ui-smoke.mjs', 'tests/sound-tools.mjs', 'tests/automation.mjs', 'tests/settings-tools.mjs', 'scripts/i18n-check.mjs --strict', 'streamdeck/tests/plugin.test.cjs', 'streamdeck/tests/studio.test.cjs',
+  ...['tests/ui-smoke.mjs', 'tests/sound-tools.mjs', 'tests/lock.mjs', 'tests/automation.mjs', 'tests/streamdeck-ui.mjs', 'tests/settings-tools.mjs', 'scripts/i18n-check.mjs --strict', 'streamdeck/tests/plugin.test.cjs', 'streamdeck/tests/studio.test.cjs',
     'streamdeck/tests/media-worker.test.cjs', 'tests/migration-ui.test.cjs'].map(plain),
 ].filter((j) => !only.length || only.some((o) => j.name.includes(o)));
 

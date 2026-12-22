@@ -3,8 +3,13 @@
 //!
 //! In settings.json: `"macros": [{ "name": "Start the show", "steps": [{ "action": "level",
 //! "target": "Strip[3]:-30:2" }, { "action": "wait", "target": "500" }, ...] }]`. Every step but
-//! "wait" (milliseconds) is an ordinary action (actions.rs). A macro runs on its own thread.
-//! Running it again while it's still going stops it.
+//! three is an ordinary action (actions.rs): "wait" (milliseconds), "if" (the steps after it only
+//! run while its condition is true, see triggers::holds) and "endif" (from here on, always). Two
+//! "if"s in a row must both be true; one after other steps starts over. "repeat" runs the lot
+//! more than once, 0 until it's stopped.
+//!
+//! A macro runs on its own thread. Running it again while it's still going stops it. A step that
+//! fails doesn't end the rest, but the overlay and the window say which one it was and why.
 
 use crate::{actions, LockExt, Settings};
 use serde_json::{json, Value};
@@ -17,6 +22,9 @@ use tauri::{AppHandle, Emitter, Manager};
 /// The longest one step may wait.
 pub const MAX_WAIT_MS: u64 = 600_000;
 const MAX_STEPS: usize = 40;
+const MAX_REPEAT: u64 = 1000;
+/// A macro that repeats without a wait in it still leaves Voicemeeter this long to breathe.
+const REPEAT_GAP_MS: u64 = 100;
 
 static RUNNING: Mutex<Option<HashMap<String, Arc<AtomicBool>>>> = Mutex::new(None);
 
@@ -53,6 +61,45 @@ fn steps(settings: &Value, name: &str) -> Option<Vec<Step>> {
             .take(MAX_STEPS)
             .collect(),
     )
+}
+
+/// How many times a macro runs: once, a number, or None until it's stopped.
+fn repeats(settings: &Value, name: &str) -> Option<u64> {
+    let n = settings["macros"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .find(|m| {
+            m["name"]
+                .as_str()
+                .is_some_and(|n| n.trim().eq_ignore_ascii_case(name.trim()))
+        })
+        .and_then(|m| m["repeat"].as_u64())
+        .unwrap_or(1);
+    (n > 0).then_some(n.min(MAX_REPEAT))
+}
+
+/// Whether the steps that follow run, as "if" and "endif" steps go by.
+struct Gate {
+    open: bool,
+    /// The step before was an "if" too, so the next one adds to it.
+    adding: bool,
+}
+
+impl Gate {
+    fn new() -> Self {
+        Gate {
+            open: true,
+            adding: false,
+        }
+    }
+    fn condition(&mut self, yes: bool) {
+        self.open = yes && (self.open || !self.adding);
+        self.adding = true;
+    }
+    fn end(&mut self) {
+        *self = Self::new();
+    }
 }
 
 /// The names of your macros, in order.
@@ -94,8 +141,12 @@ fn pause(ms: u64, stop: &AtomicBool) {
 
 /// Start a macro, or stop it if it's running.
 pub fn run(app: &AppHandle, name: &str) -> Result<(), String> {
-    let list = steps(&app.state::<Settings>().0.locked(), name)
-        .ok_or_else(|| format!("There's no macro “{name}”"))?;
+    let (list, times) = {
+        let st = app.state::<Settings>();
+        let s = st.0.locked();
+        (steps(&s, name), repeats(&s, name))
+    };
+    let list = list.ok_or_else(|| format!("There's no macro “{name}”"))?;
     if list.is_empty() {
         return Err(format!("The macro “{name}” has no steps yet"));
     }
@@ -116,17 +167,58 @@ pub fn run(app: &AppHandle, name: &str) -> Result<(), String> {
     changed(app);
     let app = app.clone();
     std::thread::spawn(move || {
-        for (i, s) in list.iter().enumerate() {
-            if stop.load(Ordering::Relaxed) {
-                break;
+        let mut told = false;
+        let mut round = 0;
+        while times.is_none_or(|n| round < n) && !stop.load(Ordering::Relaxed) {
+            if round > 0 {
+                pause(REPEAT_GAP_MS, &stop);
             }
-            if s.action == "wait" {
-                pause(s.target.trim().parse().unwrap_or(0), &stop);
-                continue;
-            }
-            // One step that can't run (a deleted scene, OBS closed) doesn't end the rest.
-            if let Err(e) = actions::perform(&app, &s.action, &s.target) {
-                log_warn!("Macro {name:?}, step {}: {e}", i + 1);
+            round += 1;
+            let mut gate = Gate::new();
+            for (i, s) in list.iter().enumerate() {
+                if stop.load(Ordering::Relaxed) {
+                    break;
+                }
+                // One step that can't run (a deleted scene, OBS closed) doesn't end the rest.
+                let failed = match s.action.as_str() {
+                    "endif" => {
+                        gate.end();
+                        None
+                    }
+                    "if" => {
+                        let got = crate::triggers::holds(&app, &s.target);
+                        gate.condition(got.as_ref().is_ok_and(|yes| *yes));
+                        got.err()
+                    }
+                    _ => {
+                        gate.adding = false;
+                        match s.action.as_str() {
+                            _ if !gate.open => None,
+                            "wait" => {
+                                pause(s.target.trim().parse().unwrap_or(0), &stop);
+                                None
+                            }
+                            _ => actions::perform(&app, &s.action, &s.target).err(),
+                        }
+                    }
+                };
+                if let Some(e) = failed {
+                    log_warn!("Macro {name:?}, step {}: {e}", i + 1);
+                    // Said once a run: a macro that repeats would say it for ever.
+                    if !told {
+                        told = true;
+                        let _ = app.emit(
+                            "macro-error",
+                            json!({ "name": name, "step": i + 1, "error": e }),
+                        );
+                        crate::show_osd_alert(
+                            &app,
+                            &format!("Macro step {} didn't work", i + 1),
+                            &e,
+                            "stream",
+                        );
+                    }
+                }
             }
         }
         if let Some(r) = RUNNING.locked().as_mut() {
@@ -160,6 +252,28 @@ mod tests {
         assert_eq!(steps(&s, "Empty"), Some(vec![]));
         assert_eq!(steps(&s, "Nope"), None);
         assert_eq!(names(&s), ["Start", "Empty"]);
+    }
+
+    #[test]
+    fn repeats_and_conditions() {
+        let s = json!({ "macros": [{ "name": "A" }, { "name": "B", "repeat": 3 },
+            { "name": "C", "repeat": 0 }, { "name": "D", "repeat": 5000000 }] });
+        assert_eq!(repeats(&s, "a"), Some(1));
+        assert_eq!(repeats(&s, "B"), Some(3));
+        assert_eq!(repeats(&s, "C"), None);
+        assert_eq!(repeats(&s, "D"), Some(MAX_REPEAT));
+        // Two in a row must both be true; one after other steps starts over.
+        let mut g = Gate::new();
+        g.condition(false);
+        g.condition(true);
+        assert!(!g.open);
+        g.adding = false;
+        g.condition(true);
+        assert!(g.open);
+        g.condition(false);
+        assert!(!g.open);
+        g.end();
+        assert!(g.open && !g.adding);
     }
 
     #[test]

@@ -141,6 +141,60 @@ try {
   assert.equal(await run(`(async () => { settings.replay = { ...settings.replay, on: true }; await saveNow(); await openReplay(); const open = replayDlg.open && document.querySelector('#replayDlg canvas, #replayDlg svg') !== null; replayDlg.close(); return open; })()`), true);
   await shot('app');
 
+  // Loudness between apps: the switch shows its options and a button per app that leaves it out.
+  assert.deepEqual(await run(`(async () => {
+    openAppVolumes(); await new Promise(ok => setTimeout(ok, 400));
+    const level = document.querySelector('.app-row:not(.call-row) .app-level'), hidden = level.hidden;
+    document.querySelector('#autoLevelOn').click();
+    const shown = !level.hidden && !document.querySelector('#autoLevelOpts').hidden;
+    level.click(); const skipped = settings.autoLevel.skip.length;
+    level.click(); const back = settings.autoLevel.skip.length;
+    appsDlg.close(); return [hidden, shown, settings.autoLevel.on, skipped, back];
+  })()`), [true, true, true, 1, 0]);
+
+  // Match my voice: a boomy, dull voice gets less low end and more highs, gently, and undo works.
+  const tone = await run(`(async () => {
+    openEq(chans.find(c => c.prefix === 'Strip[0]')); await new Promise(ok => setTimeout(ok, 300));
+    const before = JSON.stringify(eqShown().bands);
+    document.querySelector('#eqToneOpen').click(); document.querySelector('#eqToneGo').click();
+    for (let i = 0; i < 50 && !toneHeard; i++) await new Promise(ok => setTimeout(ok, 100));
+    const bands = eqShown().bands.map(b => ({ type: b.type, f: b.f, gain: b.gain })), at = hz => eqShown().bands.reduce((s, b) => s + eqBandDb(b, hz), 0);
+    const curve = [at(170), at(6000)];
+    const natural = JSON.stringify(eqShown().bands);
+    const kind = document.querySelector('#eqToneKind'); kind.value = 'broadcast'; kind.dispatchEvent(new Event('change'));
+    const changed = JSON.stringify(eqShown().bands) !== natural;
+    await eqFlush(); eqDlg.close();
+    return { same: JSON.stringify(eqShown?.()?.bands ?? '') === before, bands, curve, changed, hint: toneTimer, where: eqWhich.value };
+  })()`);
+  assert(tone.bands.length === 6 && tone.curve[0] < -1 && tone.curve[1] > 1 && tone.bands.every(b => Math.abs(b.gain) <= 8), `A gentle correction (${JSON.stringify(tone)})`);
+  assert.equal(tone.where, 'Strip[0]');
+  assert(tone.changed && !tone.same && !tone.hint, 'Another sound changes the EQ, and listening has stopped');
+
+  // The song on the overlay, the QR code and the tray's words.
+  assert.deepEqual(await run(`(async () => {
+    openSettings('controls'); document.querySelector('#remoteOn').checked || document.querySelector('#remoteOn').click();
+    await saveNow(); await refreshRemote();
+    const row = document.querySelector('#overlaySongBrowsersRow'), was = row.hidden;
+    document.querySelector('#overlaySongOn').click();
+    const paths = document.querySelectorAll('#remoteQr svg path').length;
+    settingsDlg.close();
+    return [was, row.hidden, settings.overlaySong.on, paths, qrMatrix('x'.repeat(107)), trayWords().length];
+  })()`), [true, false, true, 1, null, 3]);
+
+  // The tour in What's new opens every feature on top of the notes.
+  assert.deepEqual(await run(`(async () => {
+    const out = [];
+    document.querySelector('#whatsNewBtn').click(); await new Promise(ok => setTimeout(ok, 200));
+    for (const b of document.querySelectorAll('.tour-item')) {
+      const before = document.querySelectorAll('dialog[open]').length;
+      b.click(); await new Promise(ok => setTimeout(ok, 250));
+      const open = [...document.querySelectorAll('dialog[open]')].filter(d => d.id !== 'whatsNewDlg');
+      if (!open.length || (/^Match/.test(b.textContent) && (eqWhich.value !== 'Strip[0]' || $('#eqTone').hidden))) out.push(b.textContent);
+      open.forEach(d => d.close());
+    }
+    const n = document.querySelectorAll('.tour-item').length; whatsNewDlg.close(); return [n, out];
+  })()`), [10, []]);
+
   // The phone page.
   await send('Emulation.setDeviceMetricsOverride', { width: 375, height: 760, deviceScaleFactor: 1, mobile: true });
   await send('Page.navigate', { url: `http://127.0.0.1:${port}/phone?k=test` });
@@ -165,6 +219,15 @@ try {
   const before = asked.length;
   await tap('live', 'End stream'); assert.equal(asked.length, before, 'Ending the stream asks first');
   await tap('live', 'Tap again to confirm'); assert.deepEqual(last(), { action: 'obsstream', target: 'stop' });
+
+  // In German, with the names people chose left alone.
+  phone.language = 'de';
+  await send('Page.navigate', { url: `http://127.0.0.1:${port}/phone?k=test` });
+  await waitFor(`[...document.querySelectorAll('#tabs button')].some(b => b.textContent.includes('Szenen'))`, 'The phone page follows the language of the window');
+  await run(`document.querySelector('#tabs [data-tab=live]').click()`); await sleep(400);
+  assert.deepEqual(await run(`SleekI18n.missing().filter(s => !/^(OBS|LIVE|Sleekmeeter <small>.*)$/.test(s))`), [], 'Everything on the phone page is translated');
+  await shot('phone-german');
+  delete phone.language;
 
   assert.deepEqual(errors, [], 'No uncaught browser exceptions');
   console.log('PASS: macros, renaming, rules, headphone EQ, OBS controls, replays and the phone page.');

@@ -4,6 +4,9 @@
 //! main.rs already works with the set of running apps ("valorant.exe"). Each of these is given
 //! a name of its own there ("@discord"), present while the thing is true, so one piece of code
 //! handles every kind: what starts first, what goes back when it ends.
+//!
+//! A rule can ask for more than one thing at once: `"and": [{ "when": "device", ... , "not":
+//! true }]`. Its name is then all of theirs together, and it's there while all are true.
 
 use serde_json::Value;
 
@@ -73,6 +76,27 @@ fn window(from: u32, to: u32, days: &[u32], now: Now) -> Option<i64> {
 /// The name a rule goes by in the set of running things: the app, or "@..." for the others.
 /// Empty when the rule isn't filled in.
 pub fn key(rule: &Value) -> String {
+    let first = key_of(rule);
+    let more: Vec<String> = extras(rule)
+        .map(|c| format!("{}{}", if c["not"] == true { "!" } else { "" }, key_of(c)))
+        .collect();
+    if first.is_empty() || more.is_empty() {
+        return first;
+    }
+    format!("@all:{first}&{}", more.join("&"))
+}
+
+/// The conditions after the first that are filled in.
+fn extras(rule: &Value) -> impl Iterator<Item = &Value> {
+    rule["and"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .take(5)
+        .filter(|c| !key_of(c).is_empty())
+}
+
+fn key_of(rule: &Value) -> String {
     let text = |k: &str| rule[k].as_str().unwrap_or("").trim().to_string();
     match rule["when"].as_str().unwrap_or("") {
         "device" => match text("device") {
@@ -103,8 +127,16 @@ fn days(rule: &Value) -> Vec<u32> {
     v
 }
 
-/// What the rule is called on screen and in the log.
+/// What the rule is called on screen and in the log: what it asks for, all of it.
 pub fn label(rule: &Value) -> String {
+    let mut all = label_of(rule);
+    for c in extras(rule).filter(|c| c["not"] != true) {
+        all = format!("{all} + {}", label_of(c));
+    }
+    all
+}
+
+fn label_of(rule: &Value) -> String {
     let text = |k: &str| rule[k].as_str().unwrap_or("").trim().to_string();
     match rule["when"].as_str().unwrap_or("") {
         "device" => text("device"),
@@ -119,6 +151,8 @@ pub fn label(rule: &Value) -> String {
 /// Everything rules can look at, read once per pass.
 pub struct World<'a> {
     pub now: Now,
+    /// Apps running ("valorant.exe").
+    pub apps: &'a std::collections::BTreeSet<String>,
     /// Audio devices Windows has working.
     pub devices: &'a [String],
     pub discord: bool,
@@ -127,8 +161,20 @@ pub struct World<'a> {
 }
 
 /// Is a rule that isn't about an app true right now? Some(day) for a time rule gives the day
-/// its window began on.
+/// its window began on. With more conditions all of them have to be true.
 pub fn is_true(rule: &Value, w: &World) -> (bool, Option<i64>) {
+    let (mut yes, mut day) = one(rule, w);
+    for c in extras(rule) {
+        let (also, its_day) = one(c, w);
+        yes &= also != (c["not"] == true);
+        if c["not"] != true {
+            day = day.or(its_day);
+        }
+    }
+    (yes, day.filter(|_| yes))
+}
+
+fn one(rule: &Value, w: &World) -> (bool, Option<i64>) {
     match rule["when"].as_str().unwrap_or("") {
         "device" => {
             let want = rule["device"].as_str().unwrap_or("");
@@ -149,8 +195,61 @@ pub fn is_true(rule: &Value, w: &World) -> (bool, Option<i64>) {
         "discord" => (w.discord, None),
         "live" => (w.live, None),
         "recording" => (w.recording, None),
-        _ => (false, None),
+        _ => {
+            let app = key_of(rule);
+            (!app.is_empty() && w.apps.contains(&app), None)
+        }
     }
+}
+
+/// Do any of the rules, or their extra conditions, look at this?
+pub fn any(rules: &[Value], when: &str) -> bool {
+    rules
+        .iter()
+        .any(|r| r["when"] == when || extras(r).any(|c| c["when"] == when))
+}
+
+/// Which of the rules that are on now is in charge: the highest priority, then the one that
+/// started last. `active` is in the order they started.
+pub fn top<'a>(active: &'a [String], priority: impl Fn(&str) -> i64) -> Option<&'a String> {
+    // max_by_key keeps the last of equals.
+    active.iter().max_by_key(|k| priority(k))
+}
+
+/// Is a macro's "Only if" true right now? "muted:Strip[0]", "app:discord.exe", "scene:Gaming",
+/// "live"... with "!" in front for the opposite.
+pub fn holds(app: &tauri::AppHandle, condition: &str) -> Result<bool, String> {
+    use crate::LockExt;
+    use tauri::Manager;
+    let (not, what) = match condition.strip_prefix('!') {
+        Some(rest) => (true, rest),
+        None => (false, condition),
+    };
+    let (kind, of) = what.split_once(':').unwrap_or((what, ""));
+    let yes = match kind {
+        "muted" => {
+            let vm = app.state::<crate::Vm>();
+            let api = vm.api.clone().ok_or("Voicemeeter isn't running")?;
+            let is = api
+                .get_float(&format!("{of}.Mute"))
+                .ok_or("Voicemeeter isn't running")?;
+            let shown = vm.smooth.locked().is_muted(of, is != 0.0);
+            shown
+        }
+        "app" => crate::apps::running().contains(&of.to_lowercase()),
+        "scene" => crate::fades::last_scene() == of,
+        "output" => {
+            app.state::<crate::Vm>().last.locked()["outputProfile"].as_str() == Some(of)
+        }
+        "live" => crate::obs::status()["live"] == true,
+        "recording" => crate::obs::status()["recording"] == true,
+        "discord" => crate::discord::status()["channel"]
+            .as_str()
+            .is_some_and(|c| !c.is_empty()),
+        "brb" => crate::brb::is_on(app),
+        _ => return Err("Choose what this step should check".into()),
+    };
+    Ok(yes != not)
 }
 
 #[cfg(test)]
@@ -164,6 +263,40 @@ mod tests {
             weekday,
             day: 100,
         }
+    }
+
+    #[test]
+    fn rules_can_ask_for_more_than_one_thing() {
+        let apps = ["game.exe".to_string()].into();
+        let w = World {
+            now: at(20, 0, 1),
+            apps: &apps,
+            devices: &[],
+            discord: true,
+            live: false,
+            recording: false,
+        };
+        let rule = |more: Value| json!({ "when": "", "app": "Game.exe", "and": more });
+        assert_eq!(key(&rule(json!([]))), "game.exe");
+        let r = rule(json!([{ "when": "discord" }, { "when": "live", "not": true }, { "when": "device", "device": "" }]));
+        assert_eq!(key(&r), "@all:game.exe&@discord&!@live");
+        assert_eq!(label(&r), "game.exe + Discord");
+        assert_eq!(is_true(&r, &w), (true, None));
+        assert!(!is_true(&rule(json!([{ "when": "live" }])), &w).0);
+        assert!(!is_true(&rule(json!([{ "when": "discord", "not": true }])), &w).0);
+        // The day comes from the hours, wherever they are in the rule.
+        let hours = json!({ "when": "time", "from": "19:00", "to": "21:00" });
+        assert_eq!(is_true(&rule(json!([hours])), &w), (true, Some(100)));
+        assert!(any(&[r], "live"));
+    }
+
+    #[test]
+    fn the_highest_priority_then_the_latest_is_in_charge() {
+        let on: Vec<String> = ["a", "b", "c"].iter().map(|s| s.to_string()).collect();
+        assert_eq!(top(&on, |_| 0), Some(&on[2]));
+        assert_eq!(top(&on, |k| i64::from(k == "a")), Some(&on[0]));
+        assert_eq!(top(&on, |k| -i64::from(k == "c")), Some(&on[1]));
+        assert_eq!(top(&[], |_| 0), None);
     }
 
     #[test]
@@ -218,6 +351,7 @@ mod tests {
             discord: true,
             live: false,
             recording: false,
+            apps: &["game.exe".to_string()].into(),
         };
         let yes = |r: Value| is_true(&r, &w).0;
         assert!(yes(

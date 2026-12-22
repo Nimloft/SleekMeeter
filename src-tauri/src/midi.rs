@@ -7,7 +7,8 @@
 //! device, so a controller that Voicemeeter's own MIDI mapping holds shows as in use.
 //!
 //! Faders pick up: one that's far from the channel's level does nothing until it passes it, so
-//! the level never jumps when you first touch it.
+//! the level never jumps when you first touch it. An endless knob ("rel": 1 to 3, the three ways
+//! controllers send one) moves the level from where it is, so it needs none of that.
 //!
 //! Feedback, when it's on: the mixer's state goes back to the controller, so motor faders move
 //! and buttons light up while what they do is on. A control you're touching is left alone.
@@ -125,6 +126,22 @@ struct Map {
     num: u8,
     action: String,
     target: String,
+    /// 0 for a knob or fader with a position; else how an endless one says which way it turned.
+    rel: u8,
+}
+
+/// How far an endless knob turned, up or down, in the way it sends it: 1 = 1 up and 127 down,
+/// 2 = 65 up and 63 down, 3 = 1 up and 65 down. Bigger numbers are faster turns.
+fn turn(rel: u8, value: f32) -> i32 {
+    let v = (value * 127.0).round() as i32;
+    match rel {
+        1 if v > 64 => v - 128,
+        1 => v,
+        2 => v - 64,
+        3 if v > 64 => 64 - v,
+        3 => v % 64,
+        _ => 0,
+    }
 }
 
 fn maps(s: &Value) -> Vec<Map> {
@@ -140,6 +157,7 @@ fn maps(s: &Value) -> Vec<Map> {
                         num: m["num"].as_u64().unwrap_or(0) as u8,
                         action: m["action"].as_str()?.to_string(),
                         target: m["target"].as_str().unwrap_or("").to_string(),
+                        rel: m["rel"].as_u64().filter(|r| *r <= 3).unwrap_or(0) as u8,
                     })
                 })
                 .collect()
@@ -477,6 +495,8 @@ fn device_loop(app: AppHandle) {
 fn handle_loop(app: AppHandle, rx: Receiver<(usize, u32)>) {
     let mut pickups: HashMap<String, Pickup> = HashMap::new();
     let mut held: HashMap<String, bool> = HashMap::new();
+    // Where an endless knob left a level: Voicemeeter reports it a moment later.
+    let mut turned: HashMap<String, (Instant, f32)> = HashMap::new();
     let mut cached: (Instant, Vec<Map>) = (Instant::now() - Duration::from_secs(10), Vec::new());
     for (index, raw) in rx {
         let Some(c) = parse(raw) else { continue };
@@ -526,6 +546,24 @@ fn handle_loop(app: AppHandle, rx: Receiver<(usize, u32)>) {
                     continue;
                 };
                 let gain = format!("{}.Gain", m.target);
+                if m.rel > 0 && m.kind == "cc" {
+                    let by = turn(m.rel, c.value).clamp(-12, 12) as f32 * 0.5;
+                    let from = turned
+                        .get(&key)
+                        .filter(|(at, _)| at.elapsed() < Duration::from_millis(400))
+                        .map(|(_, v)| *v)
+                        .or_else(|| api.get_float(&gain))
+                        .unwrap_or(0.0);
+                    let want = ((from + by) * 10.0).round() / 10.0;
+                    let want = want.clamp(TAPER[0].0, 12.0);
+                    turned.insert(key, (Instant::now(), want));
+                    if by != 0.0 {
+                        if let Err(e) = fades::set_float(&app, &api, &gain, want) {
+                            log_warn!("MIDI: {e}");
+                        }
+                    }
+                    continue;
+                }
                 let want = pos_to_db(c.value);
                 let current = api.get_float(&gain).unwrap_or(0.0);
                 let p = pickups.entry(key).or_default();
@@ -719,6 +757,7 @@ mod tests {
             num: 7,
             action: "fader".into(),
             target: "Strip[0]".into(),
+            rel: 0,
         };
         for (kind, v) in [("cc", 1.0), ("note", 1.0), ("pb", 1.0), ("pb", 0.0), ("cc", 0.0)] {
             let c = parse(message(&map(kind), v).unwrap()).unwrap();
@@ -741,6 +780,14 @@ mod tests {
         assert!(pick_up(&mut p, -4.0, -5.0));
         // Someone moves the level elsewhere: the fader waits again.
         assert!(!pick_up(&mut p, -3.0, -20.0));
+    }
+
+    #[test]
+    fn endless_knobs_say_which_way() {
+        let t = |rel, v: i32| turn(rel, v as f32 / 127.0);
+        assert_eq!((t(1, 1), t(1, 127), t(1, 3)), (1, -1, 3));
+        assert_eq!((t(2, 65), t(2, 63), t(2, 64)), (1, -1, 0));
+        assert_eq!((t(3, 1), t(3, 65), t(3, 67)), (1, -1, -3));
     }
 
     #[test]

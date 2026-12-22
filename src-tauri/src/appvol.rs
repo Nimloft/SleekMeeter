@@ -112,22 +112,23 @@ fn rows_to_json(rows: BTreeMap<String, Row>) -> Vec<Value> {
 }
 
 #[cfg(windows)]
-mod sessions {
+pub mod sessions {
     use windows::core::Interface;
     use windows::Win32::Foundation::BOOL;
     use windows::Win32::Media::Audio::{
-        eRender, AudioSessionStateActive, IAudioSessionControl2, IAudioSessionManager2,
+        eRender, AudioSessionStateActive, IAudioSessionControl, IAudioSessionControl2, IAudioSessionManager2,
         IMMDeviceEnumerator, ISimpleAudioVolume, MMDeviceEnumerator, DEVICE_STATE_ACTIVE,
     };
+    use windows::Win32::Media::Audio::Endpoints::IAudioMeterInformation;
     use windows::Win32::System::Com::{
         CoCreateInstance, CoInitializeEx, CoTaskMemFree, CoUninitialize, CLSCTX_ALL,
         COINIT_MULTITHREADED,
     };
 
     /// Keeps COM initialised on this thread while it lives.
-    struct Com(bool);
+    pub struct Com(bool);
     impl Com {
-        fn start() -> Com {
+        pub fn start() -> Com {
             // Fails harmlessly if the thread already runs COM in another mode.
             Com(unsafe { CoInitializeEx(None, COINIT_MULTITHREADED) }.is_ok())
         }
@@ -143,6 +144,39 @@ mod sessions {
     /// Calls `f(process id, volume control, playing)` for every audio session on every active
     /// playback device.
     pub fn each(mut f: impl FnMut(u32, &ISimpleAudioVolume, bool, &str)) -> Result<(), String> {
+        each_control(|pid, _, volume, active, endpoint| f(pid, volume, active, endpoint))
+    }
+
+    /// One sound an app plays, with its meter. Stays on the thread that asked for it.
+    pub struct Metered {
+        meter: IAudioMeterInformation,
+        volume: ISimpleAudioVolume,
+    }
+
+    impl Metered {
+        pub fn new(control: &IAudioSessionControl, volume: &ISimpleAudioVolume) -> Option<Metered> {
+            Some(Metered {
+                meter: control.cast().ok()?,
+                volume: volume.clone(),
+            })
+        }
+
+        /// Its peak just now, before its volume, and that volume. None once it's gone.
+        pub fn read(&self) -> Option<(f32, f32)> {
+            unsafe {
+                let volume = self.volume.GetMasterVolume().ok()?;
+                Some((self.meter.GetPeakValue().ok()?, volume))
+            }
+        }
+
+        pub fn set(&self, level: f32) {
+            set_volume(&self.volume, level);
+        }
+    }
+
+    pub fn each_control(
+        mut f: impl FnMut(u32, &IAudioSessionControl, &ISimpleAudioVolume, bool, &str),
+    ) -> Result<(), String> {
         let _com = Com::start();
         let mut go = || -> windows::core::Result<()> {
             unsafe {
@@ -183,7 +217,7 @@ mod sessions {
                             .GetState()
                             .map(|st| st == AudioSessionStateActive)
                             .unwrap_or(false);
-                        f(pid, &volume, active, &endpoint);
+                        f(pid, &control, &volume, active, &endpoint);
                     }
                 }
                 Ok(())
@@ -212,6 +246,22 @@ mod sessions {
             let _ = v.SetMute(BOOL::from(mute), std::ptr::null());
         }
     }
+}
+
+/// Every sound playing now with its app and meter, for auto-leveling (autolevel.rs).
+#[cfg(windows)]
+pub fn metered() -> Vec<(String, sessions::Metered)> {
+    let names = crate::apps::process_names();
+    let mut out = Vec::new();
+    let _ = sessions::each_control(|pid, control, volume, active, _| {
+        let Some(exe) = names.get(&pid).filter(|_| pid != 0 && active) else {
+            return;
+        };
+        if !HIDDEN.contains(&exe.as_str()) {
+            out.extend(sessions::Metered::new(control, volume).map(|m| (exe.clone(), m)));
+        }
+    });
+    out
 }
 
 /// Every program that has an audio session, with its volume and mute.
@@ -302,6 +352,39 @@ pub fn set(_exe: &str, _volume: Option<f32>, _mute: Option<bool>) -> Result<(), 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Is an app's meter read before its own volume, as auto-leveling expects? Plays a second of
+    /// a very quiet tone. `cargo test meter_is_before -- --ignored`
+    #[cfg(windows)]
+    #[test]
+    #[ignore = "plays a quiet tone"]
+    fn the_meter_is_before_the_volume() {
+        use rodio::Source;
+        let (_stream, out) = rodio::OutputStream::try_default().unwrap();
+        let tone = rodio::source::SineWave::new(440.0)
+            .amplify(0.004)
+            .take_duration(Duration::from_secs(3));
+        out.play_raw(tone).unwrap();
+        std::thread::sleep(Duration::from_millis(400));
+        let _com = sessions::Com::start();
+        let me = std::process::id();
+        let mut mine = Vec::new();
+        sessions::each_control(|pid, c, v, _, _| {
+            if pid == me {
+                mine.extend(sessions::Metered::new(c, v));
+            }
+        })
+        .unwrap();
+        let peak = |vol: f32| {
+            mine.iter().for_each(|m| m.set(vol));
+            std::thread::sleep(Duration::from_millis(500));
+            mine.iter().filter_map(|m| m.read()).fold(0.0f32, |a, (p, _)| a.max(p))
+        };
+        let (full, quarter) = (peak(1.0), peak(0.25));
+        peak(1.0);
+        println!("full {full}, quarter {quarter}");
+        assert!(full > 0.001 && (quarter / full - 1.0).abs() < 0.2);
+    }
 
     #[test]
     fn names_are_readable() {

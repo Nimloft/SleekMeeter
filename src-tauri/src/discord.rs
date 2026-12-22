@@ -64,6 +64,26 @@ pub fn set_voice(what: &str, value: Option<bool>) -> Result<bool, String> {
     Ok(next)
 }
 
+/// Someone else in the call, for you only: volume 0–200 (100 = as they are), muted or not.
+pub fn set_user(id: &str, volume: Option<f64>, mute: Option<bool>) -> Result<(), String> {
+    let st = status();
+    let known = st["members"]
+        .as_array()
+        .is_some_and(|m| m.iter().any(|m| m["id"] == id));
+    if !known {
+        return Err("They aren't in your Discord call any more".into());
+    }
+    let mut args = json!({ "user_id": id });
+    if let Some(v) = volume.filter(|v| v.is_finite()) {
+        args["volume"] = json!(v.clamp(0.0, 200.0).round());
+    }
+    if let Some(m) = mute {
+        args["mute"] = json!(m);
+    }
+    queue("SET_USER_VOICE_SETTINGS", args);
+    Ok(())
+}
+
 #[derive(Clone, PartialEq)]
 struct Cfg {
     on: bool,
@@ -272,6 +292,8 @@ struct Voice {
     self_speaking: bool,
     names: HashMap<String, String>,
     speaking: HashMap<String, Instant>,
+    /// How loud you hear each person, and whether you muted them.
+    volumes: HashMap<String, (f64, bool)>,
 }
 
 impl Voice {
@@ -282,9 +304,23 @@ impl Voice {
             .map(|id| self.names.get(id).map(String::as_str).unwrap_or("Someone"))
             .collect();
         talking.sort();
+        let mut members: Vec<(&str, &String)> = self
+            .names
+            .iter()
+            .filter(|(id, _)| **id != self.user_id)
+            .map(|(id, n)| (n.as_str(), id))
+            .collect();
+        members.sort();
+        let members: Vec<Value> = members
+            .into_iter()
+            .map(|(name, id)| {
+                let (volume, mute) = self.volumes.get(id).copied().unwrap_or((100.0, false));
+                json!({ "id": id, "name": name, "volume": volume, "mute": mute })
+            })
+            .collect();
         json!({ "on": true, "connected": true, "ready": self.ready, "message": message, "user": self.user,
                 "channel": self.channel, "mute": self.mute, "deaf": self.deaf,
-                "selfSpeaking": self.self_speaking, "speaking": talking })
+                "selfSpeaking": self.self_speaking, "speaking": talking, "members": members })
     }
 
     fn update_speaking(&mut self, data: &Value, speaking: bool) -> bool {
@@ -332,11 +368,29 @@ impl Voice {
         else {
             return false;
         };
-        self.names.remove(id);
+        let known = self.names.remove(id).is_some();
+        self.volumes.remove(id);
         if id == self.user_id {
             std::mem::take(&mut self.self_speaking)
         } else {
-            self.speaking.remove(id).is_some()
+            self.speaking.remove(id).is_some() || known
+        }
+    }
+
+    /// Discord's answer to a changed volume: { user_id, volume, mute }.
+    fn user_changed(&mut self, data: &Value) {
+        if let Some(id) = data["user_id"].as_str() {
+            self.remember_volume(id.to_string(), data);
+        }
+    }
+
+    fn remember_volume(&mut self, id: String, data: &Value) {
+        let v = self.volumes.entry(id).or_insert((100.0, false));
+        if let Some(volume) = data["volume"].as_f64() {
+            v.0 = volume.round();
+        }
+        if let Some(mute) = data["mute"].as_bool() {
+            v.1 = mute;
         }
     }
 
@@ -350,6 +404,7 @@ impl Voice {
                 .unwrap_or("")
                 .to_string();
             if !id.is_empty() && !name.is_empty() {
+                self.remember_volume(id.clone(), vs);
                 self.names.insert(id, name);
             }
         }
@@ -559,6 +614,10 @@ fn session(app: &AppHandle, c: &Cfg) -> Result<(), String> {
                 v.remember_states(&json!([data]));
                 set_status(app, v.view("Connected"));
             }
+            ("SET_USER_VOICE_SETTINGS", "") => {
+                v.user_changed(data);
+                set_status(app, v.view("Connected"));
+            }
             (_, "ERROR") => log_warn!(
                 "Discord: {cmd}: {}",
                 data["message"].as_str().unwrap_or("error")
@@ -588,6 +647,7 @@ fn switch_channel(p: &mut pipe::Pipe, v: &mut Voice, id: &str) -> Result<(), Str
     }
     v.channel_id = id.into();
     v.names.clear();
+    v.volumes.clear();
     v.speaking.clear();
     v.self_speaking = false;
     SPEAKING.store(false, Ordering::Relaxed);

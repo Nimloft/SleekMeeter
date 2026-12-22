@@ -463,7 +463,7 @@ function loadedFile(name) {
 $("#recOpen").addEventListener("click", () => engine.recorderOpen().then(loadedFile).catch(fail));
 const AUDIO_FILE = /\.(wav|mp3|aiff?|wma|m4a|flac|ogg|bwf)$/i;
 function onFilesDropped(paths) {
-  if (!rec || SIDE) return;
+  if (!rec || SIDE || settings.uiLocked) return;
   const file = paths.find((p) => AUDIO_FILE.test(p));
   if (!file) { if (paths.length) toast("Drop an audio file (WAV, MP3, AIFF…) to play it"); return; }
   engine.recorderLoad(file).then((name) => {

@@ -16,14 +16,14 @@ Key: **Yes** Sleekmeeter uses it · **Part** some of it · **No** not used yet. 
 | `Comp.Ratio`, `Comp.Threshold`, `Gate.Threshold` | P | Yes | Mic Chain |
 | `Comp.GainIn/GainOut/Attack/Release/Knee/MakeUp` | P | Yes | Voice and effects → Compressor |
 | `Gate.Damping/BPSidechain/Attack/Hold/Release` | P | Yes | Voice and effects → Gate |
-| `Denoiser.Threshold/Bypass/Leanr` | P | Part | `Threshold` is in Voice and effects → Noise, `Bypass` is only read |
+| `Denoiser.Threshold/Bypass/Leanr` | P | Part | `Threshold` and `Bypass` are in Voice and effects → Noise. Not `Leanr` |
 | `Pitch.On/DryWet/PitchValue/LoFormant/MedFormant/HiFormant/RecallPreset` | P | Yes | Voice and effects → Voice effect. `RecallPreset` isn't used: Sleekmeeter has its own voices |
 | `Karaoke` | B P | Yes | Drawer → Remove vocals, on virtual inputs |
 | `Limit` | B P | Yes | |
 | `EQGain1–3` | S B P | Yes | Bass/Mid/Treble on virtual inputs |
 | `EQ.on`, `EQ.AB` | P | Yes | Equalizer window |
 | `EQ.channel[j].cell[k].on/type/f/gain/q` | P | Yes | Equalizer window |
-| `Reverb`, `Delay`, `Fx1`, `Fx2`, `PostReverb/PostDelay/PostFx1/PostFx2` | P | Part | Voice and effects → Reverb and delay. Not `PostFx1/PostFx2` |
+| `Reverb`, `Delay`, `Fx1`, `Fx2`, `PostReverb/PostDelay/PostFx1/PostFx2` | P | Yes | Voice and effects → Reverb and delay |
 | `App[k].Gain/Mute`, `AppGain`, `AppMute` | P | No | Sleekmeeter does app volumes through Windows instead, which works on every edition |
 | `VAIO` | S B P | Read | Hardware inputs only: the mixer tags an input with VAIO when the VAIO extension is on. Not switched from Sleekmeeter |
 | `Mode` | S B P | No | Virtual-strip mode. Rarely touched |
@@ -47,7 +47,7 @@ Key: **Yes** Sleekmeeter uses it · **Part** some of it · **No** not used yet. 
 
 | Parameters | Ed. | Sleekmeeter | Notes |
 | --- | --- | --- | --- |
-| `Fx.Reverb.On/AB`, `Fx.Delay.On/AB` | P | Part | `On` only |
+| `Fx.Reverb.On/AB`, `Fx.Delay.On/AB` | P | Yes | Voice and effects → Reverb and delay |
 | `patch.asio[i]`, `patch.OutA2–A5[i]`, `Patch.composite[j]`, `Patch.insert[k]`, `Patch.PostFaderComposite`, `Patch.PostFxInsert` | B P | Yes | Voicemeeter options → ASIO patching and inserts |
 | `Option.sr`, `Option.ASIOsr`, `Option.delay[i]`, `Option.buffer.*`, `Option.mode.exclusif/swift`, `Option.MonitorOnSEL`, `Option.SliderMode` | S B P | Yes | |
 | `Option.LimTypeIn[i]`, `Option.LimTypeOut[i]` | B P | Yes | Voicemeeter options → Limiters |

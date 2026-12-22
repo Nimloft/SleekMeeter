@@ -175,6 +175,7 @@ fn sanitize(v: &mut Value) {
             "vstQuarantine",
             "migrationEpoch",
             "discordToken",
+            "autoLevelOwn",
         ] {
             o.remove(k);
         }
@@ -201,13 +202,13 @@ fn sanitize(v: &mut Value) {
             o.insert(k.into(), json!(false));
         }
         for k in [
-            "remote", "obs", "twitch", "midi", "replay", "history", "ducking",
+            "remote", "obs", "twitch", "youtube", "midi", "replay", "history", "ducking",
         ] {
             if let Some(obj) = o.get_mut(k).and_then(Value::as_object_mut) {
                 obj.insert("on".into(), json!(false));
             }
         }
-        for k in ["remote", "obs", "twitch"] {
+        for k in ["remote", "obs", "twitch", "youtube"] {
             if let Some(obj) = o.get_mut(k).and_then(Value::as_object_mut) {
                 for field in ["password", "key", "token", "accessToken", "refreshToken"] {
                     obj.remove(field);
@@ -221,7 +222,7 @@ fn sanitize(v: &mut Value) {
         }
     }
 }
-fn plugins(v: &mut Value, local: &[Value], missing: &mut Vec<String>) {
+pub(crate) fn plugins(v: &mut Value, local: &[Value], missing: &mut Vec<String>) {
     match v {
         Value::Object(o) => {
             if let Some(items) = o.get_mut("plugins").and_then(Value::as_array_mut) {
@@ -566,7 +567,7 @@ pub fn preview(app: &AppHandle, source: &str) -> Result<Value, String> {
 fn transaction(root: &Path, files: &[(String, Vec<u8>)]) -> Result<PathBuf, String> {
     transaction_deleting(root, files, &[])
 }
-fn transaction_deleting(
+pub(crate) fn transaction_deleting(
     root: &Path,
     files: &[(String, Vec<u8>)],
     deletions: &[String],
@@ -847,7 +848,7 @@ pub fn apply(
         }
     }
     if let Some(window) = app.get_webview_window("main") {
-        let _ = window.set_always_on_top(settings::flag(&next, "alwaysOnTop"));
+        crate::apply_window_flags(&window, &next);
     }
     *PENDING.locked() = None;
     let _ = app.emit(

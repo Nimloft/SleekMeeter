@@ -163,6 +163,10 @@ const codeTexts = new Set();
 for (const f of readdirSync(appDir).filter(f => f.endsWith('.js')).sort())
   for (const tok of literals(readFileSync(join(appDir, f), 'utf8')))
     for (const t of textsOf(tok)) codeTexts.add(t);
+// The phone page has its own code, and uses the same translations.
+const phonePage = readFileSync(resolve('src-tauri/remote.html'), 'utf8');
+for (const [, code] of phonePage.matchAll(/<script>([\s\S]*?)<\/script>/g))
+  for (const tok of literals(code)) for (const t of textsOf(tok)) codeTexts.add(t);
 
 // The Rust side sends text too: Check my setup, the Go-live check, mic and GPU status, errors.
 // Log lines stay English (they go in bug reports), so log macros are skipped, and so are names
@@ -247,13 +251,14 @@ try {
   const report = await run(`(() => {
     const code = ${JSON.stringify([...codeTexts])};
     const html = ${JSON.stringify(readFileSync('src/index.html', 'utf8'))};
+    const phone = ${JSON.stringify(phonePage)};
     const out = {};
     for (const lang of ${JSON.stringify(only.length ? only : codes)}) {
       SleekI18n.use(lang);
       const doc = new DOMParser().parseFromString(html, 'text/html');
       // Template contents are cloned in at runtime, so check them as part of the page.
       for (const t of doc.querySelectorAll('template')) { const d = doc.createElement('div'); d.append(t.content.cloneNode(true)); doc.body.append(d); }
-      const page = SleekI18n.scan(doc.body);
+      const page = [...SleekI18n.scan(doc.body), ...SleekI18n.scan(new DOMParser().parseFromString(phone, 'text/html').body)];
       const words = SleekI18n.words(lang);
       // Code often adds sentences together, and src/i18n.js then looks each one up on its own,
       // so text with no translation as a whole is checked sentence by sentence.

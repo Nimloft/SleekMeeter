@@ -18,6 +18,7 @@ use std::time::Duration;
 use tauri::{AppHandle, Manager};
 
 const PAGE: &str = include_str!("../remote.html");
+const ICON: &[u8] = include_bytes!("../icons/icon.png");
 const OVERLAY: &str = include_str!("../overlay.html");
 /// Actions the phone is allowed to run.
 const ALLOWED: &[&str] = &[
@@ -111,9 +112,20 @@ fn overlay_json(app: &AppHandle) -> Value {
         .map(|c| json!({ "mute": c["mute"].as_bool().unwrap_or(false) }))
         .collect();
     let (name, age) = crate::sounds::last_played();
+    let song = {
+        let st = app.state::<Settings>();
+        let s = st.0.locked()["overlaySong"].clone();
+        s
+    };
+    let song = if song["on"] == true {
+        crate::media::song(song["browsers"] == true)
+    } else {
+        Value::Null
+    };
     json!({
         "brb": snap["brb"].as_bool().unwrap_or(false),
         "strips": strips,
+        "song": song,
         "levels": LEVELS.locked().clone(),
         "sound": if name.is_empty() { Value::Null } else { json!({ "name": name, "ageMs": age }) },
     })
@@ -301,11 +313,42 @@ fn read_request(stream: &mut TcpStream) -> Option<Request> {
 }
 
 fn respond(stream: &mut TcpStream, code: &str, kind: &str, body: &str) {
+    respond_bytes(stream, code, kind, body.as_bytes());
+}
+
+/// What a phone needs to put the page on its home screen. The address in it carries the key,
+/// because an iPhone gives a home screen app a memory of its own.
+fn web_manifest(key: &str) -> Value {
+    json!({
+        "name": "Sleekmeeter",
+        "short_name": "Sleekmeeter",
+        "start_url": format!("/?k={key}"),
+        "scope": "/",
+        "display": "standalone",
+        "background_color": "#14161b",
+        "theme_color": "#14161b",
+        "icons": [{ "src": "/icon.png", "sizes": "512x512", "type": "image/png", "purpose": "any" }],
+    })
+}
+
+/// The translator and its words, the same files the window uses: "/i18n.js", "/lang/de.js".
+fn language_file(path: &str) -> Option<&str> {
+    let name = path.strip_prefix('/')?;
+    let code = name.strip_prefix("lang/").and_then(|n| n.strip_suffix(".js"));
+    let ok = name == "i18n.js"
+        || code.is_some_and(|c| {
+            (2..=5).contains(&c.len()) && c.chars().all(|c| c.is_ascii_alphabetic() || c == '-')
+        });
+    ok.then_some(name)
+}
+
+fn respond_bytes(stream: &mut TcpStream, code: &str, kind: &str, body: &[u8]) {
     let text = format!(
-        "HTTP/1.1 {code}\r\nContent-Type: {kind}\r\nContent-Length: {}\r\nCache-Control: no-store\r\nConnection: close\r\n\r\n{body}",
+        "HTTP/1.1 {code}\r\nContent-Type: {kind}\r\nContent-Length: {}\r\nCache-Control: no-store\r\nConnection: close\r\n\r\n",
         body.len()
     );
     let _ = stream.write_all(text.as_bytes());
+    let _ = stream.write_all(body);
 }
 
 /// { key: "Strip[2]", bus: 7, db: -6 } → ("Strip[2].GainLayer[7]", -6.0).
@@ -382,6 +425,7 @@ fn state_json(app: &AppHandle) -> Value {
                 .unwrap_or(false);
         (sounds, profiles, brb_set)
     };
+    let language = app.state::<Settings>().0.locked()["language"].clone();
     let (theme, duck_by, loud_target) = {
         let state = app.state::<Settings>();
         let s = state.0.locked();
@@ -419,6 +463,7 @@ fn state_json(app: &AppHandle) -> Value {
     };
     let o = crate::obs::status();
     json!({
+        "language": language,
         "edition": snap["edition"],
         "macros": macros,
         "macrosRunning": crate::macros::running(),
@@ -535,6 +580,15 @@ fn handle(app: &AppHandle, c: &Cfg, stream: &mut TcpStream) {
     if req.method == "GET" && (req.path == "/" || req.path == "/index.html") {
         return respond(stream, "200 OK", "text/html; charset=utf-8", PAGE);
     }
+    if req.method == "GET" && req.path == "/icon.png" {
+        return respond_bytes(stream, "200 OK", "image/png", ICON);
+    }
+    if let Some(name) = language_file(&req.path).filter(|_| req.method == "GET") {
+        return match app.asset_resolver().get(name.to_string()) {
+            Some(a) => respond_bytes(stream, "200 OK", "text/javascript; charset=utf-8", &a.bytes),
+            None => respond(stream, "404 Not Found", "text/plain", "Not found"),
+        };
+    }
     if req.method == "GET" && req.path == "/overlay" {
         return respond(stream, "200 OK", "text/html; charset=utf-8", OVERLAY);
     }
@@ -554,6 +608,7 @@ fn handle(app: &AppHandle, c: &Cfg, stream: &mut TcpStream) {
     let result: Result<Value, String> = match (req.method.as_str(), req.path.as_str()) {
         ("GET", "/api/state") => Ok(state_json(app)),
         ("GET", "/api/overlay") => Ok(overlay_json(app)),
+        ("GET", "/api/manifest") => Ok(web_manifest(&c.key)),
         ("GET", "/api/levels") => Ok(levels_json()),
         // The go-live check, run now: [{ state: ok | warn | bad, label, detail }].
         ("GET", "/api/golive") => Ok(json!({ "items": crate::golive::run(app) })),
@@ -795,6 +850,16 @@ mod tests {
         );
         assert!(app_change(&json!({ "exe": "discord.exe" })).is_err());
         assert!(app_change(&json!({ "volume": 50.0 })).is_err());
+    }
+
+    #[test]
+    fn only_the_translator_and_its_words_are_served() {
+        assert_eq!(language_file("/i18n.js"), Some("i18n.js"));
+        assert_eq!(language_file("/lang/pt-BR.js"), Some("lang/pt-BR.js"));
+        for p in ["/lang/../x.js", "/lang/.js", "/index.html", "/app/01-core.js", "i18n.js", "/lang/toolong.js"] {
+            assert_eq!(language_file(p), None, "{p}");
+        }
+        assert_eq!(web_manifest("abc")["start_url"], "/?k=abc");
     }
 
     #[test]

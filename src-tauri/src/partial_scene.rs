@@ -124,6 +124,64 @@ fn replace_files_with<F: FnMut(&Path, &Path) -> std::io::Result<()>>(
     let _ = std::fs::remove_dir_all(&dir);
     Ok(())
 }
+/// The equalizer, and voice and effects: many settings each, kept by name under the channel.
+const SOUND: [&str; 2] = ["eq", "effects"];
+
+/// The names a category has on one channel in this edition.
+fn sound_names(category: &str, key: &str, edition: i64) -> Vec<String> {
+    let hardware = key
+        .strip_prefix("Strip[")
+        .and_then(|k| k.strip_suffix(']'))
+        .and_then(|k| k.parse::<usize>().ok())
+        .is_some_and(|i| i < crate::vm::Layout::for_edition(3).hw_strips);
+    match category {
+        "eq" if key.starts_with("Bus[") && edition >= 2 => crate::sound::eq_names(key),
+        "eq" if hardware && edition == 3 => crate::sound::eq_names(key),
+        "effects" if edition == 3 => crate::sound::effect_names(key, hardware),
+        _ => Vec::new(),
+    }
+}
+
+/// Add the picked channels' equalizer, and voice and effects, read from Voicemeeter, to a scene.
+pub fn add_sound(scene: &mut Value, edition: i64, read: impl Fn(&str) -> Option<f32>) {
+    for category in SOUND {
+        if !selected(&scene["scope"], category) {
+            continue;
+        }
+        for (key, ch) in scene["channels"].as_object_mut().into_iter().flatten() {
+            let values: Map<String, Value> = sound_names(category, key, edition)
+                .into_iter()
+                .filter_map(|n| read(&n).map(|v| (n, json!(v))))
+                .collect();
+            if !values.is_empty() {
+                ch[category] = Value::Object(values);
+            }
+        }
+    }
+}
+
+/// The equalizer, and voice and effects, settings a scene puts back, in the order to send them.
+pub fn sound_values(scene: &Value, snapshot: &Value) -> Result<Vec<(String, f32)>, String> {
+    let scope = &scene["scope"];
+    let edition = snapshot["edition"].as_i64().unwrap_or(2);
+    let mut out = Vec::new();
+    for key in validate_scope(scope, snapshot)? {
+        for category in SOUND.iter().filter(|c| selected(scope, c)) {
+            let saved = &scene["channels"][&key][*category];
+            for name in sound_names(category, &key, edition) {
+                match &saved[&name] {
+                    Value::Null => {}
+                    v => {
+                        let v = v.as_f64().filter(|v| v.is_finite());
+                        out.push((name, v.ok_or("Invalid scene sound setting")? as f32));
+                    }
+                }
+            }
+        }
+    }
+    Ok(out)
+}
+
 fn selected(scope: &Value, category: &str) -> bool {
     scope[category].as_bool().unwrap_or(false)
 }
@@ -149,6 +207,7 @@ pub fn validate_scope(scope: &Value, snapshot: &Value) -> Result<Vec<String>, St
         .ok_or("Select at least one channel")?;
     if !["levels", "mutes", "routes", "micProcessing", "busModes"]
         .iter()
+        .chain(&SOUND)
         .any(|k| selected(scope, k))
     {
         return Err("Select at least one control category".into());
@@ -224,6 +283,7 @@ pub fn script(scene: &Value, snapshot: &Value) -> Result<Vec<String>, String> {
     }
     let scope = &scene["scope"];
     let keys = validate_scope(scope, snapshot)?;
+    sound_values(scene, snapshot)?;
     let mut lines = Vec::new();
     for key in keys {
         let ch = scene["channels"]
@@ -482,6 +542,28 @@ mod tests {
         let mut bad = scene.clone();
         bad["channels"]["Bus[0]"]["mode"] = json!("Loud");
         assert!(script(&bad, &snapshot).is_err());
+    }
+    #[test]
+    fn equalizer_and_effects_are_kept_by_name() {
+        let snapshot = json!({"edition":3,"strips":[{},{},{},{},{},{}],"buses":[{}]});
+        let scope = json!({"channels":["Bus[0]","Strip[0]","Strip[5]"],"eq":true,"effects":true});
+        let mut scene = capture(&scope, &snapshot, json!({}), &json!({})).unwrap();
+        add_sound(&mut scene, 3, |n| (!n.ends_with("Fx2")).then_some(1.0));
+        let v = sound_values(&scene, &snapshot).unwrap();
+        let has = |n: &str| v.iter().any(|(x, _)| x == n);
+        assert!(has("Bus[0].EQ.channel[7].cell[5].q") && has("Strip[0].Comp.Ratio"));
+        // A virtual input has the sends alone; what Voicemeeter didn't report isn't set.
+        assert!(has("Strip[5].Reverb") && !has("Strip[5].Comp") && !has("Strip[5].EQ.on"));
+        assert!(!has("Strip[0].Fx2"));
+        // Every name may be written, and the knobs come before what they move.
+        assert!(v.iter().all(|(n, _)| crate::sound::param(n).is_some()));
+        let at = |n: &str| v.iter().position(|(x, _)| x == n);
+        assert!(at("Strip[0].Comp") < at("Strip[0].Comp.Ratio"));
+        // Banana has the outputs' equalizer and nothing else of these.
+        let banana = json!({"edition":2,"strips":[{},{},{},{},{},{}],"buses":[{}]});
+        assert!(sound_values(&scene, &banana).unwrap().iter().all(|(n, _)| n.starts_with("Bus[0].EQ")));
+        scene["channels"]["Bus[0]"]["eq"]["Bus[0].EQ.on"] = json!("loud");
+        assert!(script(&scene, &snapshot).is_err());
     }
     #[test]
     fn level_scope_includes_layers_but_no_mutes_or_routes() {

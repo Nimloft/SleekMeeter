@@ -27,8 +27,20 @@ function renderMidi() {
     ctl.append(midiName(m));
     if (m.dev) ctl.append(Object.assign(document.createElement("small"), { textContent: ` · ${m.dev}` }));
     ctl.title = `${midiName(m)}${m.dev ? ` on ${m.dev}` : ""}`;
-    row.append(ctl, ...actionBoxes(m, MIDI_ACTIONS, `What ${midiName(m)} does`, saveSettings),
+    const boxes = actionBoxes(m, MIDI_ACTIONS, `What ${midiName(m)} does`, saveSettings);
+    row.append(ctl, ...boxes,
       removeButton(`Remove ${midiName(m)}`, () => { MI().maps.splice(idx, 1); saveSettings(); renderMidi(); }));
+    if (m.kind === "cc") {
+      const rel = document.createElement("select");
+      rel.className = "midi-rel";
+      rel.setAttribute("aria-label", "Kind of knob");
+      rel.append(new Option("Knob or fader with an end", "0"), ...[1, 2, 3].map((n) => new Option(`Endless knob, type ${n}`, n)));
+      rel.value = String(m.rel || 0);
+      rel.hidden = m.action !== "fader";
+      rel.addEventListener("change", () => { if (+rel.value) m.rel = +rel.value; else delete m.rel; saveSettings(); });
+      boxes[0].addEventListener("change", () => { rel.hidden = m.action !== "fader"; });
+      row.append(rel);
+    }
     list.appendChild(row);
   });
   const add = $("#addMidi");
@@ -98,10 +110,25 @@ settingsDlg.addEventListener("close", stopMidiLearn);
 // Several actions in a row under one name: { name, steps: [{ action, target }] }.
 const MACRO_STEPS = 40;
 const macros = () => (Array.isArray(settings.macros) ? settings.macros : (settings.macros = []));
-const MACRO_ACTIONS = [["wait", "Wait"], ...ACTIONS.filter(([v]) => !["ptt", "ptm", "macro"].includes(v))];
-let macrosRunning = [];
+const MACRO_ACTIONS = [["wait", "Wait"], ["if", "Only if…"], ["endif", "From here, always"], ...ACTIONS.filter(([v]) => !["ptt", "ptm", "macro"].includes(v))];
+const MACRO_REPEATS = [1, 2, 3, 4, 5, 10, 20, 50, 100, 0];
+let macrosRunning = [], macroApps = [];
+// What went wrong last time a macro ran: name → { step, error }.
+const macroErrors = new Map();
+function onMacroError(e) {
+  if (!e?.name) return;
+  macroErrors.set(e.name, e);
+  toast(`“${e.name}”, step ${e.step}: ${e.error}`);
+  paintMacros(macrosRunning);
+}
+const freeMacroName = (base) => {
+  let name = base.slice(0, 40), n = 2;
+  while (macros().some((m) => m.name.toLowerCase() === name.toLowerCase())) name = `${base.slice(0, 35)} (${n++})`;
+  return name;
+};
 function renderMacros() {
   if (!knownScenes.length) engine.listScenes().then((n) => { if (n.length) { knownScenes = n; if (settingsDlg.open) renderMacros(); } }).catch(() => {});
+  if (!macroApps.length) engine.runningApps().then((a) => { macroApps = a; }).catch(() => {});
   const box = $("#macroList");
   box.textContent = "";
   macros().forEach((m, idx) => {
@@ -123,9 +150,16 @@ function renderMacros() {
     });
     const run = Object.assign(document.createElement("button"), { type: "button", className: "btn macro-run" });
     run.addEventListener("click", async () => {
+      macroErrors.delete(m.name);
       try { await saveNow(); await engine.macroRun(m.name); } catch (e) { fail(e); }
     });
-    head.append(name, run, confirmButton("Delete", `Delete ${m.name}`, () => { macros().splice(macros().indexOf(m), 1); saveSettings(); renderMacros(); }));
+    const copy = Object.assign(document.createElement("button"), { type: "button", className: "btn", textContent: "Duplicate" });
+    copy.addEventListener("click", () => {
+      macros().splice(macros().indexOf(m) + 1, 0, { ...clone(m), name: freeMacroName(m.name) });
+      saveSettings(); renderMacros();
+      $("#macroList").children[idx + 1]?.querySelector("input")?.focus();
+    });
+    head.append(name, run, copy, confirmButton("Delete", `Delete ${m.name}`, () => { macros().splice(macros().indexOf(m), 1); saveSettings(); renderMacros(); }));
     const steps = Object.assign(document.createElement("ol"), { className: "macro-steps" });
     m.steps.forEach((s, i) => {
       const li = Object.assign(document.createElement("li"), { className: "hotkey macro-step" });
@@ -147,7 +181,14 @@ function renderMacros() {
       saveSettings(); renderMacros();
       [...$("#macroList").children[idx].querySelectorAll(".macro-step")].pop()?.querySelector("select")?.focus();
     });
-    card.append(head, steps, add);
+    const foot = Object.assign(document.createElement("div"), { className: "macro-foot" });
+    const repeat = document.createElement("select"), times = Number.isInteger(m.repeat) ? m.repeat : 1;
+    repeat.setAttribute("aria-label", "Repeat");
+    for (const n of MACRO_REPEATS.includes(times) ? MACRO_REPEATS : [...MACRO_REPEATS, times]) repeat.append(new Option(n === 1 ? "Run once" : n ? `Run ${n} times` : "Repeat until I stop it", n));
+    repeat.value = times;
+    repeat.addEventListener("change", () => { if (+repeat.value === 1) delete m.repeat; else m.repeat = +repeat.value; saveSettings(); });
+    foot.append(add, repeat);
+    card.append(head, steps, foot);
     box.append(card);
   });
   paintMacros(macrosRunning);
@@ -158,6 +199,12 @@ function paintMacros(names) {
     const on = macrosRunning.includes(card.dataset.name);
     card.classList.toggle("running", on);
     $(".macro-run", card).textContent = on ? "Stop" : "Run";
+    // Under the step it was: what went wrong last time.
+    const wrong = macroErrors.get(card.dataset.name);
+    [...card.querySelectorAll(".macro-step")].forEach((li, i) => {
+      li.querySelector(".problems")?.remove();
+      if (wrong?.step === i + 1) li.append(Object.assign(document.createElement("p"), { className: "problems", textContent: wrong.error }));
+    });
   }
 }
 $("#addMacro").addEventListener("click", () => {
@@ -182,7 +229,15 @@ function renameEverywhere(kind, from, to) {
     if (kind === "output") swap(r, "outputs");
     if (kind === "macro") { swap(r, "macro"); swap(r, "endMacro"); }
   }
-  for (const a of [...(settings.hotkeys || []), ...((settings.midi || {}).maps || []), ...(tw.commands || []), ...(tw.rewards || []), ...macros().flatMap((m) => m.steps || [])]) if (a.action === kind || (kind === "sound" && a.action === "soundstopone")) swap(a, "target");
+  if (kind === "eqpreset") for (const r of settings.deviceEq || []) swap(r, "preset");
+  const uses = [...(settings.hotkeys || []), ...((settings.midi || {}).maps || []), ...(tw.commands || []), ...(tw.rewards || []), ...(tw.events || []), ...macros().flatMap((m) => m.steps || [])];
+  for (const a of uses) {
+    if (kind === "eqpreset") { // "Bus[0]:My EQ"
+      const at = String(a.target || "").indexOf(":");
+      if (a.action === kind && at > 0 && a.target.slice(at + 1) === from) a.target = a.target.slice(0, at + 1) + to;
+    } else if (a.action === kind || (kind === "sound" && a.action === "soundstopone")) swap(a, "target");
+    else if (a.action === "if") for (const not of ["", "!"]) if (a.target === `${not}${kind}:${from}`) { a.target = `${not}${kind}:${to}`; break; }
+  }
   if (kind === "scene") {
     for (const r of obs.rules || []) swap(r, "scene");
     swap(obs, "liveScene"); swap(obs, "offScene");
@@ -248,6 +303,16 @@ async function openScenePreview(name) {
         hasRoutes ||= Array.isArray(target[kind]);
         compare(`${label} → ${displayName(bus)} route`, live[kind]?.[index], target[kind]?.[index], on);
         compare(`${label} → ${displayName(bus)} level`, live.layers?.[bus.i], target.layers?.[bus.i], db);
+      }
+    }
+    // Many settings each, so say whether they differ rather than list them.
+    for (const part of ["eq", "effects"]) {
+      for (const ch of chans) {
+        const want = saved.channels?.[ch.prefix]?.[part], names = Object.keys(want || {});
+        if (!names.length) continue;
+        const now = await engine.getFloats(names).catch(() => []);
+        if (generation !== previewGeneration) return;
+        if (names.some((n, i) => now[i] != null && Math.abs(now[i] - want[n]) > 0.02 * Math.max(1, Math.abs(want[n])))) add(part === "eq" ? `${displayName(ch)} · the equalizer will change` : `${displayName(ch)} · voice and effects will change`);
       }
     }
     for (const [key, target] of Object.entries(saved.mics || {})) {
@@ -393,6 +458,7 @@ $("#scenesBtn").addEventListener("click", () => {
 
 /* ---------- automatic switching (main.rs, triggers.rs) ---------- */
 let sceneNames = [], ruleDevices = [];
+const RULE_MORE = 3;
 const RULE_WHEN = [["", "An app runs"], ["device", "A device connects"], ["time", "At a time of day"], ["discord", "I join a Discord call"],
   ["live", "I go live (OBS)"], ["recording", "OBS is recording"]];
 // Monday first, as Windows shows weeks in most places. 0 = Sunday, like the app counts them.
@@ -474,6 +540,29 @@ async function renderRules() {
     let what = ruleWhat(r);
     when.addEventListener("change", () => { const next = ruleWhat(r); what.replaceWith(next); what = next; saveSettings(); });
     row.append(when, what, removeButton("Remove rule", () => { rules.splice(idx, 1); saveSettings(); renderRules(); }));
+    // More things that have to be true (or not) at the same time.
+    r.and = Array.isArray(r.and) ? r.and : [];
+    const more = r.and.map((c, n) => {
+      const line = Object.assign(document.createElement("div"), { className: "rule rule-when rule-and" });
+      const how = document.createElement("select");
+      how.setAttribute("aria-label", "And, or and not");
+      how.append(new Option("and", ""), new Option("and not", "not"));
+      how.value = c.not ? "not" : "";
+      how.addEventListener("change", () => { c.not = how.value === "not"; saveSettings(); });
+      const also = ruleSelect(c, "when", "When", RULE_WHEN);
+      let its = ruleWhat(c);
+      also.addEventListener("change", () => { const next = ruleWhat(c); its.replaceWith(next); its = next; saveSettings(); });
+      line.append(how, also, its, removeButton("Remove condition", () => { r.and.splice(n, 1); saveSettings(); renderRules(); }));
+      return line;
+    });
+    const another = Object.assign(document.createElement("button"), { type: "button", className: "btn rule-more", textContent: "Add a condition" });
+    another.disabled = r.and.length >= RULE_MORE;
+    another.addEventListener("click", async () => {
+      r.and.push({ when: "discord" });
+      saveSettings();
+      await renderRules();
+      [...$("#ruleList").children[idx].querySelectorAll(".rule-and")].pop()?.querySelectorAll("select")[1].focus();
+    });
     const part = (label, ...boxes) => {
       const line = Object.assign(document.createElement("div"), { className: "rule-part" });
       const grid = Object.assign(document.createElement("div"), { className: "rule-boxes" });
@@ -491,12 +580,13 @@ async function renderRules() {
     mic.title = "Noise removal uses CPU · RNNoise and NVIDIA's echo removal pauses while the app runs, so a heavy game can't make your voice robotic";
     mic.addEventListener("change", () => { r.micCpu = mic.value === "cpu"; saveSettings(); });
     const runs = (none) => [["", none], ...macroNames.map((n) => [n, `Run: ${n}`])];
-    wrap.append(row,
+    wrap.append(row, ...more, another,
       part("Then", ruleSelect(r, "scene", "Scene to load", [["", "Keep the mix"], ...sceneNames.map((n) => [n, n])]),
         ruleSelect(r, "outputs", "Output profile while it lasts", [["", "Keep my outputs"], ...profileNames.map((n) => [n, `Outputs: ${n}`])]),
         theme, mic, ruleSelect(r, "macro", "Macro to run", runs("No macro"))),
       part("When it ends", ruleSelect(r, "restore", "Scene to load when it ends", [["", "Keep the scene"], ...sceneNames.map((n) => [n, `Load ${n}`])]),
         ruleSelect(r, "endMacro", "Macro to run when it ends", runs("No macro"))));
+    if (rules.length > 1) wrap.append(part("If several apply", ruleSelect(r, "priority", "Which rule wins", [["", "The latest one wins"], ["high", "This one wins"], ["low", "The others win"]])));
     listEl.appendChild(wrap);
   });
 }
@@ -506,3 +596,96 @@ $("#addRule").addEventListener("click", async () => {
   await renderRules();
   [...document.querySelectorAll("#ruleList .rule-when select")].pop()?.focus();
 });
+
+/* ---------- sharing scenes, macros and EQ presets (share.rs) ---------- */
+const shareDlg = $("#shareDlg");
+let shareRun = null;
+shareDlg.addEventListener("click", (e) => { if (e.target === shareDlg) shareDlg.close(); });
+$("#shareGo").addEventListener("click", async () => {
+  if (!shareRun) return;
+  $("#shareGo").disabled = true;
+  try { await shareRun(); } catch (e) { fail(e); } finally { $("#shareGo").disabled = false; }
+});
+const shareGroup = (title, ...els) => {
+  const f = Object.assign(document.createElement("fieldset"), { className: "share-group" });
+  f.append(Object.assign(document.createElement("legend"), { textContent: title }), ...els);
+  return f;
+};
+const shareCount = (r) => [[r.scenes, "1 scene", "{1} scenes"], [r.macros, "1 macro", "{1} macros"], [r.eqPresets, "1 EQ preset", "{1} EQ presets"], [r.sounds, "1 sound", "{1} sounds"]]
+  .filter(([n]) => n).map(([n, one, many]) => SleekI18n.t(n === 1 ? one : many.replace("{1}", n))).join(", ");
+// Choose what goes in the file. "ticked" says which kind starts ticked.
+async function openShare(ticked) {
+  await saveNow();
+  const scenes = await engine.listScenes().catch(() => []);
+  const picks = [["scenes", "Scenes", scenes], ["macros", "Macros", macros().map((m) => m.name)], ["eqPresets", "EQ presets", eqPresets().map((p) => p.name)]].filter(([, , l]) => l.length);
+  if (!picks.length) return toast("Save a scene, a macro or an EQ preset first");
+  $("#shareTitle").textContent = "Share scenes and macros";
+  $("#shareHint").textContent = "Pick what goes in the file. A macro brings the scenes, sounds and EQ presets it uses. Network addresses, passwords and plugin folders are left out.";
+  $("#shareGo").textContent = "Save the file…";
+  $("#shareBody").replaceChildren(...picks.map(([kind, title, list]) => shareGroup(title, ...list.map((n) => {
+    const label = Object.assign(document.createElement("label"), { className: "check" });
+    const box = Object.assign(document.createElement("input"), { type: "checkbox", value: n, checked: kind === ticked && list.length === 1 });
+    box.dataset.kind = kind;
+    const text = Object.assign(document.createElement("span"), { textContent: n });
+    text.dataset.noI18n = "";
+    label.append(box, text);
+    return label;
+  }))));
+  shareRun = async () => {
+    const picked = { scenes: [], macros: [], eqPresets: [] };
+    for (const b of $("#shareBody").querySelectorAll("input:checked")) picked[b.dataset.kind].push(b.value);
+    if (!Object.values(picked).some((l) => l.length)) return toast("Pick at least one scene, macro or EQ preset");
+    const r = await engine.shareExport(picked);
+    if (!r) return;
+    shareDlg.close();
+    toast(`Saved: ${shareCount(r)}`);
+    if (r.leftOut?.length) toast(`Too big to share, so left out: ${r.leftOut.join(", ")}`);
+  };
+  shareDlg.showModal();
+}
+// Look at a file someone shared, match its devices to this PC's, then add what's in it.
+async function openShared() {
+  await saveNow();
+  const p = await engine.sharePreview().catch((e) => { fail(e); return null; });
+  if (!p) return;
+  $("#shareTitle").textContent = "Import shared scenes and macros";
+  $("#shareHint").textContent = "Nothing of yours is replaced: a name that's taken gets a number. Macros don't run until you run them.";
+  $("#shareGo").textContent = "Add to Sleekmeeter";
+  const listed = [["scenes", "Scenes"], ["macros", "Macros"], ["eqPresets", "EQ presets"], ["sounds", "Sounds"]].filter(([k]) => p[k].length).map(([k, title]) => {
+    const ul = Object.assign(document.createElement("ul"), { className: "share-list" });
+    ul.dataset.noI18n = "";
+    ul.append(...p[k].map((n) => Object.assign(document.createElement("li"), { textContent: n })));
+    return shareGroup(title, ul);
+  });
+  const boxes = p.devices.map((d) => {
+    const row = Object.assign(document.createElement("label"), { className: "share-device" });
+    const was = Object.assign(document.createElement("span"), { textContent: d.name });
+    was.dataset.noI18n = "";
+    const sel = document.createElement("select");
+    sel.append(new Option("No device", ""), ...(d.kind === "in" ? p.inputs : p.outputs).map((n) => { const o = new Option(n, n); o.dataset.noI18n = ""; return o; }));
+    sel.value = d.local || "";
+    sel.dataset.key = `${d.kind}:${d.name}`;
+    row.append(was, sel);
+    return row;
+  });
+  if (boxes.length) listed.push(shareGroup("Their devices, and yours in their place", ...boxes));
+  if (p.otherEdition) listed.unshift(Object.assign(document.createElement("p"), { className: "problems", textContent: "These scenes come from another edition of Voicemeeter, so some of their settings may not fit yours." }));
+  $("#shareBody").replaceChildren(...listed);
+  shareRun = async () => {
+    const devices = Object.fromEntries([...$("#shareBody").querySelectorAll("select")].map((s) => [s.dataset.key, s.value]));
+    const r = await engine.shareApply(devices);
+    // The app added them to the settings: take them over, so the next save here keeps them.
+    const now = await engine.getSettings();
+    for (const k of ["macros", "eqPresets", "soundboard"]) settings[k] = now[k];
+    shareDlg.close();
+    toast(`Added: ${shareCount(r)}`);
+    knownScenes = await engine.listScenes().catch(() => knownScenes);
+    if (dlg.open) { renderScenes(); renderRules(); }
+    if (settingsDlg.open) { renderMacros(); renderHotkeys(); renderMidi(); }
+  };
+  shareDlg.showModal();
+}
+$("#shareOpen").addEventListener("click", () => openShare("scenes"));
+$("#macroShare").addEventListener("click", () => openShare("macros"));
+$("#shareImport").addEventListener("click", openShared);
+$("#macroImport").addEventListener("click", openShared);

@@ -194,6 +194,7 @@ function buildChannels(edition) {
   applySurroundMeters();
   applyStreamer();
   applyArrangementLock();
+  applyWindowLocks();
   applyRouteNames();
   sizeToNames();
   paintStripApps();
@@ -444,6 +445,41 @@ function recordMixerChange(changes) {
 function paintUndo() {
   $("#undoMixer").disabled = !mixerUndo.length;
   $("#redoMixer").disabled = !mixerRedo.length;
+  // The equalizer and Voice and effects have their own pair, for what's done in them.
+  for (const b of document.querySelectorAll("[data-step]")) b.disabled = !(b.dataset.step === "redo" ? mixerRedo : mixerUndo).at(-1)?.[0].values;
+}
+// Undo for windows that write many Voicemeeter settings by name (equalizer, voice and effects).
+// Tell it what was read ("seen") and what's sent ("sent"); everything sent within a moment of
+// each other, such as one drag, is one step.
+function valueRecorder() {
+  const known = new Map();
+  let open = null, timer = 0;
+  const done = () => {
+    clearTimeout(timer);
+    if (!open) return;
+    const values = [...open].map(([name, before]) => [name, before, known.get(name)]).filter(([, a, b]) => a !== b);
+    open = null;
+    if (values.length) recordMixerChange([{ values, before: 0, after: 1 }]);
+  };
+  return {
+    done,
+    seen(name, v) { if (v != null && !open?.has(name)) known.set(name, +v); },
+    sent(name, v) {
+      open ||= new Map();
+      if (!open.has(name) && known.has(name)) open.set(name, known.get(name));
+      known.set(name, +v);
+      clearTimeout(timer);
+      timer = setTimeout(done, 700);
+    },
+  };
+}
+// One step of such a window back or forward, unless Voicemeeter has moved on since.
+async function stepValues(values, redo) {
+  const from = redo ? 1 : 2, to = redo ? 2 : 1;
+  const now = await engine.getFloats(values.map(([name]) => name));
+  if (!values.every((v, i) => now[i] == null || Math.abs(now[i] - v[from]) <= 0.02 * Math.max(5, Math.abs(v[from])))) return false;
+  await engine.setFloats(values.map((v) => [v[0], v[to]]));
+  return true;
 }
 function gainMembers(ch) {
   if (gainScope(ch) >= 0) return [ch];
@@ -592,10 +628,24 @@ function writeMixerToggle(ch, param, on) {
   sendFloat(`${ch.prefix}.${param}`, on ? 1 : 0);
 }
 // One step back or forward. Redo is undo with before and after swapped.
-function stepMixer(redo) {
+async function stepMixer(redo) {
   if (gainGesture) return;
   const step = (redo ? mixerRedo : mixerUndo).pop();
   if (!step) return;
+  if (step[0].values) {
+    paintUndo();
+    try {
+      if (!(await stepValues(step[0].values, redo))) {
+        if (redo) mixerRedo.length = 0;
+        paintUndo();
+        return toast("The mixer has changed since that action");
+      }
+    } catch (e) { return fail(e); }
+    (redo ? mixerUndo : mixerRedo).push(step);
+    paintUndo();
+    eqStepped(); voiceStepped();
+    return toast(redo ? "Mixer change redone" : "Mixer change undone");
+  }
   const changes = redo ? step.map((c) => ({ ...c, before: c.after, after: c.before, wasPartMuted: false })) : step;
   const stillMatches = ({ ch, param, after, scope, slider }) => {
     if (!chans.includes(ch)) return false;
@@ -627,11 +677,14 @@ function stepMixer(redo) {
 }
 $("#undoMixer").addEventListener("click", () => stepMixer(false));
 $("#redoMixer").addEventListener("click", () => stepMixer(true));
+document.addEventListener("click", (e) => { const b = e.target.closest("[data-step]"); if (b) stepMixer(b.dataset.step === "redo"); });
 document.addEventListener("keydown", (e) => {
   const key = e.key.toLowerCase(), redo = key === "y" ? !e.shiftKey : key === "z" && e.shiftKey;
   if (e.ctrlKey && !e.altKey && (redo || (key === "z" && !e.shiftKey))
-    && !e.target.closest?.("input, textarea, select, [contenteditable]") && !document.querySelector("dialog[open]")
-    && (redo ? mixerRedo : mixerUndo).length) {
+    && !e.target.closest?.("input:not([type=range], [type=checkbox]), textarea, select, [contenteditable]")) {
+    // In the equalizer and in Voice and effects, only what those changed.
+    const open = document.querySelector("dialog[open]"), next = (redo ? mixerRedo : mixerUndo).at(-1);
+    if (!next || (open && !(["eqDlg", "voiceDlg"].includes(open.id) && next[0].values))) return;
     e.preventDefault();
     stepMixer(redo);
   }

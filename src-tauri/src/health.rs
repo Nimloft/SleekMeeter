@@ -348,7 +348,7 @@ pub fn run(app: &AppHandle) -> Vec<Value> {
                 .count()
         })
         .unwrap_or(0);
-    let working = app.state::<Hotkeys>().0.locked().len();
+    let working = app.state::<Hotkeys>().0.locked().len() + crate::buttons::count();
     if wanted == working {
         out.push(item(
             "ok",

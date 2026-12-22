@@ -28,7 +28,20 @@ pub fn want_insert() -> bool {
     WANT.load(Ordering::Relaxed)
 }
 
+/// Longest take for the tone match.
+const TONE_SECS: usize = 20;
+/// Third-octave bands and the average of many people's speech in them (dB, from the
+/// long-term average speech spectrum measured by Byrne and others in 1994).
+pub const SPEECH: [(f32, f32); 22] = [
+    (80.0, 43.5), (100.0, 54.4), (125.0, 57.7), (160.0, 56.8), (200.0, 60.2), (250.0, 60.3),
+    (315.0, 59.0), (400.0, 62.1), (500.0, 62.1), (630.0, 60.5), (800.0, 56.8), (1000.0, 53.7),
+    (1250.0, 53.0), (1600.0, 52.0), (2000.0, 48.7), (2500.0, 48.1), (3150.0, 46.8), (4000.0, 45.6),
+    (5000.0, 44.5), (6300.0, 44.3), (8000.0, 43.7), (10000.0, 43.4),
+];
+
 struct Session {
+    /// The sound itself, only for the tone match and only while it listens.
+    take: Option<Vec<f32>>,
     target: String,
     c0: usize,
     started: Instant,
@@ -359,7 +372,8 @@ fn tips(r: &Report) -> Vec<Value> {
 /* ---------- control ---------- */
 
 /// Start listening to the input `target` ("Strip[0]").
-pub fn start(layout: &crate::vm::Layout, target: &str) -> Result<(), String> {
+/// `tone`: for the tone match, which needs the sound and not just its level.
+pub fn start(layout: &crate::vm::Layout, target: &str, tone: bool) -> Result<(), String> {
     let (c0, output) =
         crate::micfx::insert_slot(target, layout).ok_or("Pick one of Voicemeeter's inputs.")?;
     if output {
@@ -367,6 +381,8 @@ pub fn start(layout: &crate::vm::Layout, target: &str) -> Result<(), String> {
     }
     let rate = crate::micfx::insert_rate();
     *COACH.locked() = Some(Session {
+        // Room for the highest rate, so the audio thread never has to ask for memory.
+        take: tone.then(|| Vec::with_capacity(TONE_SECS * 192_000)),
         target: target.to_string(),
         c0,
         started: Instant::now(),
@@ -439,7 +455,76 @@ pub unsafe fn tap(r: &[*mut f32; 128], chans: usize, n: usize, rate: u32) {
             std::slice::from_raw_parts(rr, n),
         )
     };
+    let from = s.take.as_ref().map_or(0, Vec::len);
+    if let Some(take) = s.take.as_mut() {
+        let room = (TONE_SECS * rate as usize).min(take.capacity()).saturating_sub(from);
+        take.extend(ls.iter().zip(rs).take(room).map(|(l, r)| l + r));
+    }
     a.push_pair(ls, rs);
+}
+
+/// What the tone match heard: `{ secs, speechSecs, enough, message, bands: [[hz, voice, speech]] }`,
+/// both in dB around their own middle.
+pub fn tone() -> Value {
+    let (samples, rate, secs) = {
+        let g = COACH.locked();
+        let Some(s) = g.as_ref() else {
+            return json!({ "secs": 0, "speechSecs": 0, "enough": false, "message": "Not listening", "bands": [] });
+        };
+        let rate = s.analyzer.as_ref().map_or(0, |a| a.rate);
+        (s.take.clone().unwrap_or_default(), rate, s.started.elapsed().as_secs_f32())
+    };
+    if samples.is_empty() || rate == 0 {
+        let message = if secs > 4.0 {
+            "Sleekmeeter isn't getting audio from Voicemeeter's input insert yet. If another app uses it, close that app, and check Voicemeeter is running."
+        } else {
+            "Starting to listen…"
+        };
+        return json!({ "secs": secs, "speechSecs": 0, "enough": false, "message": message, "bands": [] });
+    }
+    let (voice, speech) = voice_bands(&samples, rate);
+    let middle = |v: &[f32]| v[6..17].iter().sum::<f32>() / 11.0;
+    let average: Vec<f32> = SPEECH.iter().map(|b| b.1).collect();
+    let (mv, ma) = (middle(&voice), middle(&average));
+    let bands: Vec<Value> = SPEECH
+        .iter()
+        .zip(&voice)
+        .map(|((hz, a), v)| json!([hz, ((v - mv) * 10.0).round() / 10.0, ((a - ma) * 10.0).round() / 10.0]))
+        .collect();
+    json!({ "secs": secs, "speechSecs": speech, "enough": speech >= 8.0, "message": "", "bands": bands })
+}
+
+/// The average level of the talking in each of SPEECH's bands (dB), and how many seconds of it
+/// there were. Pauses are left out, so a noisy room doesn't count as voice.
+fn voice_bands(samples: &[f32], rate: u32) -> (Vec<f32>, f32) {
+    const N: usize = 4096;
+    let window: Vec<f32> = (0..N)
+        .map(|i| 0.5 - 0.5 * (2.0 * std::f32::consts::PI * i as f32 / N as f32).cos())
+        .collect();
+    let level = |c: &[f32]| db(c.iter().map(|x| x * x).sum::<f32>() / c.len() as f32);
+    let blocks: Vec<&[f32]> = samples.chunks_exact(N).collect();
+    let levels: Vec<f32> = blocks.iter().map(|b| level(b)).collect();
+    let limit = (percentile(&levels, 0.95) - 20.0).max(-65.0);
+    let mut power = vec![0f32; SPEECH.len()];
+    let mut used = 0;
+    let hz = rate as f32 / N as f32;
+    let half = 2f32.powf(1.0 / 6.0);
+    for (b, _) in blocks.iter().zip(&levels).filter(|(_, l)| **l > limit) {
+        used += 1;
+        let mut re: Vec<f32> = b.iter().zip(&window).map(|(x, w)| x * w).collect();
+        let mut im = vec![0f32; N];
+        crate::spectrum::fft(&mut re, &mut im);
+        for (p, (f, _)) in power.iter_mut().zip(SPEECH) {
+            let from = (f / half / hz).round().max(1.0) as usize;
+            let to = ((f * half / hz).round() as usize).clamp(from + 1, N / 2);
+            *p += (from..to.max(from + 1)).map(|k| re[k] * re[k] + im[k] * im[k]).sum::<f32>();
+        }
+    }
+    let n = used.max(1) as f32;
+    (
+        power.iter().map(|p| db(p / n)).collect(),
+        used as f32 * N as f32 / rate as f32,
+    )
 }
 
 #[cfg(test)]
@@ -494,6 +579,21 @@ mod tests {
         assert_eq!(r.pops, 0, "{r:?}");
         assert_eq!(r.clips, 0);
         assert!(tips(&r).is_empty(), "{:?}", tips(&r));
+    }
+
+    #[test]
+    fn the_tone_match_hears_where_a_voice_is_strong() {
+        // White noise has the same power in every Hz, so each third of an octave gains 1 dB.
+        let mut noise = Noise(7);
+        let white: Vec<f32> = (0..RATE as usize * 10).map(|_| noise.next() * 0.2).collect();
+        let (b, secs) = voice_bands(&white, RATE);
+        assert!(secs > 9.0);
+        let slope = b[20] - b[10]; // 8 kHz against 800 Hz: ten thirds of an octave
+        assert!((slope - 10.0).abs() < 1.0, "{slope}");
+        // Pauses are left out.
+        let mut half = white.clone();
+        half[RATE as usize * 5..].iter_mut().for_each(|x| *x *= 0.001);
+        assert!((4.5..5.5).contains(&voice_bands(&half, RATE).1));
     }
 
     #[test]

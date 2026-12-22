@@ -237,6 +237,15 @@ body[data-theme-motion="full"] .status[data-state="online"] .dot::after {
 .status[data-state="offline"] .dot { background: var(--red); box-shadow: 0 0 calc(8px * var(--glow)) var(--red); }
 #statusText { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .spacer { flex: 1; }
+/* The padlock: while it's shut everything else in the header steps back, and holding it fills it up. */
+#lockBtn { position: relative; overflow: hidden; }
+#lockBtn svg { position: relative; z-index: 1; }
+#lockBtn[aria-pressed="true"] .open, #lockBtn:not([aria-pressed="true"]) .shut { display: none; }
+#lockBtn::before { content: ""; position: absolute; inset: 0; background: currentColor; opacity: .35; transform: scaleY(0); transform-origin: bottom; }
+#lockBtn.holding::before { transform: none; transition: transform .7s linear; }
+.ui-locked .bar :is(button, .status):not(#lockBtn, .stream-badge) { opacity: .45; }
+.ui-locked :is(.bar, #desk, #miniView) :not(#lockBtn, #lockBtn *) { cursor: default !important; }
+.win-fixed #wcMax { display: none; }
 /* ---------- window buttons (the app draws its own title bar, so it matches the theme) ---------- */
 .winctl { display: flex; align-self: flex-start; margin: -12px 0 0 8px; flex: none; }
 .winctl[hidden] { display: none; }
@@ -677,7 +686,7 @@ body.hide-solo-mono .strip .modes .tog:not([aria-pressed="true"], .bus-mode) { v
 
 /* ---------- tray volume panel ---------- */
 body:not(.is-panel) .panel-only { display: none !important; }
-.is-panel #pinBtn, .is-panel #miniBtn { display: none; }
+.is-panel :is(#pinBtn, #lockBtn, #miniBtn) { display: none; }
 .is-panel #dockBtn[aria-pressed="true"] { color: var(--amber); }
 .is-panel.undocked .bar { cursor: grab; }
 body.is-panel { box-shadow: inset 0 0 0 1px var(--line); }
@@ -1639,3 +1648,73 @@ body.reorder-active, body.reorder-active * { cursor: grabbing !important; }
 .patch-cell { display: flex; align-items: center; justify-content: space-between; gap: 8px; color: var(--ink-2); font-size: var(--s-1); }
 .patch-cell input { width: 70px; height: 28px; padding: 0 8px; border: 0; border-radius: 6px; background: var(--field); color: var(--ink); font: inherit; box-shadow: inset 0 0 0 1px var(--line); }
 .patch-cell select { flex: 1; min-width: 0; max-width: 170px; }
+
+/* ---------- 0.25: macros that repeat, more than one condition, sharing ---------- */
+.macro-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.macro-step .problems { grid-column: 1 / -1; margin: 0; }
+.rule.rule-when.rule-and { grid-template-columns: 84px minmax(130px, 1fr) minmax(0, 1.8fr) 32px; }
+.rule-more { align-self: flex-start; }
+.dlg.share-dlg { width: min(560px, calc(100vw - 32px)); }
+.share-group { margin: 0 0 12px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; display: flex; flex-direction: column; gap: 6px; }
+.share-group legend { padding: 0 6px; font-weight: 600; }
+.share-list { margin: 0; padding-left: 18px; overflow-wrap: anywhere; }
+.share-device { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; align-items: center; }
+.share-device span { overflow-wrap: anywhere; }
+.share-device select { min-width: 0; }
+@media (max-width: 520px) { .rule.rule-when.rule-and, .share-device { grid-template-columns: 1fr; } }
+.midi-maps .midi-rel { grid-column: 2 / -2; }
+.event-head, .event-rule { grid-template-columns: 1.2fr 78px 1.1fr 1fr 32px; }
+#callMembers { margin-top: 16px; }
+#callMembers h3 { margin: 0 0 4px; }
+@media (max-width: 620px) { .event-head { display: none; } .event-rule { grid-template-columns: 1fr 78px 32px; } .event-rule > :nth-child(3) { grid-column: 1; } }
+.remote-qr { display: flex; gap: 14px; align-items: center; margin: 8px 0; }
+.remote-qr svg { flex: 0 0 148px; width: 148px; height: 148px; background: #fff; fill: #000; border-radius: 8px; }
+.eq-tone-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 16px; }
+.app-row .app-route { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.app-row .app-route .route { flex: 1; min-width: 0; }
+.app-row .app-level { height: 28px; padding: 0 8px; }
+@media (max-width: 620px) { .eq-tone-row { grid-template-columns: 1fr; } }
+.app-row .app-level[aria-pressed="true"] { background: var(--amber) !important; color: var(--on-ink) !important; }
+.app-row .app-route .route { padding: 0 8px; }
+/* Pressed toggles in windows and the drawer. Most themes repaint every toggle and then only give the
+   channel strips' own ones a pressed look, which left these looking switched off. */
+:root body .tog[aria-pressed="true"]:not(:is(.strip, .mini-row) .tog) { --on: var(--amber); background: var(--on); color: oklch(from var(--on) clamp(0, (0.65 - l) * 1000, 1) 0 0); }
+:root body .tog.mute[aria-pressed="true"]:not(:is(.strip, .mini-row) .tog) { --on: var(--red); }
+:root body .tog.solo[aria-pressed="true"]:not(:is(.strip, .mini-row) .tog) { --on: var(--solo); }
+:root body .route[aria-pressed="true"]:not(:is(.strip, .mini-row) .route) { background: var(--c, var(--amber)); color: oklch(from var(--c, var(--amber)) clamp(0, (0.65 - l) * 1000, 1) 0 0); }
+/* Windows' contrast themes drop shadows and backgrounds, which is what most edges here are made
+   of. Outlines stand in for them (they take no room), and the faders and meters draw themselves. */
+@media (forced-colors: active) {
+  :is(.btn, .tog, .route, .keys, .icon-pick, .swatch, .chip, .tour-item, select, input, textarea, .strip, .bus, .rule, .macro):not(:focus-visible) { outline: 1px solid ButtonBorder; outline-offset: -1px; }
+  :is(input[type="range"], input[type="checkbox"]):not(:focus-visible) { outline: 0; }
+  dialog, .menu, [popover] { outline: 2px solid CanvasText; outline-offset: -2px; }
+  :focus-visible { outline: 3px solid Highlight !important; }
+  :is(.btn, .tog, .route, .icon-pick, .swatch, .tour-item)[aria-pressed="true"], [role="tab"][aria-selected="true"] { forced-color-adjust: none; background: Highlight !important; color: HighlightText !important; }
+  :disabled { color: GrayText !important; outline-color: GrayText !important; }
+  .check input { forced-color-adjust: none; background: Canvas; outline: 1px solid CanvasText !important; }
+  .check input::after { background: CanvasText !important; }
+  .check input:checked { background: Highlight; }
+  .check input:checked::after { background: HighlightText !important; }
+  input[type="range"]::-webkit-slider-runnable-track { forced-color-adjust: none; background: Canvas; outline: 1px solid CanvasText; }
+  input[type="range"]::-webkit-slider-thumb { forced-color-adjust: none; background: Highlight; }
+  .well, .groove, .fader.h .track, .meter, .mc-ch .meter, .thumb, .unity { forced-color-adjust: none; }
+  .well, .groove, .fader.h .track { background: Canvas; outline: 1px solid CanvasText; }
+  .meter .unlit { background: Canvas !important; }
+  .meter .lit b { background: CanvasText !important; filter: none !important; }
+  .meter .pk i { background: Highlight !important; }
+  .unity { background: CanvasText; opacity: 1; }
+  .thumb { background: ButtonFace !important; outline: 2px solid ButtonText; }
+  .thumb::after { background: Highlight !important; }
+  .fader.h .thumb, .fader.h .db { color: ButtonText !important; background: ButtonFace !important; }
+  #eqGraph text, #eqGraph .eq-dot text { fill: CanvasText; }
+  .eq-grid line { stroke: GrayText; }
+  .eq-line, .eq-one { stroke: CanvasText; }
+  .eq-fill, .eq-live { fill: GrayText; }
+  .eq-dot circle:not(.eq-hit) { fill: Canvas; stroke: Highlight; }
+  .pad i { forced-color-adjust: none; background: Highlight; }
+  .remote-qr svg, .status .dot, .app-row .dot { forced-color-adjust: none; }
+}
+.tour { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 8px; margin-bottom: 8px; }
+.tour-item { display: flex; flex-direction: column; gap: 3px; padding: 10px 12px; text-align: left; font: inherit; color: var(--ink-2); background: var(--key); border: 1px solid var(--line); border-radius: 8px; cursor: pointer; }
+.tour-item strong { color: var(--ink); }
+.tour-item:hover, .tour-item.seen { border-color: var(--acc); }

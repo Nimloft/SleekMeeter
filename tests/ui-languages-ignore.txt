@@ -30,3 +30,5 @@ like a Voicemeeter macro with|pop it out onto a second screen|works with Windows
 
 # Spelled the same in some languages
 Band \d|Build .*|(\d+ kHz · )?\d+ ch
+Twitch
+YouTube

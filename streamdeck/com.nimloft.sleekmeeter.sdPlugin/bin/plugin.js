@@ -12,6 +12,12 @@ const A = (n) => `${BASE_UUID}.${n}`;
 const args = {};
 for (let i = 2; i < process.argv.length; i += 2) args[process.argv[i].replace(/^-+/, '')] = process.argv[i + 1];
 
+// Keys speak the Stream Deck app's language, when there's a file for it.
+try {
+  const code = String(JSON.parse(args.info || '{}').application?.language || '').slice(0, 2);
+  if (['de', 'fr', 'es', 'ja'].includes(code)) require('./studio').setWords(require(`../${code}.json`).Localization);
+} catch (_) { /* English */ }
+
 /* ------------------------------------------------------------------ connection to Sleekmeeter */
 let conn = { base: 'http://127.0.0.1:8787', key: '' };
 let address = '';

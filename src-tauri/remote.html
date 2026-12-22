@@ -4,6 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="dark light">
+<meta name="theme-color" content="#14161b">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Sleekmeeter">
+<link rel="icon" href="/icon.png">
+<link rel="apple-touch-icon" href="/icon.png">
 <title>Sleekmeeter remote</title>
 <style>
   :root { --bg:#14161b; --card:#1d2027; --line:#2c303a; --ink:#eef0f4; --ink2:#9aa1af; --amber:#ffb454; --on:#1b1204; --red:#ff5d5d; --green:#4ade80; color-scheme: dark; }
@@ -68,16 +74,49 @@
   </nav>
 </div>
 <p class="msg" id="msg" hidden></p>
+<script src="/i18n.js"></script>
 <script>
 (() => {
   "use strict";
+  // The same translations as the window on the PC: its language, or this phone's.
+  const LANGUAGES = ["de", "fr", "es", "pt-BR", "ja"];
+  let spoken = null;
+  function speak(setting) {
+    if (spoken === setting || !window.SleekI18n) return;
+    spoken = setting;
+    const wants = setting ? [setting] : navigator.languages || [navigator.language || "en"];
+    const same = (a, b) => a.toLowerCase().split("-")[0] === b.toLowerCase().split("-")[0];
+    const first = wants.find((w) => same(w, "en") || LANGUAGES.some((l) => same(w, l)));
+    const code = LANGUAGES.find((l) => first && same(first, l));
+    if (!code) { SleekI18n.use("en"); return; }
+    const s = document.createElement("script");
+    s.src = `/lang/${code}.js`;
+    s.onload = () => SleekI18n.use(code);
+    document.head.append(s);
+  }
+  // Names people gave things stay as they are.
+  function keepNames(s) {
+    if (window.SleekI18n) SleekI18n.keep([...s.strips, ...s.buses].map((c) => c.name).concat(s.scenes || [], s.sounds || [], s.macros || [], s.outputs || [], (s.obs && s.obs.scenes) || [], (s.sound && s.sound.presets) || []), "phone");
+  }
   const $ = (id) => document.getElementById(id);
   const params = new URLSearchParams(location.search);
   let key = params.get("k") || "";
-  try { if (key) sessionStorage.setItem("k", key); else key = sessionStorage.getItem("k") || ""; } catch (e) {}
+  // Kept on this phone, so the icon on its home screen opens without the long address.
+  try { if (key) localStorage.setItem("k", key); else key = localStorage.getItem("k") || ""; } catch (e) {}
   if (params.has("k")) history.replaceState(null, "", location.pathname);
   const show = (text) => { $("msg").textContent = text; $("msg").hidden = !text; $("app").hidden = !!text; };
-  if (!key) { show("Open the address shown in Sleekmeeter → Settings → Sleekmeeter Remote."); return; }
+  if (!key) { speak(""); show("Open the address shown in Sleekmeeter → Settings → Sleekmeeter Remote."); return; }
+
+  // Has the key in it, so it's asked for with the key and not linked in the page.
+  fetch("/api/manifest", { headers: { "X-Key": key } }).then((r) => (r.ok ? r.json() : null)).then((m) => {
+    if (!m || !m.start_url) return;
+    for (const k of ["start_url", "scope"]) m[k] = new URL(m[k], location.origin).href;
+    m.icons.forEach((i) => { i.src = new URL(i.src, location.origin).href; });
+    const link = document.createElement("link");
+    link.rel = "manifest";
+    link.href = "data:application/manifest+json," + encodeURIComponent(JSON.stringify(m));
+    document.head.append(link);
+  }).catch(() => {});
 
   const api = async (path, body) => {
     const r = await fetch(path, { method: body ? "POST" : "GET", headers: { "X-Key": key, "Content-Type": "application/json" }, body: body ? JSON.stringify(body) : undefined });
@@ -352,11 +391,11 @@
   let failures = 0, started = false;
   async function refresh() {
     try {
-      const s = await api("/api/state"); last = s; failures = 0; show("");
+      const s = await api("/api/state"); last = s; failures = 0; show(""); speak(s.language || ""); keepNames(s);
       buildMix(s); buildPlay(s); buildEq(s); paint(s);
       if (!started) { started = true; pick(tab); }
     } catch (e) {
-      if (e.message === "wrong-key") { show("That key doesn't match. Scan or open the address in Sleekmeeter again."); return; }
+      if (e.message === "wrong-key") { speak(""); try { localStorage.removeItem("k"); } catch (x) {} show("That key doesn't match. Scan or open the address in Sleekmeeter again."); return; }
       if (++failures > 2) flash("can't reach the PC…");
     }
   }

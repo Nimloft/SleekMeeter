@@ -139,9 +139,36 @@ function noteHtml(text) {
   return String(text).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]))
     .replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>").replace(/`(.+?)`/g, "<code>$1</code>");
 }
+// The tour: what this version added, each opened with a click on top of the notes.
+// [name, what it does, how to open it, which edition it needs]. Openers can use later parts.
+const tourSetting = (sel) => { const el = $(sel).closest("[data-settings-category]"); focusSetting({ el, detail: el.querySelector("details") }); };
+const TOUR = [
+  ["Equalizer", "Six bands for any output, with presets and corrections for thousands of headphones.", () => openEq(), 2],
+  ["Match my voice", "Talk for 15 seconds and get an EQ made for your mic.", () => { openEq(chans.find((c) => isHw(c))); $("#eqToneOpen").click(); }, 3],
+  ["Voice and effects", "Change your voice, and set up the reverb, delay and compressor.", () => openVoice(), 3],
+  ["Macros", "Run several actions in a row from a shortcut, your phone or the Stream Deck.", () => tourSetting("#macrosSection"), 1],
+  ["OBS controls", "Switch scenes, go live and record without leaving the mixer.", () => openObsControls(), 1],
+  ["Chat commands and stream events", "Let subs, raids and Super Chats play a sound or run a macro.", () => tourSetting("#twitchFold"), 1],
+  ["Phone page", "The whole mixer on your phone. Scan the code to open it.", () => tourSetting("#remoteOn"), 1],
+  ["Similar loudness for every app", "Loud apps are turned down, so a new game doesn't blast your ears.", () => openAppVolumes(), 1],
+  ["Mouse and gamepad shortcuts", "Side buttons and Xbox gamepads now work as shortcuts too.", () => tourSetting("#hotkeyList"), 1],
+  ["A mixer that stays put", "Keep the window in place, and lock it against accidental clicks with the padlock.", () => tourSetting("#setWindowFixed"), 1],
+];
+function tourList() {
+  const box = Object.assign(document.createElement("div"), { className: "tour" });
+  for (const [name, text, open, edition] of TOUR) {
+    if (layout && layout.edition < edition) continue;
+    const b = Object.assign(document.createElement("button"), { type: "button", className: "tour-item" });
+    b.append(Object.assign(document.createElement("strong"), { textContent: name }), Object.assign(document.createElement("span"), { textContent: text }));
+    b.addEventListener("click", () => { b.classList.add("seen"); open(); });
+    box.append(b);
+  }
+  return box;
+}
 function fillWhatsNew(info) {
   const body = $("#whatsNewBody");
   body.textContent = "";
+  if (/^(0\.25\.|preview)/.test(info.version)) body.append(Object.assign(document.createElement("h3"), { textContent: "Try what's new" }), tourList());
   for (const sec of info.sections) {
     const h = document.createElement("h3");
     h.textContent = sec.title;
@@ -198,8 +225,8 @@ $("#streamDeckProfile").addEventListener("click", async () => {
   try { if (await engine.streamDeckProfileSave()) toast("Stream Deck + profile saved"); }
   catch (e) { fail(e); }
 });
-// Bus modes: Banana and Potato only.
-$("#scenePartial").addEventListener("change", () => { $("#sceneScope").hidden = !$("#scenePartial").checked; $("#sceneBusModesRow").hidden = layout.edition < 2; });
+// Bus modes and the equalizer: Banana and Potato only. Voice and effects: Potato.
+$("#scenePartial").addEventListener("change", () => { $("#sceneScope").hidden = !$("#scenePartial").checked; $("#sceneBusModesRow").hidden = $("#sceneEqRow").hidden = layout.edition < 2; $("#sceneEffectsRow").hidden = layout.edition < 3; });
 $("#sceneSave").addEventListener("submit", async (e) => {
   e.preventDefault();
   const n = $("#sceneName").value.trim().replace(/[\\/:*?"<>|]/g, "");
@@ -208,9 +235,10 @@ $("#sceneSave").addEventListener("submit", async (e) => {
     channels: [...$("#sceneChannels").querySelectorAll("input:checked")].map((c) => c.value),
     levels: $("#sceneLevels").checked, mutes: $("#sceneMutes").checked,
     routes: $("#sceneRoutes").checked, micProcessing: $("#sceneMics").checked,
-    busModes: layout.edition >= 2 && $("#sceneBusModes").checked
+    busModes: layout.edition >= 2 && $("#sceneBusModes").checked,
+    eq: layout.edition >= 2 && $("#sceneEq").checked, effects: layout.edition >= 3 && $("#sceneEffects").checked
   } : null;
-  if (scope && (!scope.channels.length || ![scope.levels, scope.mutes, scope.routes, scope.micProcessing, scope.busModes].some(Boolean))) { toast("Select at least one channel and control."); return; }
+  if (scope && (!scope.channels.length || !Object.entries(scope).some(([k, on]) => k !== "channels" && on))) { toast("Select at least one channel and control."); return; }
   try { await engine.saveScene(n, scope); nameTaken("scene", n); $("#sceneName").value = ""; setScene(n); toast(`Saved “${n}”`); renderScenes(); } catch (err) { fail(err); }
 });
 dlg.addEventListener("click", (e) => { if (e.target === dlg) dlg.close(); });

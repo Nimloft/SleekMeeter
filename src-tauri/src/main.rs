@@ -25,9 +25,12 @@ mod appicon;
 mod apps;
 mod appvol;
 mod audio_events;
+mod autolevel;
 mod backups;
 mod brb;
+mod buttons;
 mod btwatch;
+mod chat;
 mod chat_balance;
 mod coach;
 mod crackle;
@@ -51,6 +54,7 @@ mod layers;
 mod listening;
 mod loudness;
 mod macros;
+mod media;
 mod mic_tune;
 mod micdsp;
 mod micfx;
@@ -75,6 +79,7 @@ mod routing;
 mod upmix;
 mod selftest;
 mod settings;
+mod share;
 mod sound;
 mod soundfx;
 mod sounds;
@@ -314,16 +319,36 @@ fn bt_status() -> Value {
 
 /// Mic coach: start listening to an input ("Strip[0]").
 #[tauri::command]
-fn coach_start(app: AppHandle, target: String) -> Result<(), String> {
+fn coach_start(app: AppHandle, target: String, tone: Option<bool>) -> Result<(), String> {
     let edition = app.state::<Vm>().last.locked()["edition"]
         .as_i64()
         .unwrap_or(2) as i32;
-    coach::start(&Layout::for_edition(edition), &target)
+    coach::start(&Layout::for_edition(edition), &target, tone == Some(true))
 }
 
 #[tauri::command]
 fn coach_stop() {
     coach::stop();
+}
+
+#[tauri::command]
+async fn coach_tone() -> Value {
+    coach::tone()
+}
+
+/// The tray menu's entries, to change their language.
+struct TrayMenu([MenuItem<tauri::Wry>; 3]);
+
+/// The tray menu in the window's language: [show, panel, quit].
+#[tauri::command]
+fn tray_labels(app: AppHandle, labels: Vec<String>) {
+    if let Some(menu) = app.try_state::<TrayMenu>() {
+        for (item, text) in menu.0.iter().zip(labels) {
+            if !text.is_empty() {
+                let _ = item.set_text(text);
+            }
+        }
+    }
 }
 
 #[tauri::command]
@@ -734,8 +759,12 @@ fn scene_save(
     if let Some(scope) = scope {
         let snap = vm.last.locked().clone();
         let auto = app.state::<Settings>().0.locked()["autoUpmix"].clone();
-        let scene =
+        let mut scene =
             partial_scene::capture(&scope, &snap, micfx::partial_scene_snapshot(&app), &auto)?;
+        if let Some(api) = &vm.api {
+            let edition = snap["edition"].as_i64().unwrap_or(2);
+            partial_scene::add_sound(&mut scene, edition, |n| api.get_float(n));
+        }
         // Validate all captured values before replacing an existing scene.
         partial_scene::script(&scene, &snap)?;
         partial_scene::replace_files(
@@ -821,6 +850,8 @@ fn scene_preview(app: AppHandle, name: String) -> Result<Value, String> {
                             "mute" => "mutes",
                             "a" | "b" => "routes",
                             "mode" => "busModes",
+                            "eq" => "eq",
+                            "effects" => "effects",
                             _ => return false,
                         };
                         scope[category].as_bool().unwrap_or(false)
@@ -947,7 +978,7 @@ fn settings_set(app: AppHandle, value: Value) -> Result<Value, String> {
         log_warn!("Settings: {p}");
     }
     if let Some(w) = app.get_webview_window("main") {
-        let _ = w.set_always_on_top(settings::flag(&value, "alwaysOnTop"));
+        apply_window_flags(&w, &value);
     }
     // The edition is recorded by the poller; keep it even if the window's copy is older.
     let mut value = value;
@@ -983,6 +1014,7 @@ fn settings_set(app: AppHandle, value: Value) -> Result<Value, String> {
         "discordToken",
         "ruleDays",
         "deviceEqLive",
+        "autoLevelOwn",
     ] {
         value[k] = current[k].clone();
     }
@@ -995,6 +1027,7 @@ fn settings_set(app: AppHandle, value: Value) -> Result<Value, String> {
     if value["discordToken"].is_null() {
         if let Value::Object(m) = &mut value {
             m.remove("discordToken");
+            m.remove("autoLevelOwn");
         }
     }
     let usage_changed = current["usagePing"] != value["usagePing"];
@@ -1110,10 +1143,12 @@ fn apply_hotkeys(app: &AppHandle, list: &Value) -> Vec<String> {
     hold::release_all(app);
     let _ = gs.unregister_all();
     let mut map = Vec::new();
-    let mut problems = Vec::new();
-    for hk in list.as_array().cloned().unwrap_or_default() {
+    let all = list.as_array().cloned().unwrap_or_default();
+    // Mouse and gamepad buttons aren't keys to Windows (buttons.rs).
+    let mut problems = buttons::set(&all);
+    for hk in all {
         let keys = hk["keys"].as_str().unwrap_or("").trim().to_string();
-        if keys.is_empty() {
+        if keys.is_empty() || buttons::is_buttons(&keys) {
             continue;
         }
         match keys.parse::<Shortcut>() {
@@ -1138,7 +1173,13 @@ fn run_hotkey(app: &AppHandle, shortcut: &Shortcut, pressed: bool) {
         .iter()
         .find(|(s, _)| s == shortcut)
         .map(|(_, a)| a.clone());
-    let Some(action) = action else { return };
+    if let Some(action) = action {
+        run_shortcut(app, &action, pressed);
+    }
+}
+
+/// A shortcut's keys or buttons went down or came up.
+fn run_shortcut(app: &AppHandle, action: &Value, pressed: bool) {
     let target = action["target"].as_str().unwrap_or("").to_string();
     let kind = action["action"].as_str().unwrap_or("");
     // Push to talk / push to mute act on both the press and the release.
@@ -2072,7 +2113,7 @@ fn rebuild_main(app: &AppHandle) {
         log_info!("Opened the mixer window again");
         recover::watch(&w);
         let s = app.state::<Settings>().0.locked().clone();
-        let _ = w.set_always_on_top(settings::flag(&s, "alwaysOnTop"));
+        apply_window_flags(&w, &s);
         if !settings::flag(&s, "mini") {
             restore_window(&w, &s);
         }
@@ -2104,6 +2145,9 @@ fn spawn_window_janitor(app: AppHandle) {
         loop {
             std::thread::sleep(FREE_CHECK_EVERY);
             reconcile_osd(&app);
+            if window_is_fixed(&app) {
+                hold_window(&app);
+            }
             // Asked of Windows directly (window_handles), so the janitor doesn't wait on the UI
             // thread either.
             let handles = window_handles(&app);
@@ -2947,6 +2991,7 @@ fn open_release(url: String) -> Result<(), String> {
 fn open_setup_page(page: String) -> Result<(), String> {
     let url = match page.as_str() {
         "discord" => "https://discord.com/developers/applications",
+        "youtube-key" => "https://console.cloud.google.com/apis/library/youtube.googleapis.com",
         "voicemeeter" => "https://voicemeeter.com/",
         "vb-audio" => "https://vb-audio.com/",
         "sleekmeeter" => "https://sleekmeeter.app/",
@@ -3425,12 +3470,12 @@ async fn health_check(app: AppHandle) -> Result<Vec<Value>, String> {
         .map_err(|e| e.to_string())
 }
 
-/// Save a copy of the settings (without this PC's window position or the OBS password).
-/// Returns the file, or null if cancelled.
+/// Save a copy of the settings (without this PC's window position or the OBS password), the
+/// scenes and the sounds. Returns { path, scenes, sounds, leftOut }, or null if cancelled.
 #[tauri::command]
-async fn settings_export(app: AppHandle) -> Result<Option<String>, String> {
+async fn settings_export(app: AppHandle) -> Result<Option<Value>, String> {
     let picked =
-        tauri::async_runtime::spawn_blocking(|| files::pick_save("Sleekmeeter settings.json"))
+        tauri::async_runtime::spawn_blocking(|| files::pick_save("Sleekmeeter backup.json"))
             .await
             .map_err(|e| e.to_string())?;
     let Some(path) = picked else { return Ok(None) };
@@ -3458,9 +3503,13 @@ async fn settings_export(app: AppHandle) -> Result<Option<String>, String> {
     // Secrets for other services stay on this PC.
     if let Value::Object(m) = &mut value {
         m.remove("discordToken");
+        m.remove("autoLevelOwn");
     }
     if value["discord"].is_object() {
         value["discord"]["clientSecret"] = json!("");
+    }
+    if value["youtube"].is_object() {
+        value["youtube"]["key"] = json!("");
     }
     if value["hooks"]["mqtt"].is_object() {
         value["hooks"]["mqtt"]["password"] = json!("");
@@ -3468,10 +3517,45 @@ async fn settings_export(app: AppHandle) -> Result<Option<String>, String> {
     if value["hooks"].is_object() {
         value["hooks"]["webhooks"] = json!([]);
     }
-    let text = serde_json::to_string_pretty(&value).map_err(|e| e.to_string())?;
-    std::fs::write(&path, text).map_err(|e| format!("Couldn't save the backup: {e}"))?;
-    log_info!("Exported settings to {path}");
-    Ok(Some(path))
+    let made = tauri::async_runtime::spawn_blocking({
+        let path = path.clone();
+        move || share::write_backup(&path, value)
+    })
+    .await
+    .map_err(|e| e.to_string())??;
+    log_info!("Saved a backup to {path}");
+    Ok(Some(made))
+}
+
+/// Save the picked scenes, macros and EQ presets for someone else (share.rs).
+#[tauri::command]
+async fn share_export(app: AppHandle, picked: Value) -> Result<Option<Value>, String> {
+    tauri::async_runtime::spawn_blocking(move || share::export(&app, &picked))
+        .await
+        .map_err(|e| e.to_string())?
+}
+
+/// Listen for a gamepad button to make a shortcut of (buttons.rs).
+#[tauri::command]
+fn button_learn(on: bool) {
+    buttons::learn(on);
+}
+
+#[tauri::command]
+async fn share_preview(app: AppHandle) -> Result<Option<Value>, String> {
+    tauri::async_runtime::spawn_blocking(move || share::preview(&app))
+        .await
+        .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+async fn share_apply(
+    app: AppHandle,
+    devices: std::collections::BTreeMap<String, String>,
+) -> Result<Value, String> {
+    tauri::async_runtime::spawn_blocking(move || share::apply(&app, devices))
+        .await
+        .map_err(|e| e.to_string())?
 }
 
 #[tauri::command]
@@ -3517,13 +3601,12 @@ async fn settings_import(app: AppHandle) -> Result<Option<String>, String> {
         .await
         .map_err(|e| e.to_string())?;
     let Some(path) = picked else { return Ok(None) };
-    let text =
-        std::fs::read_to_string(&path).map_err(|e| format!("Couldn't read that file: {e}"))?;
-    let parsed: Value = serde_json::from_str(&text)
-        .map_err(|e| format!("That file isn't a Sleekmeeter backup ({e})"))?;
-    let Value::Object(saved) = parsed else {
-        return Err("That file isn't a Sleekmeeter backup".into());
-    };
+    let (saved, files) = tauri::async_runtime::spawn_blocking({
+        let path = path.clone();
+        move || share::read_backup(&path)
+    })
+    .await
+    .map_err(|e| e.to_string())??;
     if !["hotkeys", "theme", "appearance", "fades"]
         .iter()
         .any(|k| saved.contains_key(*k))
@@ -3562,8 +3645,9 @@ async fn settings_import(app: AppHandle) -> Result<Option<String>, String> {
             value["remote"]["key"] = json!(key);
         }
     }
+    share::restore_files(&files)?;
     settings_set(app.clone(), value)?;
-    log_info!("Restored settings from {path}");
+    log_info!("Restored settings and {} files from {path}", files.len());
     let now = app.state::<Settings>().0.locked().clone();
     let _ = app.emit("settings-changed", now);
     Ok(Some(path))
@@ -3581,6 +3665,7 @@ fn reset_layout(app: AppHandle) -> Result<(), String> {
         s["mixWin"] = Value::Null;
         s["panelDocked"] = json!(true);
         s["mini"] = json!(false);
+        s["windowFixed"] = json!(false);
         settings::save(&s)?;
         s.clone()
     };
@@ -3588,6 +3673,7 @@ fn reset_layout(app: AppHandle) -> Result<(), String> {
         if w.is_maximized().unwrap_or(false) {
             let _ = w.unmaximize();
         }
+        apply_window_flags(&w, &snapshot);
         let _ = w.set_size(LogicalSize::new(1400.0, 800.0));
         let _ = w.center();
     }
@@ -3639,6 +3725,8 @@ struct Rule {
     theme: String,
     /// Keep mic clean-up off the GPU (CPU noise removal) while the app runs.
     mic_cpu: bool,
+    /// Which rule is in charge when several are on: 1 before the others, -1 after them.
+    priority: i64,
 }
 
 /// An app with a rule started (or is the latest still running after another closed).
@@ -3694,12 +3782,9 @@ fn add_triggers(
     rules: &[Value],
     running: &mut std::collections::BTreeSet<String>,
 ) -> std::collections::BTreeMap<String, i64> {
-    let has = |w: &str| rules.iter().any(|r| r["when"] == w);
+    let has = |w: &str| triggers::any(rules, w);
     let mut days = std::collections::BTreeMap::new();
-    if !["device", "time", "discord", "live", "recording"]
-        .iter()
-        .any(|w| has(w))
-    {
+    if !rules.iter().any(|r| triggers::key(r).starts_with('@')) {
         return days;
     }
     let devices = if has("device") {
@@ -3709,8 +3794,10 @@ fn add_triggers(
     };
     let obs = obs::status();
     let _ = app;
+    let apps = running.clone();
     let world = triggers::World {
         now: triggers::now(),
+        apps: &apps,
         devices: &devices,
         discord: discord::status()["channel"]
             .as_str()
@@ -3720,8 +3807,11 @@ fn add_triggers(
     };
     for r in rules {
         let key = triggers::key(r);
+        if !key.starts_with('@') {
+            continue; // an app on its own: it's in the set already
+        }
         let (yes, day) = triggers::is_true(r, &world);
-        if yes && !key.is_empty() {
+        if yes {
             if let Some(d) = day {
                 days.insert(key.clone(), d);
             }
@@ -3762,6 +3852,11 @@ fn spawn_scene_rules(app: AppHandle) {
                         outputs: text("outputs"),
                         theme: text("theme"),
                         mic_cpu: r["micCpu"] == true,
+                        priority: match r["priority"].as_str() {
+                            Some("high") => 1,
+                            Some("low") => -1,
+                            _ => 0,
+                        },
                     };
                     let does_something = !(rule.scene.is_empty()
                         && rule.outputs.is_empty()
@@ -3795,6 +3890,7 @@ fn spawn_scene_rules(app: AppHandle) {
             }
             known = rules.iter().map(|r| r.app.clone()).collect();
             let rule_for = |a: &str| rules.iter().find(|r| r.app == a).cloned();
+            let priority = |a: &str| rule_for(a).map_or(0, |r| r.priority);
             match &prev {
                 None => {
                     active = rules
@@ -3808,7 +3904,9 @@ fn spawn_scene_rules(app: AppHandle) {
                         if mark_time_rule(&app, &r.app, &days) {
                             active.retain(|x| *x != r.app);
                             active.push(r.app.clone());
-                            enter_rule(&app, r, &mut saved_outputs);
+                            if triggers::top(&active, priority) == Some(&r.app) {
+                                enter_rule(&app, r, &mut saved_outputs);
+                            }
                             rule_macro(&app, &r.run);
                         }
                     }
@@ -3826,12 +3924,20 @@ fn spawn_scene_rules(app: AppHandle) {
                             active.retain(|x| x != a);
                             active.push(a.clone());
                             mark_time_rule(&app, a, &days);
-                            enter_rule(&app, rule, &mut saved_outputs);
+                            // One with a higher priority keeps what it set.
+                            if triggers::top(&active, priority) == Some(a) {
+                                enter_rule(&app, rule, &mut saved_outputs);
+                            }
                             rule_macro(&app, &rule.run);
                         } else if !now_on && was_on {
+                            let led = triggers::top(&active, priority) == Some(a);
                             active.retain(|x| x != a);
-                            if let Some(top) = active.last().and_then(|t| rule_for(t.as_str())) {
-                                enter_rule(&app, &top, &mut saved_outputs);
+                            let next = triggers::top(&active, priority).and_then(|t| rule_for(t));
+                            if let Some(top) = next {
+                                // Nothing changes when a rule that wasn't in charge ends.
+                                if led {
+                                    enter_rule(&app, &top, &mut saved_outputs);
+                                }
                             } else {
                                 leave_rules(
                                     &app,
@@ -3847,7 +3953,7 @@ fn spawn_scene_rules(app: AppHandle) {
             }
             // Kept in step every pass, so ticking or unticking the option applies at once, and a
             // game already running when Sleekmeeter starts keeps the GPU free too.
-            let top = active.last().and_then(|t| rule_for(t.as_str()));
+            let top = triggers::top(&active, priority).and_then(|t| rule_for(t));
             micfx::set_rule_gpu_off(
                 top.filter(|r| r.mic_cpu)
                     .map(|r| r.label)
@@ -3931,6 +4037,114 @@ fn restore_window(w: &WebviewWindow, s: &Value) -> bool {
     restore_geometry(w, &s["window"], (760.0, 520.0))
 }
 
+/// What the settings say about the mixer window itself: on top, and whether its edges can be dragged.
+pub(crate) fn apply_window_flags(w: &WebviewWindow, s: &Value) {
+    let _ = w.set_always_on_top(settings::flag(s, "alwaysOnTop"));
+    let resizable = !settings::flag(s, "windowFixed") && !settings::flag(s, "uiLocked");
+    if w.is_resizable().unwrap_or(true) != resizable {
+        let _ = w.set_resizable(resizable);
+    }
+}
+
+/// "Keep the window in place" is on and there is a place to keep. Mini mode has its own size.
+fn window_is_fixed(app: &AppHandle) -> bool {
+    let st = app.state::<Settings>();
+    let s = st.0.locked();
+    settings::flag(&s, "windowFixed") && !settings::flag(&s, "mini") && s["window"]["x"].is_i64()
+}
+
+static HOLD_PENDING: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// Something moved the fixed window: put it back once that has settled.
+fn hold_window_soon(app: &AppHandle) {
+    if HOLD_PENDING.swap(true, Ordering::SeqCst) {
+        return;
+    }
+    let app = app.clone();
+    std::thread::spawn(move || {
+        std::thread::sleep(Duration::from_millis(400));
+        HOLD_PENDING.store(false, Ordering::SeqCst);
+        hold_window(&app);
+    });
+}
+
+/// Puts the fixed window back where it belongs if Windows moved it (a monitor slept or was
+/// unplugged, Win+arrow keys). While that monitor is gone it stays wherever Windows left it.
+fn hold_window(app: &AppHandle) {
+    // Where it ended up last time it couldn't be put back exactly, so it isn't tried forever.
+    static SETTLED: Mutex<Option<[i64; 4]>> = Mutex::new(None);
+    let handle = app.clone();
+    let _ = app.run_on_main_thread(move || {
+        let Some(w) = handle.get_webview_window("main") else {
+            return;
+        };
+        // Checked again here: it can have been switched off meanwhile.
+        if !window_is_fixed(&handle)
+            || !w.is_visible().unwrap_or(false)
+            || w.is_minimized().unwrap_or(true)
+        {
+            return;
+        }
+        let geo = handle.state::<Settings>().0.locked()["window"].clone();
+        let maximized = w.is_maximized().unwrap_or(false);
+        if maximized && settings::flag(&geo, "maximized") {
+            return;
+        }
+        let Some(now) = window_rect(&w) else { return };
+        if (!maximized && !settings::flag(&geo, "maximized") && in_place(&geo, now))
+            || *SETTLED.locked() == Some(now)
+            || !spot_on_a_monitor(&w, &geo)
+        {
+            return;
+        }
+        if maximized {
+            let _ = w.unmaximize();
+        }
+        restore_window(&w, &json!({ "window": geo }));
+        let after = window_rect(&w);
+        *SETTLED.locked() = after.filter(|r| !in_place(&geo, *r));
+        log_info!("Put the mixer window back in its place");
+    });
+}
+
+/// A window's place in pixels and its size at 100% scaling, as remember_geometry saves them.
+fn window_rect(w: &WebviewWindow) -> Option<[i64; 4]> {
+    let pos = w.outer_position().ok()?;
+    let size = w
+        .inner_size()
+        .ok()?
+        .to_logical::<f64>(w.scale_factor().ok()?);
+    Some([
+        pos.x as i64,
+        pos.y as i64,
+        size.width.round() as i64,
+        size.height.round() as i64,
+    ])
+}
+
+/// Whether `now` is the saved place, give or take what rounding at odd scalings does.
+fn in_place(geo: &Value, now: [i64; 4]) -> bool {
+    ["x", "y", "width", "height"]
+        .iter()
+        .zip(now)
+        .all(|(k, v)| geo[*k].as_f64().is_some_and(|g| (g - v as f64).abs() <= 2.0))
+}
+
+/// Whether the saved place is on a monitor that is connected now.
+fn spot_on_a_monitor(w: &WebviewWindow, geo: &Value) -> bool {
+    let (Some(x), Some(y)) = (geo["x"].as_i64(), geo["y"].as_i64()) else {
+        return false;
+    };
+    let (cx, cy) = (x + 80, y + 20);
+    w.available_monitors().unwrap_or_default().iter().any(|m| {
+        let (p, z) = (m.position(), m.size());
+        cx >= p.x as i64
+            && cx < p.x as i64 + z.width as i64
+            && cy >= p.y as i64
+            && cy < p.y as i64 + z.height as i64
+    })
+}
+
 /// Put a window back to a size and place saved by `remember_geometry`.
 fn restore_geometry(w: &WebviewWindow, geo: &Value, min: (f64, f64)) -> bool {
     let (Some(width), Some(height)) = (geo["width"].as_f64(), geo["height"].as_f64()) else {
@@ -3939,15 +4153,7 @@ fn restore_geometry(w: &WebviewWindow, geo: &Value, min: (f64, f64)) -> bool {
     let _ = w.set_size(LogicalSize::new(width.max(min.0), height.max(min.1)));
     if let (Some(x), Some(y)) = (geo["x"].as_i64(), geo["y"].as_i64()) {
         // Only if that spot is still on a connected monitor.
-        let (cx, cy) = (x + 80, y + 20);
-        let visible = w.available_monitors().unwrap_or_default().iter().any(|m| {
-            let (p, z) = (m.position(), m.size());
-            cx >= p.x as i64
-                && cx < p.x as i64 + z.width as i64
-                && cy >= p.y as i64
-                && cy < p.y as i64 + z.height as i64
-        });
-        if visible {
+        if spot_on_a_monitor(w, geo) {
             let _ = w.set_position(PhysicalPosition::new(x as i32, y as i32));
         } else {
             let _ = w.center();
@@ -4046,11 +4252,17 @@ fn discord_voice(what: String, value: Option<bool>) -> Result<bool, String> {
 }
 
 #[tauri::command]
+fn discord_user(id: String, volume: Option<f64>, mute: Option<bool>) -> Result<(), String> {
+    discord::set_user(&id, volume, mute)
+}
+
+#[tauri::command]
 fn discord_sign_out(app: AppHandle) {
     let st = app.state::<Settings>();
     let mut s = st.0.locked();
     if let Value::Object(m) = &mut *s {
         m.remove("discordToken");
+        m.remove("autoLevelOwn");
     }
     save_soon(&app);
     log_info!("Discord: signed out");
@@ -4391,6 +4603,8 @@ fn main() {
             coach_start,
             coach_stop,
             coach_status,
+            coach_tone,
+            tray_labels,
             golive_check,
             replay_save,
             replay_status,
@@ -4422,6 +4636,10 @@ fn main() {
             windows_output,
             fix_audio,
             settings_export,
+            share_export,
+            button_learn,
+            share_preview,
+            share_apply,
             setup_export,
             setup_preview,
             setup_apply,
@@ -4437,6 +4655,7 @@ fn main() {
             discord_status,
             discord_voice,
             discord_sign_out,
+            discord_user,
             hooks_status,
             hooks_test,
             template_save,
@@ -4463,6 +4682,7 @@ fn main() {
             let panel = MenuItem::with_id(app, "panel", "Open volume panel", true, None::<&str>)?;
             let quit = MenuItem::with_id(app, "quit", "Quit Sleekmeeter", true, None::<&str>)?;
             let menu = Menu::with_items(app, &[&show, &panel, &quit])?;
+            app.manage(TrayMenu([show, panel, quit]));
             let mut tray = TrayIconBuilder::with_id("sleekmeeter")
                 .tooltip(concat!("Sleekmeeter ", env!("CARGO_PKG_VERSION")))
                 .menu(&menu)
@@ -4530,7 +4750,7 @@ fn main() {
             }
             if let Some(w) = app.get_webview_window("main") {
                 recover::watch(&w);
-                let _ = w.set_always_on_top(settings::flag(&settings, "alwaysOnTop"));
+                apply_window_flags(&w, &settings);
                 if !settings::flag(&settings, "mini") {
                     restore_window(&w, &settings);
                 }
@@ -4585,10 +4805,13 @@ fn main() {
                 spawn_scene_rules(handle.clone());
                 obs::spawn(handle.clone());
                 twitch::spawn(handle.clone());
+                chat::spawn(handle.clone());
+                autolevel::spawn(handle.clone());
                 remote::spawn(handle.clone());
                 replay::spawn(handle.clone());
                 loudness::spawn(handle.clone());
                 midi::spawn(handle.clone());
+                buttons::spawn(handle.clone());
                 gpuload::spawn(handle.clone());
                 micfx::spawn(handle.clone());
                 devnotify::start();
@@ -4636,13 +4859,19 @@ fn main() {
                             "mix-monitor-ended",
                             "Monitoring stopped when the window closed.",
                         );
-                        remember_window(window);
+                        if !window_is_fixed(window.app_handle()) {
+                            remember_window(window);
+                        }
                     }
                     let _ = window.hide();
                     window_shown_or_hidden();
                 }
                 WindowEvent::Resized(_) | WindowEvent::Moved(_) if window.label() == "main" => {
-                    remember_window(window);
+                    if window_is_fixed(window.app_handle()) {
+                        hold_window_soon(window.app_handle());
+                    } else {
+                        remember_window(window);
+                    }
                 }
                 // An undocked tray panel remembers where you put it.
                 WindowEvent::Moved(pos) if window.label() == FLYOUT => {
@@ -4681,6 +4910,7 @@ fn main() {
             selftest::live_stop(None);
             // Ducked or fading channels go straight back to their own level.
             fades::release(_handle, api.as_deref());
+            autolevel::release(_handle);
             // Give Voicemeeter's audio insert back before logging out.
             micfx::shutdown(_handle, api.as_deref());
             if let Some(a) = &api {

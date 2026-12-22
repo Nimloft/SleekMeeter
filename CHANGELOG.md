@@ -12,18 +12,31 @@ The first test version of 0.25. Voicemeeter's own equalizer is now in Sleekmeete
 - **A** and **B** switch between Voicemeeter's two EQ memories. **Match the trim** turns the output down by as much as the EQ boosts, to avoid distortion. **Undo my changes** puts everything back to how it was when you opened the window.
 - **Show the live sound behind the curve** draws what's playing, so you can see what you're changing.
 
+- **Match my voice…** (Potato's hardware inputs) listens to you talk for 15 seconds and makes an EQ for your mic: natural, radio host, warm or clear, as strong as you like.
+- Your own presets can be renamed, and shortcuts, rules and Stream Deck keys that use them follow.
+
 **Macros and automation**
-- **Macros:** in **Settings → Controls & remote → Macros**, put several actions in a row with waits between them. Run one from a shortcut, a MIDI button, the Stream Deck, your phone, a chat command or an automatic rule. Running it again while it's going stops it.
+- **Macros:** in **Settings → Controls & remote → Macros**, put several actions in a row with waits between them. Run one from a shortcut, a MIDI button, the Stream Deck, your phone, a chat command or an automatic rule. Running it again while it's going stops it. Repeat it a number of times or until you stop it, let steps run **only if** something is true, and duplicate one to change it. If a step fails, Sleekmeeter says which one and why.
 - **More things a shortcut can do:** mute or unmute (not just switch), set an exact level, turn up or down by as much as you like, solo, send an input to an output or stop sending it, start or end Be right back, stop one sound, and control OBS. MIDI, macros and Twitch chat have them too, but chat has no action to start or end your stream or OBS's recording.
-- **Automatic rules** can now also wait for a device to connect, a time of day on the days you pick, joining a Discord call, going live or OBS recording. They can run a macro when they start and another when they end.
+- **Automatic rules** can now also wait for a device to connect, a time of day on the days you pick, joining a Discord call, going live or OBS recording. They can run a macro when they start and another when they end. A rule can combine conditions with and, or and not, and you choose which one wins when several apply.
+- **Share scenes, macros and EQ presets** as one file, with the sounds they use, and import someone else's without replacing yours.
+- **Mouse and gamepad shortcuts:** side and middle mouse buttons and Xbox gamepad buttons work as shortcuts too.
+- **Endless MIDI knobs** work, with three types to match your controller.
 
 **Streaming**
-- **OBS controls:** **Stream → OBS controls…** switches scenes, starts and ends your stream and recording, and saves OBS's replay buffer. Sleekmeeter used to only listen to OBS. It still changes nothing there unless you ask it to, or set up something that does.
+- **Stream events:** let subs, gifted subs, raids, bits and Super Chats play a sound, run a macro or do anything else a chat command can. Bigger ones can do something else.
+- **YouTube chat** can run commands and events too, with a free API key of your own.
+- **The song that's playing** can show on the OBS overlay.- **OBS controls:** **Stream → OBS controls…** switches scenes, starts and ends your stream and recording, and saves OBS's replay buffer. Sleekmeeter used to only listen to OBS. It still changes nothing there unless you ask it to, or set up something that does.
 - **Soundboard:** in **Edit** mode, **Sound…** sets a sound's volume, trims it on a waveform, fades it in and out, loops it, and decides what a second press does. Sounds that are playing light up, and pressing them can stop just that one.
 - **Instant replay:** listen back before you save, keep only the good part and give it a name. Right-click **Save a replay**, or choose **Listen back and trim…** in the message after saving.
 
 **Your phone**
 - The Sleekmeeter Remote page has new tabs. **Mixer** adds live meters, solo and the output buttons. **Scenes** has your scenes, macros, sounds and output profiles, **Apps** each app's volume, **EQ** your equalizers and presets, and **Stream** the go-live check, OBS and quick switches. Ending the stream or a recording asks you to tap twice.
+- Scan a **QR code** to open it, and add it to your phone's home screen like an app. It now speaks the same language as Sleekmeeter.
+
+**Apps and Discord**
+- **Keep apps at a similar loudness** (**Apps → Volumes**) turns loud apps down so they match the others. Your own volume stays the limit, and comes back when you switch it off.
+- **In your Discord call** has a volume and mute for each person you're talking to.
 
 **Microphone**
 - **De-esser and hum removal:** two new switches in **Settings → Microphone → Clean-up and plugins** soften harsh S sounds and take out the low buzz from power cables. They run on the CPU, add no delay and work without NVIDIA or RNNoise.
@@ -42,13 +55,22 @@ The first test version of 0.25. Voicemeeter's own equalizer is now in Sleekmeete
 - **New actions** for shortcuts, MIDI and Twitch chat: turn an equalizer on or off, load an EQ preset, turn a voice effect on or off, and press a Macro Button. Shortcuts and MIDI can also switch between EQ A and B.
 - **MIDI feedback:** tick **Light the controller's buttons and move its motor faders to match the mixer** in **Settings → Controls & remote → MIDI controller**.
 
+- **Lock the mixer** with the new padlock at the top, so an accidental click can't change anything. Hold it for a second to unlock. Stream Deck keys, shortcuts, MIDI and the phone page keep working.
+- **Keep the window in place** (**⋯** menu) stops the window from being dragged or resized, and puts it back if Windows moves it, such as when a monitor wakes up.
+- **What's new** has a tour that opens each new feature for you.
+- **High contrast:** Sleekmeeter now follows Windows' contrast themes.
+
 **Fixed**
+- In most themes, buttons that were on in windows and the channel drawer, such as an app's **Mute** in **Apps**, looked as if they were off.
+- Backups now include your scenes and soundboard sounds, not only your settings.
+- The tray menu is translated.
 - After typing a level and pressing **Enter**, the fader no longer keeps a red box around it. The focus outline now only shows while you use the keyboard.
 - The open tab is highlighted again in a channel's settings, Apps and VBAN. In 15 of the 21 themes you couldn't tell which tab was open.
 - **Translations:** messages made of several sentences, such as Driver check's results, no longer stay partly in English. Icon and colour names, Performance, OBS audio tracks and many tooltips are translated too.
 
 **Stream Deck (plugin 0.25.0.0)**
 - New keys: **Run a macro**, **Solo**, **OBS** (switch scene, go live, record or save the replay), **Equalizer** (on or off, A or B, or load a preset), **Voice effect** and **Macro Button**. Ending the stream needs the key held for a second, unless you turn that off.
+- The keys, their settings and the action list are now in German, French, Spanish and Japanese, following the Stream Deck app's language.
 - Keys follow a scene, output profile, macro or sound you rename in Sleekmeeter, and a sound's key lights up while it plays.
 
 ## 0.24.0

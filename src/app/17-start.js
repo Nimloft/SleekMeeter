@@ -3,6 +3,9 @@
    src/app/README.md), so anything declared at the top of one part is visible in the others. */
 "use strict";
 
+// The tray menu speaks the window's language.
+const trayWords = () => ["Show Sleekmeeter", "Open volume panel", "Quit Sleekmeeter"].map((s) => SleekI18n.t(s));
+
 /* ---------- start ---------- */
 // Pure black for OLED screens (Settings → Appearance).
 /* ---------- themes (Settings → Appearance) ---------- */
@@ -259,6 +262,7 @@ function setupWindowChrome() {
   // Drag the window by the top bar; double-click it to maximise or restore.
   $(".bar").addEventListener("mousedown", (e) => {
     if (e.button !== 0 || e.target.closest("button, input, select, a, .menu, label")) return;
+    if (settings.windowFixed) return;
     if (e.detail === 2) { if (!settings.mini) run("toggleMaximize"); return; }
     run("startDragging");
   });
@@ -346,8 +350,11 @@ async function init() {
     engine.onMicFxStatus(applyMicFxStatus).catch(() => {});
     setInterval(pollInputEffects, 15000);
     engine.onMacros(paintMacros).catch(() => {});
+    engine.onMacroError(onMacroError).catch(() => {});
     engine.obsStatus().then(applyObs).catch(() => {});
     engine.onObsStatus(applyObs).catch(() => {});
+    engine.trayLabels(trayWords()).catch(() => {});
+    document.addEventListener("sleek:language", () => engine.trayLabels(trayWords()).catch(() => {}));
     engine.twitchStatus().then(applyTwitch).catch(() => {});
     engine.onTwitchStatus(applyTwitch).catch(() => {});
     engine.onAlert(onAlert).catch(() => {});

@@ -30,6 +30,8 @@
 <div class="status" id="status">Looking for Sleekmeeter…</div>
 <p class="hint">In Sleekmeeter, open Settings → Controls &amp; remote → Sleekmeeter Remote, turn it on, then use Copy next to the address and paste it here. You only do this once for every button.</p>
 
+<script src="i18n.js"></script>
+<script src="lang.js"></script>
 <script>
 "use strict";
 let ws, uuid, actionInfo, action = "", settings = {}, lists = null;
@@ -41,6 +43,7 @@ function connectElgatoStreamDeckSocket(port, inUUID, registerEvent, info, action
   actionInfo = JSON.parse(actionInfoJson);
   action = NAME(actionInfo.action);
   settings = (actionInfo.payload && actionInfo.payload.settings) || {};
+  try { SleekI18n.use(String(JSON.parse(info).application.language || "en").slice(0, 2)); } catch (e) { /* English */ }
   ws = new WebSocket("ws://127.0.0.1:" + port);
   ws.onopen = () => {
     ws.send(JSON.stringify({ event: registerEvent, uuid }));
@@ -49,12 +52,17 @@ function connectElgatoStreamDeckSocket(port, inUUID, registerEvent, info, action
   };
   ws.onmessage = (e) => {
     const m = JSON.parse(e.data);
-    if (m.event === "sendToPropertyInspector" && m.payload && m.payload.event === "lists") { lists = m.payload; buildFields(); showStatus(); }
+    if (m.event === "sendToPropertyInspector" && m.payload && m.payload.event === "lists") { lists = m.payload; keepNames(); buildFields(); showStatus(); }
     if (m.event === "didReceiveSettings") { settings = (m.payload && m.payload.settings) || settings; }
   };
 }
 window.connectElgatoStreamDeckSocket = connectElgatoStreamDeckSocket;
 
+// What people named themselves isn't translated.
+function keepNames() {
+  const name = (x) => (typeof x === "string" ? x : x && x.name) || "";
+  SleekI18n.keep([].concat(...["strips", "buses", "scenes", "sounds", "outputs", "macros", "obsScenes", "apps"].map((k) => lists[k] || []), (lists.sound && lists.sound.presets) || []).map(name), "lists");
+}
 const toPlugin = (payload) => ws.send(JSON.stringify({ event: "sendToPlugin", action: actionInfo.action, context: uuid, payload }));
 function save(key, value) {
   settings[key] = value;

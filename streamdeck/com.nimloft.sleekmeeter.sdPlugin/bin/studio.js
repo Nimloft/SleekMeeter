@@ -2,6 +2,27 @@
 const glyphs = require('./symbols.json');
 const C = { cyan: '#83d9ef', green: '#8fdfb0', red: '#ff7b83', amber: '#efbb72', blue: '#8cbfff', muted: '#536074', ink: '#f0f4fa', subtle: '#929eaf' };
 const esc = value => String(value == null ? '' : value).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&apos;' }[c]));
+// Words in Stream Deck's language, from de.json and the others (lang.mjs). Numbers are # in them.
+let WORDS = {};
+const setWords = words => { WORDS = words || {}; };
+// Names people chose stay as typed, also when they match a word above.
+let NAMES = new Set(), namesOf = null;
+function keepNames(st, settings) {
+  if (st === namesOf && !settings) return;
+  namesOf = st;
+  const s = st || {}, name = x => typeof x === 'string' ? x : x && x.name;
+  NAMES = new Set([s.strips, s.buses, s.scenes, s.sounds, s.macros, s.outputs, s.obs && s.obs.scenes, s.sound && s.sound.presets, [s.outputNow], Object.values(settings || {})]
+    .flatMap(l => Array.isArray(l) ? l.map(name) : []).filter(Boolean));
+}
+const T = v => {
+  const s = String(v == null ? '' : v);
+  if (NAMES.has(s)) return s;
+  if (Object.hasOwn(WORDS, s)) return WORDS[s];
+  if (s.includes(' · ')) return s.split(' · ').map(T).join(' · ');
+  const numbers = s.match(/\d+/g);
+  const hit = numbers && WORDS[s.replace(/\d+/g, '#')];
+  return hit ? hit.replace(/#/g, () => numbers.shift()) : s;
+};
 const fit = (s, n) => String(s).length > n ? String(s).slice(0, n - 1) + '…' : String(s);
 const uri = svg => 'data:image/svg+xml;charset=utf8,' + encodeURIComponent(svg);
 const db = n => n <= -60 ? '−∞' : `${n > 0 ? '+' : n < 0 ? '−' : ''}${Math.abs(n).toFixed(1)}`;
@@ -22,13 +43,14 @@ function bar(value, x, y, width, color, opacity = 1) {
 const safeIcon=url=>typeof url==='string'&&/^data:image\/png;base64,[A-Za-z0-9+/=]+$/.test(url)&&url.length<=100000?url:'';
 function tile({name='',caption='',icon='faders',color=C.cyan,slash=false,value='',unit='dB',bus='',state='',active=false,pulse=1,showText=true,app=''}) {
   // Optical hierarchy at physical key size: quiet heading, one hero, one status rail.
+  name=T(name);caption=T(caption);state=T(state);
   const heading=showText&&name;
   let body=heading?text(fit(name.toUpperCase(),18),72,30,9,'#b4b7bd','middle',650):'';
   if(bus) {
     body+=text(bus,72,79,43,active?color:'#656a73','middle',400);
     // State remains explicit when channel labels are hidden; colour is supplemental.
     if(state)body+=text(state,72,101,10,active?color:'#8a8e96','middle',650);
-    else{body+=text(active?'ON':'OFF',78,101,10,active?color:'#8a8e96','middle',650);
+    else{body+=text(T(active?'ON':'OFF'),78,101,10,active?color:'#8a8e96','middle',650);
     body+=active?`<path d="M51 97l3 3 6-7" fill="none" stroke="${color}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>`:`<path d="M51 94l7 7m0-7l-7 7" stroke="#8a8e96" stroke-width="1.5" stroke-linecap="round"/>`;}
   } else if(value) {
     const number=value.replace(/ dB$/,'');
@@ -69,6 +91,7 @@ function outputIcon(name, settings) {
   return /wireless|bluetooth|airpods|\bbt\b/i.test(name)?choices.wireless:/headphone|headset|earbud/i.test(name)?choices.headphones:choices.speakers;
 }
 function renderKey(c,e) {
+  keepNames(e.st,c.settings);
   const s=c.settings||{},showText=s.showText!==false;
   if(c.action==='soundstop')return tile({showText,icon:'stop',caption:'STOP SOUNDS'});
   if(e.status!=='ok'||!e.st){const note=e.status==='key'?'Check the key':e.status==='novm'?'Start Voicemeeter':'Open Sleekmeeter';return tile({name:'CONNECTION',icon:'connection',caption:note,color:C.amber});}
@@ -244,7 +267,7 @@ function renderDuckDial(c,e) {
   if(st.duckBy===undefined)return renderNote('UPDATE SLEEKMEETER','The ducking dial needs a newer app');
   const by=Number.isFinite(e.duckBy)?e.duckBy:st.duckBy,on=!!st.duck,color=on?C.green:C.muted;
   const heading=s.showText!==false?text('TALK-OVER DUCKING',12,22,9,C.subtle)+text(on?'ON':'OFF',188,22,10,color,'end'):'';
-  const value=text(`Down ${Math.round(by)} dB`,100,62,26,on?C.ink:'#8a8e96','middle',450);
+  const value=text(T(`Down ${Math.round(by)} dB`),100,62,26,on?C.ink:'#8a8e96','middle',450);
   return base(200,100,heading+value+bar((by-3)/37,12,78,176,color),color);
 }
 // A thin live meter, -60 to 0 dB; nothing is drawn when the app doesn't report levels.
@@ -255,6 +278,7 @@ function meter(level,x,y,width,muted) {
 }
 const levelFor=(s,e,ch)=>s.showMeter===false||!e.levelOf?null:e.levelOf(ch);
 function renderDial(c,e) {
+  keepNames(e.st,c.settings);
   const s=c.settings||{},ch=e.chan(s.channel),show=s.showText!==false;
   if(e.status!=='ok'||!e.st)return base(200,100,text('SLEEKMEETER OFFLINE',12,37,12,C.amber)+text('Check the connection',12,58,11,C.subtle),C.amber);
   if(!ch)return base(200,100,text('CHOOSE A CHANNEL',12,43,12,C.amber)+text('Open action settings',12,64,11,C.subtle),C.amber);
@@ -280,7 +304,7 @@ function renderNowPlaying(c,e,media={}) {
   const labels=text(fit(title,18),76,24,12,C.ink)+text(fit(artist,21),76,41,10,C.subtle);
   const transport=media.available?text(media.playing?'Ⅱ':'▶',132,60,10,C.cyan,'middle'):'';
   const timeline=text(media.available?time(media.position):'—:—',76,60,9,C.subtle)+text(media.available&&media.duration>0?time(media.duration):'—:—',190,60,9,C.subtle,'end')+transport+bar(media.duration>0?media.position/media.duration:0,76,69,114,C.cyan);
-  const channel=online?text(s.showText!==false?fit(ch.name,18):'',10,86,10,C.subtle)+text((muted?'MUTED · ':'')+db(e.gainOf(ch))+' dB',190,86,10,color,'end'):text('Choose channel / check connection',10,86,10,C.amber);
+  const channel=online?text(s.showText!==false?fit(ch.name,18):'',10,86,10,C.subtle)+text((muted?T('MUTED')+' · ':'')+db(e.gainOf(ch))+' dB',190,86,10,color,'end'):text(T('Choose channel / check connection'),10,86,10,C.amber);
   const gainBar=(online?bar((e.gainOf(ch)+60)/72,10,90,180,color):bar(0,10,90,180,C.muted))+(online?meter(levelFor(s,e,ch),10,96,180,muted):'');
   const clip='<defs><clipPath id="cover"><rect x="9" y="10" width="57" height="57" rx="5"/></clipPath></defs>';
   return base(200,100,clip+art+labels+timeline+channel+gainBar,color);
@@ -306,7 +330,7 @@ function renderTrackDial(c,media={}) {
 }
 function renderAppDial(c,a) {
   const s=c.settings||{},name=(a.app&&a.app.name)||s.appName||'';
-  const note=(line1,line2,color=C.amber)=>base(200,100,text(line1,12,43,12,color)+text(line2,12,64,11,C.subtle),color);
+  const note=(line1,line2,color=C.amber)=>base(200,100,text(T(line1),12,43,12,color)+text(T(line2),12,64,11,C.subtle),color);
   if(a.status==='old')return note('UPDATE SLEEKMEETER','App volume needs a newer app');
   if(a.status==='key')return note('WRONG KEY','Check the connection');
   if(a.status!=='ok')return note('SLEEKMEETER OFFLINE','Check the connection');
@@ -326,13 +350,13 @@ function renderBalanceDial(c,e) {
   if(st.balance===undefined)return renderNote('UPDATE SLEEKMEETER','Game / Chat needs a newer app');
   if(!st.balanceSet)return renderNote('SET UP GAME / CHAT','Use Game / Chat in Sleekmeeter');
   const p=clamp(Math.round(Number.isFinite(e.balance)?e.balance:st.balance),-100,100),color=p<0?C.amber:p>0?C.blue:C.cyan;
-  const heading=s.showText!==false?text('GAME',12,22,10,p<0?C.amber:C.subtle)+text('CHAT',188,22,10,p>0?C.blue:C.subtle,'end')+text('BALANCE',100,22,9,C.muted,'middle'):'';
-  const value=text(p===0?'Centre':`${p<0?'Game':'Chat'} ${Math.abs(p)}`,100,62,28,C.ink,'middle',450);
+  const heading=s.showText!==false?text(T('GAME'),12,22,10,p<0?C.amber:C.subtle)+text(T('CHAT'),188,22,10,p>0?C.blue:C.subtle,'end')+text(T('BALANCE'),100,22,9,C.muted,'middle'):'';
+  const value=text(p===0?T('Centre'):`${T(p<0?'Game':'Chat')} ${Math.abs(p)}`,100,62,28,C.ink,'middle',450);
   const half=88,w=Math.abs(p)/100*half,x=p<0?100-w:100;
   const track=`<rect x="12" y="78" width="176" height="6" rx="3" fill="#28303c"/><rect x="${x.toFixed(1)}" y="78" width="${w.toFixed(1)}" height="6" rx="3" fill="${color}"/><path d="M100 74v14" stroke="#b6c1d0" stroke-width="1.2"/>`;
   return base(200,100,heading+value+track,color);
 }
-function renderNote(line1,line2){return base(200,100,text(line1,12,43,12,C.amber)+text(line2,12,64,11,C.subtle),C.amber);}
+function renderNote(line1,line2){return base(200,100,text(T(line1),12,43,12,C.amber)+text(T(line2),12,64,11,C.subtle),C.amber);}
 /* Potato: an output's place in an input's gain layers. A1… come first, then B1…. */
 function busIndex(st,bus){if(!bus||bus==='all')return -1;const a=((st&&st.strips||[])[0]||{}).a||[],n=Number(bus.slice(1));if(!(n>=1))return -1;return bus[0]==='A'?n-1:a.length+n-1;}
 function profileSettings(settings, state) {
@@ -358,13 +382,13 @@ function profileSettings(settings, state) {
 }
 // Keys keep the name of what they load. Sleekmeeter lists the names that changed, so a key
 // follows: its new settings, or null when nothing changed. A name still in use is left alone.
-const RENAMED={scene:['scene','scenes'],output:['output','outputs'],macro:['macro','macros'],sound:['sound','sounds']};
+const RENAMED={scene:['scene','scenes'],output:['output','outputs'],macro:['macro','macros'],sound:['sound','sounds'],eq:['preset']};
 function followRenames(action,settings,st){
   const [key,list]=(Object.hasOwn(RENAMED,action)&&RENAMED[action])||[],s=settings||{};
   if(!key||!st||!Array.isArray(st.renames))return null;
-  const have=st[list]||[],follow=name=>{
+  const have=action==='eq'?st.sound?.presets||[]:st[list]||[],kind=action==='eq'?'eqpreset':action,follow=name=>{
     let now=name;
-    for(const r of st.renames){if(have.includes(now))break;if(r&&r.kind===action&&r.from===now&&typeof r.to==='string')now=r.to;}
+    for(const r of st.renames){if(have.includes(now))break;if(r&&r.kind===kind&&r.from===now&&typeof r.to==='string')now=r.to;}
     return have.includes(now)?now:name;
   };
   const next={...s};let changed=false;
@@ -376,4 +400,4 @@ function followRenames(action,settings,st){
   }
   return changed?next:null;
 }
-module.exports={followRenames,THEMES,BUS_MODES,busModeName,renderDuckDial,balanceLabel,renderBalanceDial,busIndex,partOutputs,outputsLabel,renderNote,renderKey,renderDial,renderNowPlaying,renderNowPlayingKey,renderTrackDial,renderAppDial,time,profileSettings};
+module.exports={setWords,followRenames,THEMES,BUS_MODES,busModeName,renderDuckDial,balanceLabel,renderBalanceDial,busIndex,partOutputs,outputsLabel,renderNote,renderKey,renderDial,renderNowPlaying,renderNowPlayingKey,renderTrackDial,renderAppDial,time,profileSettings};

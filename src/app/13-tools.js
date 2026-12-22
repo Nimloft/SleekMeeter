@@ -598,13 +598,19 @@ async function renderBackups() {
   }
 }
 $("#exportSettings").addEventListener("click", async () => {
-  try { const p = await engine.settingsExport(); if (p) toast("Saved your settings"); } catch (e) { fail(e); }
+  try { 
+    await saveNow();
+    const p = await engine.settingsExport();
+    if (!p) return;
+    toast(`Backup saved: settings, ${p.scenes} scenes and ${p.sounds} sounds`);
+    if (p.leftOut) toast(`${p.leftOut} sounds were too big for the backup, so copy those yourself`);
+  } catch (e) { fail(e); }
 });
 $("#importSettings").addEventListener("click", async () => {
   try {
     const p = await engine.settingsImport();
     if (!p) return;
-    toast("Restored your settings");
+    toast("Restored your settings, scenes and sounds");
     setTimeout(() => location.reload(), 700);
   } catch (e) { fail(e); }
 });
@@ -612,7 +618,8 @@ $("#resetLayout").addEventListener("click", async () => {
   try {
     if (settings.mini) { setMini(false, false); await new Promise((r) => setTimeout(r, 450)); }
     for (const k of Object.keys(settings.appearance || {})) if (settings.appearance[k]) settings.appearance[k].hidden = false;
-    settings.mini = false; settings.panelDocked = true;
+    settings.mini = false; settings.panelDocked = true; settings.windowFixed = false;
+    applyWindowLocks();
     saveSettings();
     await engine.resetLayout();
     chans.forEach(paintLook);
@@ -710,6 +717,8 @@ function quickActions() {
     ["Spectrum analyzer", "Tools", "frequency fft eq hum rumble sibilance analyser", openSpectrum],
     ["Level history", "Tools", "graph clipping loudness over time remember record", openHistory],
     ["Performance", "Tools", "cpu memory speed slow stutter lag diagnostics report", openPerf],
+    ["Lock the mixer", "Tools", "padlock accidental clicks touch freeze", () => setUiLock(true)],
+    [settings.windowFixed ? "Let the window move again" : "Keep the window in place", "Tools", "fixed position pin drag resize monitor", () => setWindowFixed(!settings.windowFixed), "Tools:Keep the window in place"],
     ["Clear all solos", "Tools", "solo unsolo silence", () => menuAction("unsolo")],
     ["Hear yourself", "Tools", "record playback stream mix test", openHear],
     ["Device fallbacks", "Tools", "outputs backup device priority headphones unplugged", openOutputFallback],

@@ -14,6 +14,18 @@ test('starter profile resolves named roles and respects explicit assignments', (
   assert.equal(studio.profileSettings({ channelRole: 'chat', channel: 'Strip[6]' }, state).channel, 'Strip[6]');
   assert.equal(studio.profileSettings({ sceneRole: 'streaming' }, state).scene, 'Streaming');
 });
+test('Keys speak the language of Stream Deck, but never translate a name someone chose',()=>{
+ const st={strips:[],scenes:['PLAYING','Evening']},e={st,status:'ok',chan:()=>null,gainOf:()=>0,muteOf:()=>false,routeOf:()=>true,breath:()=>1};
+ try{
+  for(const code of ['de','fr','es','ja']){
+   const words=require(`../com.nimloft.sleekmeeter.sdPlugin/${code}.json`).Localization;
+   studio.setWords(words);
+   assert.match(decode(studio.renderKey({action:'scene',settings:{}},e)),new RegExp(words['Choose scene']));
+   assert.match(decode(studio.renderKey({action:'macrobutton',settings:{button:12}},{...e,st:{...st,sound:{}}})),new RegExp(words['BUTTON #'].replace('#','12')));
+   assert.match(decode(studio.renderKey({action:'scene',settings:{scene:'PLAYING'}},e)),/PLAYING/);
+  }
+ }finally{studio.setWords(null);}
+});
 function environment(){const ch={key:'Strip[1]',name:'Music & games',gain:-14,mute:false,a:[true],b:[false]};return{st:{},status:'ok',chan:key=>key===ch.key?ch:null,gainOf:c=>c.gain,muteOf:c=>c.mute,routeOf:()=>true,breath:()=>.5,ch};}
 test('Now Playing composes cover, escaped metadata, timeline and independently selected channel gain',()=>{
  const e=environment(),settings={channel:'Strip[1]'},media={available:true,title:'Track <one>',artist:'A & B',position:45,duration:222,playing:true,art:'data:image/png;base64,aGVsbG8='};

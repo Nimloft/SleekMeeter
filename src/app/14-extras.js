@@ -388,8 +388,9 @@ function discordSpeakers(d) {
 function paintDiscord(s) {
   discordState = s || discordState;
   // Discord's voice channel, your name and the people talking, shown as Discord spells them.
-  keepNames("discord", [discordState.channel, discordState.user, ...(discordState.speaking || [])]);
+  keepNames("discord", [discordState.channel, discordState.user, ...(discordState.speaking || []), ...(discordState.members || []).map((m) => m.name)]);
   if (PANEL) { paintPanelDiscord(); return; }
+  paintCall();
   const d = discordState, on = !!XDISCORD().on;
   const note = !on ? "" : d.ready ? (d.channel ? `In ${d.channel}` : "Connected") : "Not connected";
   $("#discordNote").textContent = note;
@@ -410,6 +411,48 @@ function paintDiscord(s) {
     badge.hidden = !(on && d.ready && (d.mute || d.deaf));
     $("#discordBadgeText").textContent = d.deaf ? "Discord deafened" : "Discord muted";
   }
+}
+// Everyone in the call with a volume of their own, under Apps → Volumes.
+const callRows = new Map();
+function makeCallRow(id) {
+  const el = document.createElement("div");
+  el.className = "app-row call-row";
+  el.innerHTML = `<span class="app-name"><i class="live" aria-hidden="true"></i><span class="t" data-no-i18n></span></span>`
+    + `<input type="range" min="0" max="200" step="1"><output></output><button type="button" class="tog mute" aria-pressed="false">Mute</button>`;
+  const row = { el, name: $(".t", el), slider: $("input", el), out: $("output", el), mute: $(".mute", el), live: $(".live", el), held: 0, timer: 0 };
+  row.slider.addEventListener("input", () => {
+    row.held = Date.now() + 1200;
+    row.out.textContent = `${row.slider.value}%`;
+    clearTimeout(row.timer);
+    row.timer = setTimeout(() => engine.discordUser(id, +row.slider.value, null).catch(fail), 60);
+  });
+  row.slider.addEventListener("dblclick", () => { row.slider.value = 100; row.slider.dispatchEvent(new Event("input")); });
+  row.mute.addEventListener("click", () => {
+    const mute = row.mute.getAttribute("aria-pressed") !== "true";
+    row.held = Date.now() + 1200;
+    row.mute.setAttribute("aria-pressed", String(mute));
+    engine.discordUser(id, null, mute).catch(fail);
+  });
+  return row;
+}
+function paintCall() {
+  const d = discordState, people = XDISCORD().on && d.ready && d.channel ? d.members || [] : [];
+  $("#callMembers").hidden = !people.length;
+  for (const p of people) {
+    let row = callRows.get(p.id);
+    if (!row) { row = makeCallRow(p.id); callRows.set(p.id, row); }
+    if (!row.el.isConnected) $("#callList").appendChild(row.el);
+    if (row.name.textContent !== p.name) {
+      row.name.textContent = p.name;
+      row.slider.setAttribute("aria-label", `${p.name} volume`);
+    }
+    row.live.classList.toggle("on", (d.speaking || []).includes(p.name));
+    if (Date.now() < row.held) continue;
+    row.slider.value = p.volume;
+    row.out.textContent = `${p.volume}%`;
+    row.mute.setAttribute("aria-pressed", String(!!p.mute));
+  }
+  for (const [id, row] of callRows) if (!people.some((p) => p.id === id)) { row.el.remove(); callRows.delete(id); }
 }
 function syncDiscord() {
   const d = XDISCORD();

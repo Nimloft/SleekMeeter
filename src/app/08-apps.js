@@ -225,7 +225,7 @@ function makeAppRow(a) {
   el.className = "app-row";
   el.innerHTML = `<span class="app-name"><i class="live" aria-hidden="true"></i><span class="av" aria-hidden="true"></span><span class="t"></span></span>`
     + `<input type="range" min="0" max="100" step="1"><output></output><button type="button" class="tog mute" aria-pressed="false">Mute</button>`
-    + `<div class="app-route"><select class="route" title="Which output this app plays to"></select><small class="app-route-status" hidden></small></div>`;
+    + `<div class="app-route"><select class="route" title="Which output this app plays to"></select><button type="button" class="tog app-level" title="Keep this app at a similar loudness to the others" hidden>Level</button><small class="app-route-status" hidden></small></div>`;
   const row = { el, slider: $("input", el), out: $("output", el), mute: $(".mute", el), name: $(".t", el), live: $(".live", el), route: $(".route", el), pids: a.pids || [], lockUntil: 0, isMuted: false };
   row.route.setAttribute("aria-label", `Output for ${a.name}`);
   row.route.addEventListener("change", async () => {
@@ -233,6 +233,14 @@ function makeAppRow(a) {
     const ch = channelForDevice(dev);
     await moveAppAssignment(row.session, dev, ch && inputReference(ch, dev), dev ? playbackName(dev) : "Windows default", appRouteNotice);
     fillRoute(row);
+  });
+  row.level = $(".app-level", el);
+  row.level.setAttribute("aria-label", `Level ${a.name}`);
+  row.level.addEventListener("click", () => {
+    const al = AL(), leave = !al.skip.includes(a.exe);
+    al.skip = leave ? [...al.skip, a.exe] : al.skip.filter((x) => x !== a.exe);
+    saveSettings();
+    row.level.setAttribute("aria-pressed", String(!leave));
   });
   row.slider.setAttribute("aria-label", `${a.name} volume`);
   row.slider.addEventListener("input", () => {
@@ -264,6 +272,8 @@ function updateAppRow(row, a) {
     fillAvatar(av, a.exe, a.name);
   }
   row.pids = a.pids || [];
+  row.level.hidden = !AL().on;
+  row.level.setAttribute("aria-pressed", String(!AL().skip.includes(a.exe)));
   row.route.disabled = !row.pids.length;
   row.live.classList.toggle("on", !!a.active);
   row.live.title = a.active ? "Playing sound" : "Not playing right now";
@@ -305,6 +315,15 @@ async function refreshApps(fresh = true) {
     appsFailed = true;
   } finally { appsBusy = false; }
 }
+// Auto-leveling (autolevel.rs).
+const AL = () => (settings.autoLevel = Object.assign({}, DEFAULT_SETTINGS.autoLevel, settings.autoLevel));
+const autoLevelRange = bindRange("autoLevelTarget", () => AL().target, (v) => { AL().target = v; }, (v) => `${v} dB`);
+function syncAutoLevel() {
+  $("#autoLevelOn").checked = !!AL().on;
+  $("#autoLevelOpts").hidden = !AL().on;
+  autoLevelRange._sync();
+}
+$("#autoLevelOn").addEventListener("change", (e) => { AL().on = e.target.checked; saveSettings(); syncAutoLevel(); for (const [, row] of appRows) row.level.hidden = !AL().on; });
 function openAppVolumes(tab = "volumes", destination = "", inspectExe = "") {
   appRows.clear();
   appListEl.textContent = "";
@@ -315,6 +334,7 @@ function openAppVolumes(tab = "volumes", destination = "", inspectExe = "") {
   appsFailed = false;
   assignmentSignature = "";
   assignmentDestination = destination;
+  syncAutoLevel();
   if (!appsDlg.open) appsDlg.showModal();
   selectAppsTab(tab, true);
   refreshApps();

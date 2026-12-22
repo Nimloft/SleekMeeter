@@ -19,6 +19,10 @@
   .sound { display: none; padding: 6px 14px; border-radius: 10px; background: rgba(20,20,28,.78); font-size: 18px; box-shadow: 0 4px 16px rgba(0,0,0,.45); }
   .sound.show { display: inline-block; animation: pop .25s ease-out; }
   .sound::before { content: "♪ "; opacity: .7; }
+  .song { display: none; max-width: min(560px, 90vw); padding: 8px 16px; border-radius: 10px; background: rgba(20,20,28,.78); font-size: 18px; box-shadow: 0 4px 16px rgba(0,0,0,.45); }
+  .song.show { display: block; animation: pop .25s ease-out; }
+  .song b, .song span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .song span { font-weight: 400; font-size: 15px; opacity: .8; }
   @keyframes pop { from { transform: translateY(6px); opacity: 0; } to { transform: none; opacity: 1; } }
 </style>
 </head>
@@ -27,14 +31,15 @@
   <div class="badge" id="badge"></div>
   <div class="meter" id="meter"><i id="fill"></i></div>
   <div class="sound" id="sound"></div>
+  <div class="song" id="song"><b id="title"></b><span id="artist"></span></div>
 </div>
 <script>
 (() => {
-  // Options go in the address: ?k=KEY&mic=0&show=badge,meter,sound&secs=4
+  // Options go in the address: ?k=KEY&mic=0&show=badge,meter,sound,song&secs=4
   const q = new URLSearchParams(location.search);
   const key = q.get("k") || "";
   const mic = parseInt(q.get("mic") || "0", 10) || 0;
-  const show = (q.get("show") || "badge,meter,sound").split(",");
+  const show = (q.get("show") || "badge,meter,sound,song").split(",");
   const secs = Math.max(1, parseFloat(q.get("secs") || "4"));
   const $ = (id) => document.getElementById(id);
   $("meter").classList.toggle("off", !show.includes("meter"));
@@ -58,6 +63,9 @@
       if (on && s.textContent !== d.sound.name) s.textContent = d.sound.name;
       if (on && !s.classList.contains("show")) { s.classList.remove("show"); void s.offsetWidth; }
       s.classList.toggle("show", !!on);
+      const song = show.includes("song") && d.song;
+      if (song) { $("title").textContent = song.title; $("artist").textContent = song.artist; }
+      $("song").classList.toggle("show", !!song);
     } catch (e) { /* the app may be restarting; keep trying */ }
   }
   setInterval(tick, 100);

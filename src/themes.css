@@ -1252,7 +1252,7 @@ body:not([data-theme="arcade"], [data-theme="bubblegum"], [data-theme="abyss"], 
 :root body[data-theme="transit"] .fader.h { --cap-w: 30px; }
 :root body[data-theme="transit"] .fader.h .thumb { top: 0; bottom: 0; }
 /* No headroom above a sideways pot for its seedling. */
-:root body[data-theme] .bar :is(#pinBtn, #dockBtn)[aria-pressed="true"] { background: var(--amber); color: var(--on-ink); }
+:root body[data-theme] .bar :is(#pinBtn, #lockBtn, #dockBtn)[aria-pressed="true"] { background: var(--amber); color: var(--on-ink); }
 /* Themes without a bay around the rows: leave room above the first row for its outline, scallops or glow. */
 :root body:is([data-theme="neon"], [data-theme="terminal"], [data-theme="arcade"], [data-theme="block"], [data-theme="bubblegum"]) .mini-view { padding-top: 6px; }
 
@@ -2062,7 +2062,7 @@ body:not([data-theme="arcade"], [data-theme="bubblegum"], [data-theme="abyss"], 
 :root body[data-theme="riso"] :is(.btn.primary, .btn[aria-pressed="true"], .update-btn) { color: #f8f4eb; background: var(--rs-blue); box-shadow: 3px 3px 0 var(--rs-pink); }
 :root body[data-theme="riso"] .bar { background: #f3eee2f0; box-shadow: inset 0 -2px 0 var(--rs-blue); }
 :root body[data-theme="riso"] .bar :is(.btn, .keys) { box-shadow: inset 0 0 0 1.5px var(--rs-blue); text-transform: uppercase; letter-spacing: .05em; }
-:root body[data-theme="riso"] .bar :is(#pinBtn, #dockBtn)[aria-pressed="true"] { background: var(--rs-blue); color: #f8f4eb; }
+:root body[data-theme="riso"] .bar :is(#pinBtn, #lockBtn, #dockBtn)[aria-pressed="true"] { background: var(--rs-blue); color: #f8f4eb; }
 /* Meters: rows of halftone dots in the channel's colour, pink near 0 dB and orange past it. */
 :root body[data-theme="riso"] .strip .well { border-radius: 0; background: transparent; box-shadow: inset 0 0 0 1.5px #0078bf59; }
 :root body[data-theme="riso"] .meter { border-radius: 0; -webkit-mask: radial-gradient(circle, #000 0 2.1px, transparent 2.5px) 50% 100% / 100% 5px; mask: radial-gradient(circle, #000 0 2.1px, transparent 2.5px) 50% 100% / 100% 5px; }
@@ -2210,7 +2210,7 @@ body:not([data-theme="arcade"], [data-theme="bubblegum"], [data-theme="abyss"], 
 :root body[data-theme="aero"] :is(.strip, .mini-row) .tog.solo[aria-pressed="true"] { --gel: #f08a00; }
 :root body[data-theme="aero"] :is(.strip, .mini-row) .tog.mute[aria-pressed="true"] { --gel: #e0302a; }
 :root body[data-theme="aero"] .bar { background: linear-gradient(180deg, #ffffffd9, #e8f6ffcc); box-shadow: inset 0 -1px 0 #ffffff, 0 1px 0 #6fb3dd66, 0 4px 12px #0a4a7a1a; }
-:root body[data-theme="aero"] .bar :is(#pinBtn, #dockBtn)[aria-pressed="true"] { --gel: var(--amber); }
+:root body[data-theme="aero"] .bar :is(#pinBtn, #lockBtn, #dockBtn)[aria-pressed="true"] { --gel: var(--amber); }
 /* Meters: polished bars with a highlight down one side. */
 :root body[data-theme="aero"] .strip .well { border-radius: 8px; background: #0a4a7a12; box-shadow: inset 0 1px 3px #0a4a7a33, 0 1px 0 #fff; }
 :root body[data-theme="aero"] .meter { -webkit-mask: none; mask: none; border-radius: 3px; }

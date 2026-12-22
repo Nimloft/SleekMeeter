@@ -28,12 +28,15 @@
  *   appVolumes() -> [{exe, name, volume, mute, active}] / appVolumeSet(exe, volume, mute)   per-app volume
  *   selftestInputs() -> {devices} / selftestRun(input, output, secs)   hear-yourself test
  *   macroRun(name) / actionRun(action, target) / onMacros(cb) cb([names running])   macros and single actions
+ *   onMacroError(cb) cb({ name, step, error })
+ *   buttonLearn(on) / onButtonLearned(cb) cb("PadLB+PadA")   gamepad buttons as shortcuts
+ *   shareExport({ scenes, macros, eqPresets }) -> counts / sharePreview() -> what's in a file, and its devices / shareApply({ "in:Their mic": "Your mic" })
  *   obsControl(what, target)   obsscene | obsstream | obsrecord | obsreplay, target a scene or start/stop
  *   soundsPlaying() -> [names] / soundStopOne(name) / soundWave(path) -> {secs, peaks, cut}
  *   replayHold() -> {secs, peaks, tracks} / replayListen(output, from, to) / replayListenStop() / replaySaveHeld(name, from, to) -> path / replayRelease()
  *   headphonesFind(query) -> [{name, by, path}] / headphonesEq(path) -> Equalizer APO text   (AutoEq)
  *   soundDevices() -> {devices, auto} / soundPick() -> [paths] / soundPickFolder() -> [paths] / soundPickPack() -> {folder,count}|null (copied into the data folder) / soundImport(paths) -> [copied paths] / soundPlay(name) / soundStop()   soundboard
- *   twitchStatus() / onTwitchStatus(cb)   {connected, message, last, reward: {id, user, text, at}|null} of the Twitch chat link
+ *   twitchStatus() / onTwitchStatus(cb)   {connected, message, last, reward: {id, user, text, at}|null, sites: {youtube: {connected, message}}} of the chat links
  *   remoteStatus() -> {running, message, urls}   Sleekmeeter Remote
  *   historyGet(minutes) -> {keys, series, stats, ...} / historyClear()   level history
  *   listeningGet() -> {today, loudDb, days: [{day, outputs: {"Bus[0]": [soundSecs, secs at or above each of loudDb]}}]} / listeningClear()   listening summary
@@ -48,6 +51,8 @@
  *   driverCheck() -> same shape as crackleCheck, plus {ours} (Voicemeeter's own driver) and action "downloadVoicemeeter"   Driver check
  *   openWindowsPage(page)   page: playback | recording | power | bluetooth | network | devices
  *   btStatus() -> {users: [{device, app}]} / onBtCallMode(cb) cb(same): Bluetooth headsets an app switched to call quality
+ *   coachTone() -> {secs, speechSecs, enough, message, bands: [[hz, voice, speech]]}   Tone match, after coachStart(target, true)
+ *   trayLabels([show, panel, quit])   the tray menu in the window's language
  *   coachStart(target) / coachStop() / coachStatus() -> {running, target, secs, speechSecs, enough, level, noise, message, tips: [{id, title, detail, fix}]}   Mic coach
  *   goLiveCheck() -> same shape (action "set" adds {button, param, value}) / onGoLive(cb) cb({items}) when OBS went live and something's wrong
  *   onAlert(cb)   cb({kind: mutedTalk|silent|clip, name, text}): talking while muted, a silent or clipping stream
@@ -64,11 +69,11 @@
  *   screens() -> [{name, label}]   for Settings → Volume overlay
  *   backupsList() -> [{file, label}] / backupRestore(file) / backupBefore(why)   Voicemeeter backups
  *   windowsOutput() -> {state: ok|wrong|unknown, output, calls, target} / fixAudio() -> {moved, restarted} / onWindowsOutput(cb)
- *   settingsExport() / settingsImport() -> file name or null   backup and restore
+ *   settingsExport() -> { path, scenes, sounds, leftOut } / settingsImport() -> file name, or null   backup and restore
  *   resetLayout()   default window size and position, panel docked
  *   spectrumSources() -> [{id, name, kind}] / spectrumStart(id) / spectrumKeepalive() / spectrumStop() / onSpectrum(cb) cb({bands, rate, peakHz, peakDb})
  *   vbanGet() -> {available, enabled, instreams, outstreams} / vbanSet(key, value) / vbanSendText(ip, port, stream, text)
- *   discordStatus() / onDiscordStatus(cb) {on, connected, ready, message, user, channel, mute, deaf, selfSpeaking, speaking} / discordVoice("mute"|"deaf", value|null) / discordSignOut()
+ *   discordStatus() / onDiscordStatus(cb) {on, connected, ready, message, user, channel, mute, deaf, selfSpeaking, speaking, members: [{id, name, volume, mute}]} / discordUser(id, volume 0–200|null, mute|null) / discordVoice("mute"|"deaf", value|null) / discordSignOut()
  *   hooksStatus() -> {mqtt: {connected, message}, webhook} / hooksTest()   webhooks and MQTT
  *   templateSave(template) -> path | null / templateOpen() -> template | null   setup templates
  *   langFiles() -> {code: {english: translated}}   translations in the lang folder
@@ -110,7 +115,7 @@
       { keys: "Ctrl+Alt+S", action: "window", target: "" },
     ],
     startWithWindows: false, startInTray: false, launchVoicemeeter: false, hideVoicemeeter: false, lockVoicemeeter: false, vmButton: true,
-    osdOn: true, osdDiscord: false, overlay: true, alwaysOnTop: false, mini: false, hideSoloMono: true, streamerMode: true, lockArrangement: false,
+    osdOn: true, osdDiscord: false, overlay: true, alwaysOnTop: false, windowFixed: false, uiLocked: false, mini: false, hideSoloMono: true, streamerMode: true, lockArrangement: false,
     sceneRules: [], checkUpdates: false, betaUpdates: false, skippedVersion: "", streamDeckOffered: "", usagePing: null, oled: false,
     fades: { on: true, muteMs: 250, sceneMs: 1200 },
     ducking: { on: false, trigger: "Strip[0]", also: [], targets: [], amount: 12, threshold: -40, attackMs: 150, releaseMs: 800, holdMs: 700, voiceAware: false, speechThreshold: 0.6 },
@@ -127,7 +132,10 @@
     obs: { on: false, host: "127.0.0.1", port: 4455, password: "", rules: [], liveDo: "", liveScene: "", offDo: "", offScene: "" },
     clipWarn: { on: false, target: "Strip[0]" },
     soundboard: { device: "", volume: 100, sounds: [] },
-    twitch: { on: false, channel: "", who: "mods", cooldown: 3, commands: [], rewards: [] },
+    twitch: { on: false, channel: "", who: "mods", cooldown: 3, commands: [], rewards: [], events: [] },
+    youtube: { on: false, channel: "", key: "" },
+    autoLevel: { on: false, target: -18, skip: [] },
+    overlaySong: { on: false, browsers: false },
     remote: { on: false, port: 8787, key: "", scope: "network" },
     history: { on: false },
     streamBus: "",
@@ -257,6 +265,12 @@
     macroRun(name) { return this.invoke("macro_run", { name }); }
     actionRun(action, target) { return this.invoke("action_run", { action, target }); }
     onMacros(cb) { return this.listen("macros-running", (e) => cb(e.payload)); }
+    onMacroError(cb) { return this.listen("macro-error", (e) => cb(e.payload)); }
+    buttonLearn(on) { return this.invoke("button_learn", { on }); }
+    onButtonLearned(cb) { return this.listen("button-learned", (e) => cb(e.payload)); }
+    shareExport(picked) { return this.invoke("share_export", { picked }); }
+    sharePreview() { return this.invoke("share_preview"); }
+    shareApply(devices) { return this.invoke("share_apply", { devices }); }
     obsControl(what, target = "") { return this.invoke("obs_control", { what, target }); }
     replayHold() { return this.invoke("replay_hold"); }
     replayListen(output, from, to) { return this.invoke("replay_listen", { output, from, to }); }
@@ -291,7 +305,9 @@
     openWindowsPage(page) { return this.invoke("open_windows_page", { page }); }
     btStatus() { return this.invoke("bt_status"); }
     onBtCallMode(cb) { return this.listen("bt-callmode", (e) => cb(e.payload)); }
-    coachStart(target) { return this.invoke("coach_start", { target }); }
+    coachStart(target, tone = false) { return this.invoke("coach_start", { target, tone }); }
+    coachTone() { return this.invoke("coach_tone"); }
+    trayLabels(labels) { return this.invoke("tray_labels", { labels }); }
     coachStop() { return this.invoke("coach_stop"); }
     coachStatus() { return this.invoke("coach_status"); }
     goLiveCheck() { return this.invoke("golive_check"); }
@@ -355,6 +371,7 @@
     vbanSet(key, value) { return this.invoke("vban_set", { key, value }); }
     vbanSendText(ip, port, stream, text) { return this.invoke("vban_send_text", { ip, port, stream, text }); }
     discordStatus() { return this.invoke("discord_status"); }
+    discordUser(id, volume, mute) { return this.invoke("discord_user", { id, volume, mute }); }
     discordVoice(what, value = null) { return this.invoke("discord_voice", { what, value }); }
     discordSignOut() { return this.invoke("discord_sign_out"); }
     onDiscordStatus(cb) { return this.listen("discord-status", (e) => cb(e.payload)); }
@@ -487,7 +504,7 @@
       if (ed < 3) return undefined;
       const start = strip ? { "Pitch.On": 0, "Pitch.DryWet": 100, "Pitch.PitchValue": 0, "Pitch.LoFormant": 0, "Pitch.MedFormant": 0, "Pitch.HiFormant": 0,
         "Comp.Attack": 10, "Comp.Release": 50, "Comp.Knee": 0.5, "Comp.GainIn": 0, "Comp.GainOut": 0, "Comp.MakeUp": 1,
-        "Gate.Damping": -60, "Gate.BPSidechain": 100, "Gate.Attack": 10, "Gate.Hold": 200, "Gate.Release": 1250, "Denoiser.Threshold": 0,
+        "Gate.Damping": -60, "Gate.BPSidechain": 100, "Gate.Attack": 10, "Gate.Hold": 200, "Gate.Release": 1250, "Denoiser.Threshold": 0, "Denoiser.Bypass": 0,
         Reverb: 0, Delay: 0, Fx1: 0, Fx2: 0, PostReverb: 0, PostDelay: 0, PostFx1: 0, PostFx2: 0 }
         : { ReturnReverb: 0, ReturnDelay: 0, ReturnFx1: 0, ReturnFx2: 0, "Fx.Reverb.On": 0, "Fx.Reverb.AB": 0, "Fx.Delay.On": 0, "Fx.Delay.AB": 0 };
       return tail in start ? set[name] ?? start[tail] : undefined;
@@ -673,6 +690,8 @@
           const key = `${prefix}[${i}]`;
           if (scope && !scope.channels.includes(key)) return;
           channels[key] = structuredClone({
+            ...(scope?.eq && this.soundParam(`${key}.EQ.on`) != null ? { eq: Object.fromEntries(["EQ.channel[0].cell[0].gain", "EQ.on"].map((n) => [`${key}.${n}`, this.soundParam(`${key}.${n}`)])) } : {}),
+            ...(scope?.effects && prefix === "Strip" ? { effects: { [`${key}.Reverb`]: this.soundParam(`${key}.Reverb`) ?? 0 } } : {}),
             ...(!scope || scope.levels ? { gain: ch.gain, layers: ch.layers } : {}),
             ...(!scope || scope.mutes ? { mute: ch.mute } : {}),
             ...(!scope || scope.routes ? { a: ch.a, b: ch.b } : {}),
@@ -687,7 +706,11 @@
       const { channels, mics, partial } = this.sceneMixes.get(name) || {};
       if (channels) {
         for (const [list, prefix] of [["strips", "Strip"], ["buses", "Bus"]]) {
-          this.state[list].forEach((ch, i) => Object.assign(ch, structuredClone(channels[`${prefix}[${i}]`])));
+          this.state[list].forEach((ch, i) => {
+            const { eq, effects, ...rest } = structuredClone(channels[`${prefix}[${i}]`] || {});
+            Object.assign(ch, rest);
+            for (const [n, v] of Object.entries({ ...eq, ...effects })) this.setFloat(n, v, true);
+          });
         }
         this._micLive ||= {};
         for (const c of this.settings.micFx?.chains || []) if (mics[c.target]) {
@@ -958,6 +981,22 @@
     }
     actionRun(action, target) { (this.actions ||= []).push([action, target]); return Promise.resolve(); }
     onMacros(cb) { this._onMacros = cb; return Promise.resolve(); }
+    onMacroError(cb) { this._onMacroError = cb; return Promise.resolve(); }
+    buttonLearn(on) { this._buttonLearn = on; return Promise.resolve(); }
+    onButtonLearned(cb) { this._onButtonLearned = cb; return Promise.resolve(); }
+    shareExport(picked) { this.shared = picked; return Promise.resolve({ scenes: picked.scenes.length, macros: picked.macros.length, eqPresets: picked.eqPresets.length, sounds: picked.macros.length ? 1 : 0, leftOut: [] }); }
+    sharePreview() {
+      return Promise.resolve({ scenes: ["Podcast"], macros: ["Start the show"], eqPresets: ["Warm voice"], sounds: ["Airhorn"], otherEdition: true,
+        devices: [{ kind: "in", name: "Microphone (Blue Yeti)", local: "" }, { kind: "out", name: "Speakers (Realtek(R) Audio)", local: "Speakers (Realtek(R) Audio)" }],
+        inputs: ["Microphone (Shure MV7)"], outputs: ["Speakers (Realtek(R) Audio)", "Headphones (Arctis Nova Pro)"] });
+    }
+    shareApply(devices) {
+      this.sharedDevices = devices;
+      this.scenes.push("Podcast");
+      (this.settings.macros ||= []).push({ name: "Start the show", steps: [{ action: "scene", target: "Podcast" }] });
+      (this.settings.eqPresets ||= []).push({ name: "Warm voice", bands: [], trim: 0 });
+      return Promise.resolve({ scenes: 1, macros: 1, eqPresets: 1, sounds: 0 });
+    }
     obsControl(what, target = "") {
       const o = (this._obs ||= {});
       if (what === "obsscene") o.scene = target;
@@ -990,11 +1029,13 @@
     }
     // With chat on, a viewer seems to redeem a channel point reward every few seconds (for adding rewards).
     twitchStatus() {
-      const t = this.settings.twitch || {};
-      if (!t.on) return Promise.resolve({ connected: false, message: "Off", last: "", reward: null });
-      if (!t.channel) return Promise.resolve({ connected: false, message: "Enter your channel name", last: "", reward: null });
+      const t = this.settings.twitch || {}, site = (s, joined) => (!s || !s.on ? { connected: false, message: "Off" }
+        : !s.channel ? { connected: false, message: "Enter your channel name" } : { connected: true, message: joined });
+      const sites = { youtube: site(this.settings.youtube, "In your stream's chat") };
+      if (!t.on) return Promise.resolve({ connected: false, message: "Off", last: "", reward: null, sites });
+      if (!t.channel) return Promise.resolve({ connected: false, message: "Enter your channel name", last: "", reward: null, sites });
       const at = Math.floor(Date.now() / 3000) * 3000;
-      return Promise.resolve({ connected: true, message: `In #${t.channel} chat`, last: "", reward: { id: "27c8e486-a386-40cc-9a4b-dbb5cf01e439", user: "Viewer", text: "airhorn", at } });
+      return Promise.resolve({ connected: true, message: `In #${t.channel} chat`, last: "", sites, reward: { id: "27c8e486-a386-40cc-9a4b-dbb5cf01e439", user: "Viewer", text: "airhorn", at } });
     }
     onTwitchStatus(cb) { this._twitchCb = cb; return Promise.resolve(); }
     remoteStatus() {
@@ -1186,6 +1227,15 @@
     btStatus() { return Promise.resolve({ users: [] }); }
     onBtCallMode(cb) { this._btCallMode = cb; return Promise.resolve(); }
     coachStart(target) { this._coach = { target, at: Date.now() }; return Promise.resolve(); }
+    trayLabels(labels) { this._trayLabels = labels; return Promise.resolve(); }
+    // A dull, boomy voice against the average one. Preview time runs fast.
+    coachTone() {
+      const speech = [43.5, 54.4, 57.7, 56.8, 60.2, 60.3, 59, 62.1, 62.1, 60.5, 56.8, 53.7, 53, 52, 48.7, 48.1, 46.8, 45.6, 44.5, 44.3, 43.7, 43.4];
+      const hz = [80, 100, 125, 160, 200, 250, 315, 400, 500, 630, 800, 1000, 1250, 1600, 2000, 2500, 3150, 4000, 5000, 6300, 8000, 10000];
+      const secs = this._coach ? (Date.now() - this._coach.at) / 100 : 0, mid = speech.slice(6, 17).reduce((a, b) => a + b, 0) / 11;
+      return Promise.resolve({ secs, speechSecs: secs * 0.9, enough: secs * 0.9 >= 8, message: "",
+        bands: hz.map((f, i) => [f, +(speech[i] - mid + (f < 300 ? 5 : f > 3000 ? -6 : 0)).toFixed(1), +(speech[i] - mid).toFixed(1)]) });
+    }
     coachStop() { this._coach = null; return Promise.resolve(); }
     coachStatus() {
       const c = this._coach;
@@ -1374,7 +1424,7 @@
       return Promise.resolve(`C:\\Users\\you\\Music\\Sleekmeeter replays\\${name}${(r.tracks || []).length ? "" : ".wav"}`);
     }
     replayOpenFolder() { return Promise.resolve(); }
-    settingsExport() { return Promise.resolve("Sleekmeeter settings.json"); }
+    settingsExport() { return Promise.resolve({ path: "Sleekmeeter backup.json", scenes: this.scenes.length, sounds: 3, leftOut: 0 }); }
     setupExport() { return Promise.resolve("Sleekmeeter setup.json"); }
     setupPreview() { return Promise.resolve(null); }
     setupApply() { return Promise.resolve("migration-backups/demo"); }
@@ -1445,8 +1495,13 @@
     vbanSendText(ip) { return /^\d+\.\d+\.\d+\.\d+$/.test(ip) ? Promise.resolve() : Promise.reject("Type an address like 192.168.1.20"); }
     discordStatus() {
       const d = (this.settings && this.settings.discord) || {};
-      return Promise.resolve(d.on ? { on: true, connected: true, ready: true, message: "Connected", user: "you", channel: "Squad", mute: false, deaf: false, speaking: ["Alex"] }
+      return Promise.resolve(d.on ? { on: true, connected: true, ready: true, message: "Connected", user: "you", channel: "Squad", mute: false, deaf: false, speaking: ["Alex"], members: this._discordMembers || (this._discordMembers = [{ id: "1", name: "Alex", volume: 100, mute: false }, { id: "2", name: "Sam", volume: 65, mute: false }]) }
         : { on: false, connected: false, message: "Off" });
+    }
+    discordUser(id, volume, mute) {
+      const m = (this._discordMembers || []).find((m) => m.id === id);
+      if (m) { if (volume != null) m.volume = volume; if (mute != null) m.mute = mute; }
+      return Promise.resolve();
     }
     discordVoice() { return Promise.reject("Discord isn't connected in the preview"); }
     discordSignOut() { return Promise.resolve(); }

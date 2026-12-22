@@ -140,7 +140,11 @@ const eqBase = (c) => `${eqNow.ch.prefix}.EQ.channel[${c}]`;
 const eqSpeakerCount = (ch) => (ch.kind === "bus" ? EQ_SPEAKERS : 2);
 const eqEdited = () => (eqSpeaker.value === "all" ? Array.from({ length: EQ_SPEAKERS }, (_, c) => c) : [+eqSpeaker.value]);
 const eqShown = () => eqNow.speakers[eqSpeaker.value === "all" ? 0 : +eqSpeaker.value];
+const eqUndo = valueRecorder();
+// After an undo or redo: read the bands again.
+const eqStepped = () => { if (eqDlg.open && eqNow) { eqTouched = 0; setTimeout(() => { if (eqDlg.open && eqNow) eqLoad(eqNow.ch, false); }, 120); } };
 function eqSend(name, value) {
+  eqUndo.sent(name, value);
   eqWrites.set(name, value);
   eqTouched = performance.now();
   // Dragging sends at most about 30 changes a second, each with all its speakers.
@@ -162,6 +166,7 @@ async function eqRead(ch) {
   }
   const v = await engine.getFloats(names);
   if (v[0] == null || v[4] == null) return null;
+  names.forEach((n, i) => eqUndo.seen(n, v[i]));
   let at = 2;
   const speakers = Array.from({ length: EQ_SPEAKERS }, () => {
     const bands = Array.from({ length: EQ_BANDS }, () => {
@@ -347,6 +352,8 @@ function eqPaint() {
   $("#eqBody").inert = !ready;
   if (!ready) return;
   eqSize();
+  $("#eqToneOpen").hidden = eqNow.ch.kind === "bus";
+  if (eqNow.ch.kind === "bus") $("#eqTone").hidden = true;
   const sp = eqShown(), bus = eqNow.ch.kind === "bus", all = eqSpeaker.value === "all";
   const curve = eqCurve(sp.bands), d = eqPath(curve);
   eqSvg.classList.toggle("off", !eqNow.on);
@@ -407,7 +414,7 @@ function eqFillPresets(pick = "") {
   if (mine.length) sel.append(group("Your presets", mine.map((p) => { const o = new Option(p.name, `mine:${p.name}`); o.dataset.noI18n = ""; return o; })));
   sel.value = pick;
   if (sel.selectedIndex < 0) sel.value = "";
-  $("#eqPresetDelete").hidden = !sel.value.startsWith("mine:");
+  $("#eqPresetDelete").hidden = $("#eqPresetRename").hidden = !sel.value.startsWith("mine:");
 }
 function openEq(ch) {
   if (!connected || !layout) return toast("Start Voicemeeter to use the equalizer");
@@ -423,7 +430,7 @@ function openEq(ch) {
   eqFillSpeakers();
   eqFillPresets();
   eqRenderFollow();
-  $("#eqSaveRow").hidden = $("#eqFind").hidden = $("#eqImport").hidden = $("#eqCopyRow").hidden = true;
+  $("#eqSaveRow").hidden = $("#eqRenameRow").hidden = $("#eqFind").hidden = $("#eqImport").hidden = $("#eqCopyRow").hidden = $("#eqTone").hidden = true;
   eqNow = null;
   eqDlg.showModal();
   eqPaint();
@@ -466,13 +473,14 @@ $("#eqRevert").addEventListener("click", () => {
   eqPaint();
 });
 eqDlg.addEventListener("click", (e) => { if (e.target === eqDlg) eqDlg.close(); });
-eqDlg.addEventListener("close", () => { eqGeneration++; clearInterval(eqTimer); eqFlush(); eqStopLive(); });
+eqDlg.addEventListener("close", () => { eqGeneration++; eqUndo.done(); clearInterval(eqTimer); eqFlush(); eqStopLive(); });
 new ResizeObserver(() => { if (eqDlg.open) { eqPaint(); eqDrawLive(); } }).observe(eqSvg);
 
 /* ---------- presets, copy, import ---------- */
 $("#eqPreset").addEventListener("change", (e) => {
   const [kind, id] = [e.target.value.split(":")[0], e.target.value.slice(e.target.value.indexOf(":") + 1)];
-  $("#eqPresetDelete").hidden = kind !== "mine";
+  $("#eqPresetDelete").hidden = $("#eqPresetRename").hidden = kind !== "mine";
+  $("#eqRenameRow").hidden = true;
   if (!kind || !eqNow) return;
   if (kind === "built") {
     const bands = eqFill(EQ_BUILT_IN[+id][1]);
@@ -484,16 +492,93 @@ $("#eqPreset").addEventListener("change", (e) => {
   }
   if (!eqNow.on) eqSetOn(true);
 });
-const eqPanel = (id) => { for (const p of ["eqSaveRow", "eqImport", "eqCopyRow", "eqFind"]) $(`#${p}`).hidden = p !== id || !$(`#${p}`).hidden; return !$(`#${id}`).hidden; };
+const eqPanel = (id) => { for (const p of ["eqSaveRow", "eqRenameRow", "eqImport", "eqCopyRow", "eqFind", "eqTone"]) $(`#${p}`).hidden = p !== id || !$(`#${p}`).hidden; return !$(`#${id}`).hidden; };
 $("#eqSave").addEventListener("click", () => {
   if (!eqPanel("eqSaveRow")) return;
   const sel = $("#eqPreset").value;
   $("#eqName").value = sel.startsWith("mine:") ? sel.slice(5) : "";
   $("#eqName").focus();
 });
+/* ---------- match my voice (coach.rs listens) ---------- */
+// How each sound differs from everyday speech, in dB by frequency.
+const TONES = {
+  natural: () => 0,
+  broadcast: (hz) => (hz < 180 ? 3 : hz > 280 && hz < 600 ? -2 : hz > 2800 && hz < 5500 ? 2.5 : hz > 7500 ? 2 : 0),
+  warm: (hz) => (hz < 280 ? 3 : hz > 4500 ? -3 : hz > 2500 ? -1.5 : 0),
+  clear: (hz) => (hz < 180 ? -4 : hz < 350 ? -2 : hz > 1900 && hz < 5500 ? 3 : hz > 7500 ? 2 : 0),
+};
+// Six gentle bands that bring a voice ([hz, voice, speech]) closer to a sound.
+function toneBands(heard, kind, amount) {
+  const top = Math.max(...heard.map((b) => b[1]));
+  let want = heard.map(([hz, voice, speech]) => {
+    const d = speech + TONES[kind](hz) - voice;
+    // Nothing down there to turn up: below a high voice there's only room noise.
+    if (d > 0 && hz < 200 && voice < top - 22) return 0;
+    return Math.max(-8, Math.min(hz > 7000 ? 4 : 6, d)) * amount;
+  });
+  want = want.map((w, i) => (w * 2 + (want[i - 1] ?? w) + (want[i + 1] ?? w)) / 4);
+  const at = heard.map((b) => b[0]);
+  const bands = [eqBand(EQ_HIGHPASS, 75, 0), eqBand(EQ_LOWSHELF, 170, 0), eqBand(EQ_PEAK, 380, 0), eqBand(EQ_PEAK, 1100, 0), eqBand(EQ_PEAK, 3200, 0), eqBand(EQ_HIGHSHELF, 7000, 0)];
+  // The low cut is a given, so the rest isn't bent to make up for it.
+  const off = () => at.reduce((e, hz, i) => { const d = bands.slice(1).reduce((s, b) => s + eqBandDb(b, hz), 0) - want[i]; return e + d * d; }, 0);
+  let best = off();
+  for (let step = 2; step >= 0.1; step /= 2) {
+    for (let round = 0, better = true; better && round < 20; round++) {
+      better = false;
+      for (const b of bands.slice(1)) {
+        for (const g of [b.gain + step, b.gain - step]) {
+          const was = b.gain;
+          b.gain = Math.max(-8, Math.min(6, g));
+          const e = off();
+          if (e < best - 1e-6) { best = e; better = true; } else b.gain = was;
+        }
+      }
+    }
+  }
+  return bands.map((b) => ({ ...b, gain: Math.round(b.gain * 10) / 10 }));
+}
+let toneTimer = 0, toneHeard = null, toneFor = null;
+function toneStop() {
+  if (!toneTimer) return;
+  clearInterval(toneTimer); toneTimer = 0;
+  engine.coachStop().catch(() => {});
+  $("#eqToneGo").textContent = toneHeard ? "Listen again" : "Start listening";
+}
+function toneUse() {
+  $("#eqToneAmount").nextElementSibling.textContent = `${$("#eqToneAmount").value}%`;
+  if (!toneHeard || !eqNow || eqNow.ch.prefix !== toneFor) return;
+  eqPut(toneBands(toneHeard, $("#eqToneKind").value, +$("#eqToneAmount").value / 100));
+  if (!eqNow.on) eqSetOn(true);
+}
+async function toneListen() {
+  if (toneTimer) { $("#eqToneNote").textContent = ""; toneStop(); return; }
+  if (!eqNow || eqNow.ch.kind === "bus") return;
+  toneHeard = null; toneFor = eqNow.ch.prefix;
+  try { await engine.coachStart(toneFor, true); } catch (e) { return fail(e); }
+  $("#eqToneGo").textContent = "Stop";
+  $("#eqToneNote").textContent = "Starting to listen…";
+  toneTimer = setInterval(async () => {
+    const r = await engine.coachTone().catch(() => null);
+    if (!r || !toneTimer) return;
+    if (r.speechSecs >= 12 && r.enough) {
+      toneHeard = r.bands;
+      toneStop();
+      toneUse();
+      $("#eqToneNote").textContent = "Done. Talk and compare it with the EQ off, and change the sound or how much of it you want.";
+    } else if (r.secs > 20 && !r.message) {
+      toneStop();
+      $("#eqToneNote").textContent = "Not enough talking to judge. Try again and keep talking.";
+    } else $("#eqToneNote").textContent = r.message || `Keep talking… ${Math.min(99, Math.round(r.speechSecs / 12 * 100))}%`;
+  }, 700);
+}
+$("#eqToneOpen").addEventListener("click", () => { toneStop(); eqPanel("eqTone"); });
+$("#eqToneGo").addEventListener("click", toneListen);
+$("#eqToneKind").addEventListener("change", toneUse);
+$("#eqToneAmount").addEventListener("input", toneUse);
+eqDlg.addEventListener("close", () => { toneStop(); toneHeard = null; $("#eqToneNote").textContent = ""; $("#eqToneGo").textContent = "Start listening"; });
 function eqKeepPreset(entry) {
   const list = eqPresets(), at = list.findIndex((p) => p.name.toLowerCase() === entry.name.toLowerCase());
-  if (at >= 0) list[at] = entry; else list.push(entry);
+  if (at >= 0) list[at] = entry; else { list.push(entry); nameTaken("eqpreset", entry.name); }
   list.sort((a, b) => a.name.localeCompare(b.name));
   saveSettings();
   eqFillPresets(`mine:${entry.name}`);
@@ -510,6 +595,30 @@ function eqSavePreset() {
 }
 $("#eqSaveGo").addEventListener("click", eqSavePreset);
 $("#eqName").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); eqSavePreset(); } });
+$("#eqPresetRename").addEventListener("click", () => {
+  if (!eqPanel("eqRenameRow")) return;
+  $("#eqNewName").value = $("#eqPreset").value.slice(5);
+  $("#eqNewName").focus();
+  $("#eqNewName").select();
+});
+// Shortcuts, MIDI, Twitch, macros, "EQ for each device" and Stream Deck keys follow the new name.
+function eqRenamePreset() {
+  const from = $("#eqPreset").value.slice(5), to = $("#eqNewName").value.trim().replace(/\s+/g, " ");
+  const p = eqPresets().find((x) => x.name === from);
+  if (!to || !p) return $("#eqNewName").focus();
+  if (to !== from) {
+    if (eqPresets().some((x) => x !== p && x.name.toLowerCase() === to.toLowerCase())) return toast("Another preset has that name");
+    p.name = to;
+    eqPresets().sort((a, b) => a.name.localeCompare(b.name));
+    renameEverywhere("eqpreset", from, to);
+    eqFillPresets(`mine:${to}`);
+    eqRenderFollow();
+    toast(`Renamed to “${to}”`);
+  }
+  $("#eqRenameRow").hidden = true;
+}
+$("#eqRenameGo").addEventListener("click", eqRenamePreset);
+$("#eqNewName").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); eqRenamePreset(); } });
 $("#eqPresetDelete").addEventListener("click", () => {
   const name = $("#eqPreset").value.slice(5), at = eqPresets().findIndex((p) => p.name === name);
   if (at < 0) return;
@@ -535,7 +644,13 @@ $("#eqCopyGo").addEventListener("click", async () => {
     if (to.kind === "bus" && eqNow.ch.kind === "bus") values.push([`${base}.Trim`, from.trim || 0]);
   });
   values.push([`${to.prefix}.EQ.on`, eqNow.on ? 1 : 0]);
-  try { await engine.setFloats(values); $("#eqCopyRow").hidden = true; toast(`Copied this EQ to ${displayName(to)}`); } catch (e) { fail(e); }
+  try {
+    // Read first, so Undo can put the other channel back.
+    const names = values.map(([n]) => n), was = await engine.getFloats(names);
+    names.forEach((n, i) => eqUndo.seen(n, was[i]));
+    await engine.setFloats(values);
+    for (const [n, v] of values) eqUndo.sent(n, v);
+    $("#eqCopyRow").hidden = true; toast(`Copied this EQ to ${displayName(to)}`); } catch (e) { fail(e); }
 });
 $("#eqImportOpen").addEventListener("click", () => {
   if (!eqPanel("eqImport")) return;

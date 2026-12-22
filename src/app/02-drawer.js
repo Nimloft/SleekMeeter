@@ -136,7 +136,7 @@ function drawerPads(parent, ch) {
       sendFloat(`${ch.prefix}.${py}`, now.y);
     };
     const done = () => {
-      if (before) recordMixerChange([[px, before.x, now.x], [py, before.y, now.y]].map(([param, a, b]) => ({ ch, param, before: a, after: b, slider: true })));
+      if (before) recordMixerChange([{ values: [[`${ch.prefix}.${px}`, before.x, now.x], [`${ch.prefix}.${py}`, before.y, now.y]], before: 0, after: 1 }]);
       before = null;
     };
     pad.addEventListener("pointerdown", (e) => {

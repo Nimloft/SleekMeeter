@@ -9,17 +9,17 @@ The mixer window's code, split by area. `index.html` loads the parts in number o
 | `02-drawer.js` | The channel drawer |
 | `03-mix-views.js` | Output mix, live monitor, Potato output select, Game / Chat balance, offline overlay |
 | `04-header-settings.js` | Header (pin, mini mode, more menu) and the settings dialog |
-| `05-controls-scenes.js` | MIDI controllers, macros, scenes, automatic rules, renaming |
-| `06-updates.js` | Update notifications, Stream Deck plugin offer, What's new |
+| `05-controls-scenes.js` | MIDI controllers, macros, sharing, scenes, automatic rules, renaming |
+| `06-updates.js` | Update notifications, Stream Deck plugin offer, What's new and its tour |
 | `07-outputs.js` | Output profiles and fallbacks |
 | `08-apps.js` | Per-app volume and routing, apps tray, saved assignments, signal paths, guided tests |
 | `09-panel-recorder.js` | About and logs, fades and ducking, recorder, toasts, tray volume panel |
-| `10-streaming.js` | Be right back, OBS and its controls, soundboard, instant replay, Twitch, going live, loudness, Sleekmeeter Remote |
+| `10-streaming.js` | Be right back, OBS and its controls, soundboard, instant replay, Twitch and YouTube chat, going live, loudness, Sleekmeeter Remote |
 | `11-history.js` | Level history, mic clip warning |
 | `12-mic.js` | Mic clean-up and plugins, Voicemeeter options, hear yourself, setup guide, mic chain, mic tune-up |
 | `13-tools.js` | Check my setup, Windows sound output, crackle doctor, mic coach, backups, Quick Actions, Audio Event History ("My sound just cut out") |
 | `14-extras.js` | Spectrum analyzer, VBAN, setup templates, Discord, webhooks and MQTT, sleep recovery, language |
-| `15-eq.js` | Equalizer: the parametric EQ window, EQ presets, Equalizer APO import, headphone search, EQ per device |
+| `15-eq.js` | Equalizer: the parametric EQ window, EQ presets, Equalizer APO import, headphone search, EQ per device, Match my voice |
 | `16-voice.js` | Voice and effects (Potato): voice effect, compressor, gate, noise, reverb and delay |
 | `17-start.js` | Themes, the title bar, and `init()`, which starts the app |
 

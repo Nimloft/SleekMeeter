@@ -99,6 +99,21 @@ pub fn template_dialog(save: bool, name: &str) -> Option<String> {
     )
 }
 
+/// Save or open scenes, macros and EQ presets shared with someone else (share.rs).
+pub fn share_dialog(save: bool, name: &str) -> Option<String> {
+    dialog(
+        save,
+        if save {
+            "Share scenes and macros"
+        } else {
+            "Open shared scenes and macros"
+        },
+        name,
+        "Sleekmeeter shares (*.sleekshare)\0*.sleekshare\0\0",
+        "sleekshare",
+    )
+}
+
 pub fn stream_deck_profile_dialog() -> Option<String> {
     dialog(
         true,

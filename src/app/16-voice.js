@@ -40,6 +40,7 @@ const VOICE_TABS = {
   noise: [
     ["Denoiser", "Denoiser", 0, 10, 0.1, vNum(""), "How much steady hiss and fan noise is taken out."],
     ["Denoiser.Threshold", "Noise floor", 0, 10, 0.1, vNum(""), "How loud a noise can be and still count as noise."],
+    ["Denoiser.Bypass", "Bypass the denoiser", 0, 1, 0, null, "Hear the input without it, and keep the settings above."],
   ],
   fx: [
     ["Reverb", "Reverb", 0, 10, 0.1, vNum(""), "How much of this input goes to the reverb."],
@@ -48,6 +49,8 @@ const VOICE_TABS = {
     ["Fx2", "External effect 2", 0, 10, 0.1, vNum(""), "How much goes to effect send 2."],
     ["PostReverb", "Reverb follows the fader", 0, 1, 0, null, "Turning the input down turns its reverb down too."],
     ["PostDelay", "Delay follows the fader", 0, 1, 0, null, "Turning the input down turns its delay down too."],
+    ["PostFx1", "External effect 1 follows the fader", 0, 1, 0, null, "Turning the input down turns its send to effect 1 down too."],
+    ["PostFx2", "External effect 2 follows the fader", 0, 1, 0, null, "Turning the input down turns its send to effect 2 down too."],
   ],
 };
 // Voices: pitch, then low, middle and high formant.
@@ -58,7 +61,9 @@ const VOICE_PRESETS = {
 let voiceTab = "pitch", voiceInputs = {}, voiceGeneration = 0, voiceTimer = 0, voiceTouched = 0;
 const selectVoiceTab = bindTabs($("#voiceTabs"), (tab) => { voiceTab = tab; });
 const voiceCh = () => chans.find((c) => c.prefix === voiceWhich.value);
-function voiceSend(name, value) { voiceTouched = performance.now(); sendFloat(name, value); }
+const voiceUndo = valueRecorder();
+const voiceStepped = () => { if (voiceDlg.open) { voiceTouched = 0; document.activeElement?.blur?.(); setTimeout(voiceRead, 120); } };
+function voiceSend(name, value) { voiceTouched = performance.now(); voiceUndo.sent(name, value); sendFloat(name, value); }
 // One setting's row. `name` is the whole parameter name. Returns { set(value) }.
 function voiceRow(parent, name, [, label, min, max, step, format, hint, neutral]) {
   const id = `v_${name.replace(/\W/g, "_")}`, row = document.createElement("div");
@@ -108,7 +113,7 @@ async function voiceBuild() {
   }
   const shared = $("#voice_fx_shared");
   shared.replaceChildren();
-  for (const [name, label] of [["Fx.Reverb.On", "Reverb is on"], ["Fx.Delay.On", "Delay is on"]]) voiceInputs[name] = voiceRow(shared, name, [name, label, 0, 1, 0, null, ""]);
+  for (const [name, label] of [["Fx.Reverb.On", "Reverb is on"], ["Fx.Reverb.AB", "Reverb: use memory B"], ["Fx.Delay.On", "Delay is on"], ["Fx.Delay.AB", "Delay: use memory B"]]) voiceInputs[name] = voiceRow(shared, name, [name, label, 0, 1, 0, null, ""]);
   const back = $("#voice_fx_returns");
   back.replaceChildren();
   const which = $("#voiceReturn").value;
@@ -127,6 +132,7 @@ async function voiceRead(generation = voiceGeneration) {
   names.forEach((n, i) => {
     const row = voiceInputs[n], missing = values[i] == null;
     row.el.closest(".voice-row").hidden = missing;
+    voiceUndo.seen(n, values[i]);
     if (!missing) row.set(values[i]);
   });
 }
@@ -164,7 +170,7 @@ $("#voicePresets").prepend(...Object.entries(VOICE_PRESETS).map(([id, [name]]) =
 }));
 $("#voiceHear").addEventListener("click", () => { voiceDlg.close(); openHear(); });
 voiceDlg.addEventListener("click", (e) => { if (e.target === voiceDlg) voiceDlg.close(); });
-voiceDlg.addEventListener("close", () => { voiceGeneration++; clearInterval(voiceTimer); });
+voiceDlg.addEventListener("close", () => { voiceGeneration++; voiceUndo.done(); clearInterval(voiceTimer); });
 
 /* ---------- karaoke (the drawer's Sound tab, Banana and Potato) ---------- */
 function karaokeField(parent, ch) {

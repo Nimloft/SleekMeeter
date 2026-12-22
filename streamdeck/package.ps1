@@ -48,7 +48,10 @@ if ([version]$pluginVersion -lt [version]'0.24.1.0') { $pluginVersion = '0.24.1.
 if ($manifest.UUID -ne 'com.nimloft.sleekmeeter' -or $manifest.Actions.Count -ne 40) {
     throw 'Unexpected plugin identity or action count; refusing to package.'
 }
-foreach ($requiredFile in @('bin\plugin.js', 'bin\ws.js', 'bin\studio.js', 'bin\media-session.js', 'bin\media-session.ps1', 'bin\symbols.json', 'ui\pi.html', 'layouts\channel.json')) {
+# The settings panel's words, from de.json and the others.
+& node (Join-Path $PSScriptRoot 'lang.mjs')
+if ($LASTEXITCODE) { throw 'Could not make the plugin language files' }
+foreach ($requiredFile in @('de.json', 'fr.json', 'es.json', 'ja.json', 'ui\i18n.js', 'ui\lang.js', 'bin\plugin.js', 'bin\ws.js', 'bin\studio.js', 'bin\media-session.js', 'bin\media-session.ps1', 'bin\symbols.json', 'ui\pi.html', 'layouts\channel.json')) {
     if (-not (Test-Path -LiteralPath (Join-Path $pluginDirectory $requiredFile))) { throw "Missing $requiredFile" }
 }
 if ($manifest.Version -ne $pluginVersion) {

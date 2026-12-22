@@ -514,7 +514,7 @@ $("#soundEdit").addEventListener("click", (e) => {
 });
 soundsDlg.addEventListener("click", (e) => { if (e.target === soundsDlg) soundsDlg.close(); });
 
-/* ---------- Twitch chat commands ---------- */
+/* ---------- chat commands and stream events: Twitch and YouTube (twitch.rs, chat.rs) ---------- */
 const TW = () => (settings.twitch = Object.assign({}, DEFAULT_SETTINGS.twitch, settings.twitch));
 const TW_ACTIONS = [["brb", "Be right back on or off"], ["scene", "Load a scene"], ["sound", "Play a sound"], ["soundstopone", "Stop one sound"], ["soundstop", "Stop all sounds"],
   ["macro", "Run a macro"], ["obsscene", "OBS: switch scene"], ["obsreplay", "OBS: replay buffer"], ["brbon", "Start Be right back"], ["brboff", "End Be right back"],
@@ -524,16 +524,23 @@ const TW_ACTIONS = [["brb", "Be right back on or off"], ["scene", "Load a scene"
   ["micfx", "Mic clean-up on or off"], ["autoupmix", "Auto upmix on or off"], ["busmode", "Switch an output's bus mode"],
   ["eq", "Equalizer on or off"], ["eqpreset", "Load an EQ preset"], ["voicefx", "Voice effect on or off"], ["macrobutton", "Press a Macro Button"]];
 const TW_NO_TARGET = new Set(["brb", "brbon", "brboff", "soundstop", "outputnext", "duck", "record", "replay", "musicguard"]);
+const YT = () => (settings.youtube = Object.assign({}, DEFAULT_SETTINGS.youtube, settings.youtube));
+const chatOn = () => !!(TW().on || YT().on);
 let twitchState = null;
 function applyTwitch(st) {
   twitchState = st || null;
-  const on = !!(st && st.connected);
+  const sites = (st && st.sites) || {};
+  const used = [[TW(), st, "twitch"], [YT(), sites.youtube, "youtube"]];
+  for (const [, s, id] of used) {
+    const text = $(`#${id}StatusText`);
+    text.textContent = (s && s.message) || "";
+    text.dataset.ok = s && s.connected ? "1" : "";
+  }
+  const on = used.some(([c, s]) => c.on && s && s.connected);
   const note = $("#twitchNote");
-  note.textContent = !TW().on ? "" : on ? "In chat" : "Not connected";
+  note.textContent = !chatOn() ? "" : on ? "In chat" : "Not connected";
   note.dataset.ok = on ? "1" : "";
-  const text = $("#twitchStatusText");
-  text.textContent = st ? [st.message, st.last ? `Last: ${st.last}` : ""].filter(Boolean).join(". ") : "";
-  text.dataset.ok = on ? "1" : "";
+  $("#chatLast").textContent = st && st.last ? `Last: ${st.last}` : "";
 }
 const twRange = bindRange("twitchCooldown", () => TW().cooldown, (v) => { TW().cooldown = v; }, (v) => (v ? `${v} s` : "none"));
 function twTarget(sel, cmd, typed = "What's typed after it") {
@@ -544,14 +551,14 @@ function twTarget(sel, cmd, typed = "What's typed after it") {
   // Auto upmix and bus modes: always a fixed output (and mode), picked like a shortcut's.
   if (["autoupmix", "busmode", "eq", "eqpreset", "voicefx", "macrobutton", "macro", "obsscene", "obsreplay", "soundstopone", "muteon", "muteoff", "solo"].includes(cmd.action)) { fillTarget(sel, cmd); return; }
   sel.setAttribute("aria-label", "On");
-  if (cmd.action === "scene" || cmd.action === "sound") sel.appendChild(new Option(typed, ""));
+  if (typed && (cmd.action === "scene" || cmd.action === "sound")) sel.appendChild(new Option(typed, ""));
   const names = cmd.action === "mute" ? chans.map((ch) => [displayName(ch), ch.prefix])
     : cmd.action === "micfx" ? micTargets() : namesFor(cmd.action).map((n) => [n, n]);
   for (const [label, value] of names) sel.appendChild(new Option(label, value));
   if (cmd.action === "mute" && !/^(Strip|Bus)\[/.test(cmd.target || "")) cmd.target = "Strip[0]";
   if (cmd.target && ![...sel.options].some((o) => o.value === cmd.target)) sel.appendChild(new Option(`${cmd.target} (gone)`, cmd.target));
   sel.value = cmd.target || (sel.options[0] ? sel.options[0].value : "");
-  if ((cmd.action === "output") && !cmd.target && sel.value) cmd.target = sel.value;
+  if ((cmd.action === "output" || !typed) && !cmd.target && sel.value) cmd.target = sel.value;
 }
 // A row's two boxes, like a shortcut's, with chat's own list ("What's typed after it").
 function twBoxes(c, first, typed) {
@@ -559,7 +566,7 @@ function twBoxes(c, first, typed) {
   act.setAttribute("aria-label", "What it does");
   for (const [v, l] of TW_ACTIONS) if (offerAction(v, c.action)) act.appendChild(new Option(l, v));
   act.value = c.action || first;
-  const make = () => targetBox(c, saveSettings, (sel, cmd) => twTarget(sel, cmd, typed));
+  const make = () => targetBox(c, saveSettings, (sel, cmd) => (typed === null ? twTarget(sel, cmd, "") : twTarget(sel, cmd, typed)));
   let box = make();
   act.addEventListener("change", () => { c.action = act.value; c.target = ""; const next = make(); box.replaceWith(next); box = next; saveSettings(); });
   return [act, box];
@@ -597,6 +604,40 @@ function renderTwitchRewards() {
     list.appendChild(row);
   });
 }
+// Subs, gifts, raids, bits and Super Chats. "min" is how many subs, viewers or bits it takes.
+const CHAT_EVENTS = [["sub", "Someone subscribes"], ["gift", "Subs are gifted"], ["raid", "A raid arrives"], ["cheer", "Bits are cheered"], ["superchat", "A Super Chat arrives"]];
+const CHAT_MIN = { gift: "Gifted subs", raid: "Viewers", cheer: "Bits", superchat: "Amount" };
+function renderChatEvents() {
+  const list = $("#chatEvents");
+  list.textContent = "";
+  const events = TW().events || (TW().events = []);
+  $("#eventHead").hidden = events.length === 0;
+  events.forEach((ev, idx) => {
+    const row = document.createElement("div");
+    row.className = "rule event-rule";
+    const when = document.createElement("select");
+    when.setAttribute("aria-label", "When");
+    when.append(...CHAT_EVENTS.map(([v, l]) => new Option(l, v)));
+    when.value = ev.event;
+    const min = Object.assign(document.createElement("input"), { type: "number", min: "1", max: "1000000", step: "1", value: ev.min || 1 });
+    const sync = () => {
+      min.style.visibility = CHAT_MIN[ev.event] ? "visible" : "hidden";
+      min.setAttribute("aria-label", CHAT_MIN[ev.event] || "At least");
+      min.title = CHAT_MIN[ev.event] || "";
+    };
+    when.addEventListener("change", () => { ev.event = when.value; if (!CHAT_MIN[ev.event]) ev.min = min.value = 1; sync(); saveSettings(); });
+    min.addEventListener("change", () => { ev.min = Math.min(1000000, Math.max(1, Math.round(+min.value || 1))); min.value = ev.min; saveSettings(); });
+    sync();
+    row.append(when, min, ...twBoxes(ev, "sound", null), removeButton("Remove event", () => { events.splice(idx, 1); saveSettings(); renderChatEvents(); }));
+    list.appendChild(row);
+  });
+}
+$("#addChatEvent").addEventListener("click", () => {
+  (TW().events || (TW().events = [])).push({ event: "sub", min: 1, action: "sound", target: "" });
+  renderChatEvents();
+  saveSettings();
+  $("#chatEvents .rule:last-child select").focus();
+});
 // "Add a reward…": wait for the next redemption in chat and add its id.
 let learnTimer = null;
 function stopLearn(note) {
@@ -626,17 +667,25 @@ $("#addReward").addEventListener("click", () => {
   }, 1000);
 });
 function syncTwitch() {
-  engine.listScenes().then((n) => { knownScenes = n; renderTwitchCmds(); renderTwitchRewards(); }).catch(() => { renderTwitchCmds(); renderTwitchRewards(); });
+  engine.listScenes().then((n) => { knownScenes = n; }).catch(() => {}).then(() => { renderTwitchCmds(); renderChatEvents(); renderTwitchRewards(); });
   stopLearn("");
   const t = TW();
   $("#twitchOn").checked = !!t.on;
   $("#twitchOpts").hidden = !t.on;
   $("#twitchChannel").value = t.channel || "";
+  $("#youtubeOn").checked = !!YT().on;
+  $("#youtubeOpts").hidden = !YT().on;
+  $("#youtubeChannel").value = YT().channel || "";
+  $("#youtubeKey").value = YT().key || "";
+  $("#chatOpts").hidden = !chatOn();
   $("#twitchWho").value = t.who || "mods";
   twRange._sync();
   applyTwitch(twitchState);
 }
 $("#twitchOn").addEventListener("change", (e) => { TW().on = e.target.checked; saveSettings(); syncTwitch(); });
+$("#youtubeOn").addEventListener("change", (e) => { YT().on = e.target.checked; saveSettings(); syncTwitch(); });
+$("#youtubeChannel").addEventListener("change", (e) => { YT().channel = e.target.value = e.target.value.trim(); saveSettings(); });
+$("#youtubeKey").addEventListener("change", (e) => { YT().key = e.target.value = e.target.value.trim(); saveSettings(); });
 $("#twitchChannel").addEventListener("change", (e) => { TW().channel = e.target.value.trim().replace(/^#/, "").toLowerCase(); e.target.value = TW().channel; saveSettings(); });
 $("#twitchWho").addEventListener("change", (e) => { TW().who = e.target.value; saveSettings(); });
 $("#addTwitchCmd").addEventListener("click", () => {
@@ -1105,6 +1154,97 @@ function showRemoteLink(id, url) {
     if (link.href !== text) link.href = text;
   } else link.removeAttribute("href");
 }
+// The phone address as a QR code: byte mode, error level M, up to 106 letters.
+// [error bytes per block, blocks, data bytes] for sizes 1 to 6.
+const QR_SIZES = [[10, 1, 16], [16, 1, 28], [26, 1, 44], [18, 2, 64], [24, 2, 86], [16, 4, 108]];
+const QR_MASKS = [(x, y) => (x + y) % 2, (x, y) => y % 2, (x) => x % 3, (x, y) => (x + y) % 3, (x, y) => (Math.floor(x / 3) + Math.floor(y / 2)) % 2,
+  (x, y) => ((x * y) % 2) + ((x * y) % 3), (x, y) => (((x * y) % 2) + ((x * y) % 3)) % 2, (x, y) => (((x + y) % 2) + ((x * y) % 3)) % 2];
+function qrMatrix(text) {
+  const bytes = [...new TextEncoder().encode(text)];
+  const v = QR_SIZES.findIndex((s) => s[2] - 2 >= bytes.length) + 1;
+  if (!v) return null;
+  const [ecLen, blocks, dataLen] = QR_SIZES[v - 1], size = 17 + 4 * v;
+  // 0100, the length, the text and four closing zeros fill whole bytes shifted by half of one.
+  const half = [4, bytes.length >> 4, bytes.length & 15, ...bytes.flatMap((b) => [b >> 4, b & 15]), 0];
+  const data = Array.from({ length: half.length / 2 }, (_, i) => half[2 * i] * 16 + half[2 * i + 1]);
+  for (let pad = 0xEC; data.length < dataLen; pad ^= 0xEC ^ 0x11) data.push(pad);
+  const mul = (a, b) => { let r = 0; for (; b; b >>= 1) { if (b & 1) r ^= a; a = (a << 1) ^ (a & 128 ? 0x11D : 0); } return r; };
+  let gen = [1];
+  for (let i = 0, root = 1; i < ecLen; i++, root = mul(root, 2)) {
+    const next = [...gen, 0];
+    gen.forEach((g, k) => { next[k + 1] ^= mul(g, root); });
+    gen = next;
+  }
+  const per = dataLen / blocks;
+  const parts = Array.from({ length: blocks }, (_, b) => data.slice(b * per, (b + 1) * per));
+  const errors = parts.map((p) => {
+    const rem = Array(ecLen).fill(0);
+    for (const d of p) { const f = d ^ rem.shift(); rem.push(0); for (let k = 0; k < ecLen; k++) rem[k] ^= mul(gen[k + 1], f); }
+    return rem;
+  });
+  const all = [];
+  for (const [list, len] of [[parts, per], [errors, ecLen]]) for (let i = 0; i < len; i++) for (const p of list) all.push(p[i]);
+  const cells = Array.from({ length: size }, () => Array(size).fill(false)), fixed = cells.map(() => Array(size).fill(false));
+  const set = (x, y, on) => { if (x >= 0 && y >= 0 && x < size && y < size) { cells[y][x] = !!on; fixed[y][x] = true; } };
+  for (let i = 0; i < size; i++) { set(6, i, i % 2 === 0); set(i, 6, i % 2 === 0); }
+  for (const [cx, cy] of [[3, 3], [size - 4, 3], [3, size - 4]])
+    for (let dy = -4; dy <= 4; dy++) for (let dx = -4; dx <= 4; dx++) { const d = Math.max(Math.abs(dx), Math.abs(dy)); set(cx + dx, cy + dy, d !== 2 && d !== 4); }
+  if (v > 1) for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) set(size - 7 + dx, size - 7 + dy, Math.max(Math.abs(dx), Math.abs(dy)) !== 1);
+  const format = (mask) => {
+    let rem = mask;
+    for (let i = 0; i < 10; i++) rem = (rem << 1) ^ ((rem >> 9) * 0x537);
+    const bits = ((mask << 10) | rem) ^ 0x5412, bit = (i) => (bits >> i) & 1;
+    for (let i = 0; i <= 5; i++) set(8, i, bit(i));
+    set(8, 7, bit(6)); set(8, 8, bit(7)); set(7, 8, bit(8));
+    for (let i = 9; i < 15; i++) set(14 - i, 8, bit(i));
+    for (let i = 0; i < 8; i++) set(size - 1 - i, 8, bit(i));
+    for (let i = 8; i < 15; i++) set(8, size - 15 + i, bit(i));
+    set(8, size - 8, true);
+  };
+  format(0);
+  let n = 0;
+  for (let right = size - 1; right >= 1; right -= 2) {
+    if (right === 6) right = 5;
+    for (let k = 0; k < size; k++) for (const x of [right, right - 1]) {
+      const y = (right + 1) & 2 ? k : size - 1 - k;
+      if (!fixed[y][x] && n < all.length * 8) { cells[y][x] = !!((all[n >> 3] >> (7 - (n & 7))) & 1); n++; }
+    }
+  }
+  const flip = (mask) => { for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) if (!fixed[y][x] && QR_MASKS[mask](x, y) === 0) cells[y][x] = !cells[y][x]; };
+  // The mask with the fewest long runs, solid squares and the most even mix.
+  const score = () => {
+    let bad = 0, dark = 0;
+    for (let a = 0; a < size; a++) for (const at of [(b) => cells[a][b], (b) => cells[b][a]]) {
+      for (let b = 1, run = 1; b <= size; b++) { if (b < size && at(b) === at(b - 1)) run++; else { if (run >= 5) bad += run - 2; run = 1; } }
+    }
+    for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
+      if (cells[y][x]) dark++;
+      if (x && y && cells[y][x] === cells[y][x - 1] && cells[y][x] === cells[y - 1][x] && cells[y][x] === cells[y - 1][x - 1]) bad += 3;
+    }
+    return bad + Math.floor(Math.abs(dark / size / size - 0.5) * 20) * 10;
+  };
+  let best = 0, least = Infinity;
+  for (let m = 0; m < 8; m++) { flip(m); format(m); const s = score(); if (s < least) { least = s; best = m; } flip(m); }
+  flip(best); format(best);
+  return cells;
+}
+function showQr(text) {
+  const host = $("#remoteQr");
+  if (host.dataset.for === (text || "")) return;
+  host.dataset.for = text || "";
+  const m = text ? qrMatrix(text) : null;
+  host.hidden = !m;
+  host.textContent = "";
+  if (!m) return;
+  const size = m.length + 8, svg = document.createElementNS("http://www.w3.org/2000/svg", "svg"), path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+  svg.setAttribute("viewBox", `0 0 ${size} ${size}`);
+  svg.setAttribute("role", "img");
+  svg.setAttribute("aria-label", "QR code of the address");
+  path.setAttribute("d", m.flatMap((row, y) => row.map((on, x) => (on ? `M${x + 4} ${y + 4}h1v1h-1z` : ""))).join(""));
+  svg.append(path);
+  const note = Object.assign(document.createElement("p"), { className: "hint", textContent: "Scan this with your phone's camera. To keep it as an app, open your phone's share or browser menu there and choose “Add to Home Screen”." });
+  host.append(svg, note);
+}
 async function refreshRemote() {
   let st = { running: false, message: "", urls: [] };
   try { st = await engine.remoteStatus(); } catch (e) { /* keep the blank state */ }
@@ -1117,6 +1257,7 @@ async function refreshRemote() {
     if (on && address.protocol === "http:") url = address;
   } catch { /* no address yet */ }
   showRemoteLink("remoteUrl", url);
+  showQr(url && !st.pcOnly ? url.href : "");
   if (url) {
     url.hostname = "localhost";
     url.pathname = "/overlay";
@@ -1129,12 +1270,21 @@ async function refreshRemote() {
     : "Open this address on your phone while it's on the same Wi-Fi as this PC.";
   text.dataset.ok = on ? "1" : "";
 }
+const SONG = () => (settings.overlaySong = Object.assign({}, DEFAULT_SETTINGS.overlaySong, settings.overlaySong));
+function syncSong() {
+  $("#overlaySongOn").checked = !!SONG().on;
+  $("#overlaySongBrowsers").checked = !!SONG().browsers;
+  $("#overlaySongBrowsersRow").hidden = !SONG().on;
+}
+$("#overlaySongOn").addEventListener("change", (e) => { SONG().on = e.target.checked; saveSettings(); syncSong(); });
+$("#overlaySongBrowsers").addEventListener("change", (e) => { SONG().browsers = e.target.checked; saveSettings(); });
 function syncRemote() {
   const r = RM();
   $("#remoteOn").checked = !!r.on;
   $("#remoteOpts").hidden = !r.on;
   $("#remotePort").value = r.port || 8787;
   $("#remoteScope").value = r.scope || "network";
+  syncSong();
   refreshRemote();
   clearInterval(remoteTimer);
   remoteTimer = setInterval(() => {
