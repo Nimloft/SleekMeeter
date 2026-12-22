@@ -102,7 +102,34 @@ function renderKey(c,e) {
       if(s.scene==='@next'||s.scene==='@prev')return draw({name:st.scene||'SCENE',icon:s.scene==='@next'?'up':'down',caption:s.scene==='@next'?'NEXT SCENE':'PREVIOUS SCENE'});
       const on=!!s.scene&&s.scene===st.scene;return draw({name:'SCENE',icon:'scene',caption:s.scene||'Choose scene',active:on,color:on?C.green:C.cyan});
     }
-    case 'sound':return draw({name:'SOUNDBOARD',icon:'play',caption:s.sound||'Choose sound'});
+    case 'sound':{
+      const on=!!s.sound&&(st.soundsPlaying||[]).includes(s.sound);
+      return draw({name:on?'PLAYING':'SOUNDBOARD',icon:'play',caption:s.sound||'Choose sound',active:on,color:on?C.green:C.cyan});
+    }
+    case 'macro':{
+      // One of Sleekmeeter's macros. Pressed again while it runs, it stops.
+      if(!Array.isArray(st.macros))return tile({name:'MACRO',icon:'play',caption:'Update Sleekmeeter',color:C.muted});
+      if(!s.macro)return tile({name:'MACRO',icon:'settings',caption:st.macros.length?'Choose macro':'Make one in app',color:C.amber});
+      const on=(st.macrosRunning||[]).includes(s.macro);
+      return draw({name:on?'RUNNING':'MACRO',icon:on?'stop':'play',caption:s.macro,active:on,color:on?C.green:C.cyan});
+    }
+    case 'solo':{
+      if(!ch)return tile({name:'SOLO',icon:'settings',caption:'Choose input',color:C.amber});
+      if(ch.solo===undefined)return tile({name:'SOLO',icon:'headphones',caption:'Update Sleekmeeter',color:C.muted});
+      return draw({name:ch.name,icon:'headphones',caption:ch.solo?'SOLO ON':'SOLO OFF',active:!!ch.solo,color:ch.solo?C.amber:C.muted});
+    }
+    case 'obs':{
+      // OBS: a scene, your stream, a recording or the replay buffer.
+      const o=st.obs,what=s.what||'scene';
+      if(!o)return tile({name:'OBS',icon:'broadcast',caption:'Update Sleekmeeter',color:C.muted});
+      if(!o.on)return tile({name:'OBS',icon:'settings',caption:'Link in app',color:C.amber});
+      if(!o.connected)return tile({name:'OBS',icon:'broadcast',caption:'Open OBS',color:C.amber});
+      if(what==='stream')return draw({name:'OBS STREAM',icon:'broadcast',caption:o.live?(s.hold===false?'END STREAM':'HOLD TO END'):'GO LIVE',active:!!o.live,color:o.live?C.red:C.cyan});
+      if(what==='record')return draw({name:'OBS RECORDING',icon:'record',caption:o.recording?'RECORDING':'START RECORD',active:!!o.recording,color:o.recording?C.red:C.cyan});
+      if(what==='replay')return draw({name:'OBS REPLAY',icon:'replay',caption:o.replay?'SAVE REPLAY':'START BUFFER',active:!!o.replay,color:o.replay?C.green:C.cyan});
+      if(!s.obsScene)return tile({name:'OBS SCENE',icon:'settings',caption:'Choose scene',color:C.amber});
+      const on=o.scene===s.obsScene;return draw({name:'OBS SCENE',icon:'scene',caption:s.obsScene,active:on,color:on?C.green:C.cyan});
+    }
     case 'soundstop':return draw({icon:'stop',caption:'STOP SOUNDS'});
     case 'micfx':{
       // Mic clean-up: one mic (or every mic set up) switched off or on by Sleekmeeter.
@@ -329,4 +356,24 @@ function profileSettings(settings, state) {
   }
   return s;
 }
-module.exports={THEMES,BUS_MODES,busModeName,renderDuckDial,balanceLabel,renderBalanceDial,busIndex,partOutputs,outputsLabel,renderNote,renderKey,renderDial,renderNowPlaying,renderNowPlayingKey,renderTrackDial,renderAppDial,time,profileSettings};
+// Keys keep the name of what they load. Sleekmeeter lists the names that changed, so a key
+// follows: its new settings, or null when nothing changed. A name still in use is left alone.
+const RENAMED={scene:['scene','scenes'],output:['output','outputs'],macro:['macro','macros'],sound:['sound','sounds']};
+function followRenames(action,settings,st){
+  const [key,list]=(Object.hasOwn(RENAMED,action)&&RENAMED[action])||[],s=settings||{};
+  if(!key||!st||!Array.isArray(st.renames))return null;
+  const have=st[list]||[],follow=name=>{
+    let now=name;
+    for(const r of st.renames){if(have.includes(now))break;if(r&&r.kind===action&&r.from===now&&typeof r.to==='string')now=r.to;}
+    return have.includes(now)?now:name;
+  };
+  const next={...s};let changed=false;
+  if(s[key]&&follow(s[key])!==s[key]){next[key]=follow(s[key]);changed=true;}
+  if(action==='output'&&s.outputIcons){
+    const icons={};
+    for(const [name,icon] of Object.entries(s.outputIcons)){const to=follow(name);if(to!==name)changed=true;icons[to]=icon;}
+    next.outputIcons=icons;
+  }
+  return changed?next:null;
+}
+module.exports={followRenames,THEMES,BUS_MODES,busModeName,renderDuckDial,balanceLabel,renderBalanceDial,busIndex,partOutputs,outputsLabel,renderNote,renderKey,renderDial,renderNowPlaying,renderNowPlayingKey,renderTrackDial,renderAppDial,time,profileSettings};

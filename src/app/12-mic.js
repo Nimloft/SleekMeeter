@@ -30,6 +30,15 @@ const riderRanges = [
   bindRange("micRiderCut", () => RIDER().maxCutDb ?? 12, (v) => { RIDER().maxCutDb = v; }, (v) => `−${v} dB`),
   bindRange("micRiderSpeed", () => RIDER().speedDb ?? 3, (v) => { RIDER().speedDb = v; }, (v) => `${v} dB/s`),
 ];
+// Hum removal and the de-esser (micdsp.rs): on the CPU, with no delay, at any sample rate.
+const HUM = () => (CH().hum ||= { on: false, hz: 50 });
+const DEESS = () => (CH().deess ||= { on: false, amount: 50, hz: 5500 });
+const deessRanges = [
+  bindRange("micDeessAmount", () => DEESS().amount ?? 50, (v) => { DEESS().amount = v; }, (v) => `${v}%`),
+  bindRange("micDeessHz", () => DEESS().hz ?? 5500, (v) => { DEESS().hz = v; }, (v) => fmtHz(v)),
+];
+// Anything in this chain that works on the voice itself, plugins aside.
+const chainWorks = (c) => !!(c.on || c.aec || c.rider?.on || c.hum?.on || c.deess?.on);
 const PLUGINS = () => (CH().plugins = Array.isArray(CH().plugins) ? CH().plugins : []);
 const micFxRange = bindRange("micFxStrength", () => CH().strength ?? 100, (v) => { CH().strength = v; }, (v) => `${v}%`);
 const hwInputs = () => {
@@ -77,7 +86,7 @@ function paintInputWarnings(st) {
     const chain = st.chains?.[c.id];
     const plugin = (c.plugins || []).find((p) => st.plugins?.[p.id]?.bypassed || (p.on !== false && st.plugins?.[p.id]?.error));
     if (plugin) warnings.set(c.target, { id: c.id, text: `${plugin.name} · ${st.plugins[plugin.id].error || "Bypassed for recovery"}` });
-    else if (chain && !chain.off && !chain.running && !c.stereo && (c.on || c.aec || c.rider?.on) && chain.message) {
+    else if (chain && !chain.off && !chain.running && !c.stereo && chainWorks(c) && chain.message) {
       warnings.set(c.target, { id: c.id, text: chain.message });
     }
     // NVIDIA's clean-up running short of GPU (usually a game using all of it). Only when the
@@ -144,7 +153,7 @@ function fetchMicFxStatus() {
 function pollInputEffects() {
   const m = settings.micFx;
   const configured = m?.on || m?.aec || m?.plugins?.length
-    || m?.chains?.some((c) => c.on || c.aec || c.rider?.on || c.plugins?.length)
+    || m?.chains?.some((c) => chainWorks(c) || c.plugins?.length)
     || Object.keys(settings.soundFx || {}).length
     || (settings.ducking?.on && settings.ducking?.voiceAware);
   if (configured && connected) {
@@ -169,7 +178,7 @@ async function refreshMicFx() {
   const st = await fetchMicFxStatus();
   if (!settingsDlg.open) return;
   const c = CH(), cs = (st.chains || {})[c.id] || {};
-  const set = (x) => (!x.stereo && (x.on || x.aec || x.rider?.on)) || (x.plugins || []).some((p) => p.on !== false);
+  const set = (x) => (!x.stereo && chainWorks(x)) || (x.plugins || []).some((p) => p.on !== false);
   const runningCount = Object.values(st.chains || {}).filter((x) => x.running).length;
   const wanted = MF().chains.some(set);
   $("#micFxMissing").hidden = !!c.stereo || !!st.available || !((c.on && c.engine !== "cpu") || (c.aec && c.aecEngine !== "cpu"));
@@ -520,14 +529,17 @@ function paintSoundCheck() {
   if (hint) hint.hidden = running || soundBusy;
   $("#micSoundRaw").disabled = $("#micSoundClean").disabled = soundBusy || soundTake !== CH().id || !out;
 }
+// Fill a list with the headphones and speakers you can listen on: never one of Voicemeeter's own
+// inputs, which could put it on the stream. Starts on what A1 plays to.
+async function fillListenOn(sel, label) {
+  const keep = sel.value;
+  const list = physicalPlayback((await engine.soundDevices()).devices || []);
+  const a1 = (chans.find((c) => c.prefix === "Bus[0]")?.data?.device || "").toLowerCase();
+  sel.replaceChildren(...(list.length ? list.map((d) => new Option(label(d), d)) : [new Option("No headphones or speakers found", "")]));
+  sel.value = list.includes(keep) ? keep : list.find((d) => a1 && (d.toLowerCase().includes(a1) || a1.includes(d.toLowerCase()))) || list[0] || "";
+}
 async function loadSoundCheck() {
-  const sel = $("#micSoundOut"), keep = sel.value;
-  try {
-    const list = physicalPlayback((await engine.soundDevices()).devices || []);
-    const a1 = (chans.find((c) => c.prefix === "Bus[0]")?.data?.device || "").toLowerCase();
-    sel.replaceChildren(...(list.length ? list.map((d) => new Option(`Play on ${d}`, d)) : [new Option("No headphones or speakers found", "")]));
-    sel.value = list.includes(keep) ? keep : list.find((d) => a1 && (d.toLowerCase().includes(a1) || a1.includes(d.toLowerCase()))) || list[0] || "";
-  } catch (e) { soundStatus(String(e)); }
+  try { await fillListenOn($("#micSoundOut"), (d) => `Play on ${d}`); } catch (e) { soundStatus(String(e)); }
   paintSoundCheck();
 }
 function clearSoundCheck() {
@@ -657,6 +669,13 @@ function syncMicFx() {
   $("#micFxOnText").textContent = cpu ? "Remove background noise with CPU RNNoise (48 kHz, no GPU required)" : "Remove background noise with NVIDIA RTX";
   $("#micFxEffect").closest(".field").hidden = cpu;
   $("#micRiderSection").hidden = !!c.stereo || kind !== "hw";
+  $("#micDspSection").hidden = !!c.stereo;
+  $("#micHumOn").checked = !!HUM().on;
+  $("#micHumHz").value = String(HUM().hz || 50);
+  $("#micHumRow").hidden = !HUM().on;
+  $("#micDeessOn").checked = !!DEESS().on;
+  $("#micDeessOptions").hidden = !DEESS().on;
+  deessRanges.forEach((r) => r._sync());
   $("#micRiderOn").checked = !!RIDER().on;
   $("#micRiderOptions").hidden = !RIDER().on;
   riderRanges.forEach((r) => r._sync());
@@ -698,6 +717,9 @@ function syncMicFx() {
 $("#micFxOn").addEventListener("change", (e) => { CH().on = e.target.checked; saveSettings(); syncMicFx(); });
 $("#micFxEngine").addEventListener("change", (e) => { CH().engine = e.target.value; saveSettings(); syncMicFx(); });
 $("#micFxGpuFallback").addEventListener("change", (e) => { MF().gpuFallback = e.target.checked; saveSettings(); });
+$("#micHumOn").addEventListener("change", (e) => { HUM().on = e.target.checked; saveSettings(); syncMicFx(); });
+$("#micHumHz").addEventListener("change", (e) => { HUM().hz = +e.target.value; saveSettings(); });
+$("#micDeessOn").addEventListener("change", (e) => { DEESS().on = e.target.checked; saveSettings(); syncMicFx(); });
 $("#micRiderOn").addEventListener("change", (e) => { RIDER().on = e.target.checked; saveSettings(); syncMicFx(); });
 $("#micFxMode").addEventListener("change", (e) => {
   stopListening();
@@ -750,7 +772,8 @@ const OPT_RATES = [44100, 48000, 88200, 96000, 176400, 192000];
 const OPT_BUFFERS = [["mme", "MME buffer"], ["wdm", "WDM buffer"], ["ks", "KS buffer"], ["asio", "ASIO buffer (0 = driver default)"]];
 async function openOptions() {
   const hw = layout.buses.filter((b) => b.kind === "hw");
-  const names = ["Option.sr", "Option.ASIOsr", ...OPT_BUFFERS.map((b) => `Option.buffer.${b[0]}`), "Option.mode.exclusif", "Option.mode.swift", "Option.MonitorOnSEL", "Option.SliderMode", ...hw.map((_, i) => `Option.delay[${i}]`)];
+  const limiters = chans.map((ch) => [ch, `Option.LimType${ch.kind === "bus" ? "Out" : "In"}[${ch.i}]`]);
+  const names = ["Patch.composite[0]", ...limiters.map(([, n]) => n), "Option.sr", "Option.ASIOsr", ...OPT_BUFFERS.map((b) => `Option.buffer.${b[0]}`), "Option.mode.exclusif", "Option.mode.swift", "Option.MonitorOnSEL", "Option.SliderMode", ...hw.map((_, i) => `Option.delay[${i}]`)];
   let vals = [];
   try { vals = await engine.getFloats(names); } catch (e) { fail(e); }
   const V = Object.fromEntries(names.map((n, i) => [n, vals[i]]));
@@ -801,6 +824,22 @@ async function openOptions() {
   if (V["Option.mode.swift"] != null) check("Option.mode.swift", "Swift mode");
   if (V["Option.MonitorOnSEL"] != null) check("Option.MonitorOnSEL", "Monitor the selected bus (Sel button)");
   if (V["Option.SliderMode"] != null) check("Option.SliderMode", "Relative slider mode for MIDI controllers");
+  const limits = limiters.filter(([, n]) => V[n] != null);
+  if (limits.length) {
+    h("Limiters");
+    body.appendChild(Object.assign(document.createElement("p"), { className: "hint", textContent: "Voicemeeter has two kinds of limiter, named after the color they light up in. Try which one you like better." }));
+    for (const [ch, n] of limits) {
+      const el = select(n, [[0, "Yellow"], [1, "Green"]]);
+      el.setAttribute("aria-label", `Limiter: ${displayName(ch)}`);
+      row(displayName(ch), el);
+    }
+  }
+  if (V["Patch.composite[0]"] != null) {
+    h("Patching");
+    const open = Object.assign(document.createElement("button"), { type: "button", className: "btn", textContent: "ASIO patching and inserts…" });
+    open.addEventListener("click", () => openPatch().catch(fail));
+    body.append(open);
+  }
   if (hw.some((_, i) => V[`Option.delay[${i}]`] != null)) {
     h("Output delay (to line up speakers with video)");
     hw.forEach((b, i) => {
@@ -815,6 +854,75 @@ async function openOptions() {
   optDlg.showModal();
 }
 optDlg.addEventListener("click", (e) => { if (e.target === optDlg) optDlg.close(); });
+
+/* ---------- patching (Banana and Potato): ASIO channels, the composite mix and the virtual insert ---------- */
+const patchDlg = $("#patchDlg");
+async function openPatch() {
+  const strips = chans.filter((c) => c.kind === "strip"), hw = strips.filter(isHw), SIDES = ["Left", "Right"];
+  // Every channel going into the mixer, in Voicemeeter's order: 2 for each hardware input, 8 for each virtual one.
+  const inputs = [...strips].sort((a, b) => a.i - b.i).flatMap((ch) => (isHw(ch) ? SIDES : MC_NAMES).map((side) => [ch, side]));
+  const outs = chans.filter((c) => c.kind === "bus" && /^A[2-5]$/.test(c.info.param));
+  const list = (name, n) => Array.from({ length: n }, (_, i) => `Patch.${name}[${i}]`);
+  const names = [...list("asio", hw.length * 2), ...outs.flatMap((b) => list(`Out${b.info.param}`, 8)), ...list("composite", 8), ...list("insert", inputs.length), "Patch.PostFaderComposite", "Patch.PostFxInsert"];
+  const values = await engine.getFloats(names), V = Object.fromEntries(names.map((n, i) => [n, values[i]]));
+  const body = $("#patchBody");
+  body.textContent = "";
+  const write = (name, v) => engine.setFloat(name, v).catch(fail);
+  const make = (tag, props) => Object.assign(document.createElement(tag), props);
+  // One closed part of the window, left out when Voicemeeter doesn't report any of it.
+  const part = (title, hint, used, fill) => {
+    if (!used.some((n) => V[n] != null)) return;
+    const d = make("details", { className: "patch-part" }), box = make("div", { className: "patch-grid" });
+    d.append(make("summary", { textContent: title }), make("p", { className: "hint", textContent: hint }), box);
+    fill(box, d);
+    body.append(d);
+  };
+  const number = (box, text, name, label) => {
+    if (V[name] == null) return;
+    const l = make("label", { className: "patch-cell" }), el = make("input", { type: "number", min: 0, max: 128, step: 1, value: V[name] });
+    el.setAttribute("aria-label", label);
+    el.addEventListener("change", () => { el.value = Math.max(0, Math.min(128, Math.round(+el.value || 0))); write(name, +el.value); });
+    l.append(make("span", { textContent: text }), el);
+    box.append(l);
+  };
+  const check = (box, text, name) => {
+    if (V[name] == null) return;
+    const l = make("label", { className: "check" }), el = make("input", { type: "checkbox", checked: !!V[name] });
+    el.addEventListener("change", () => write(name, el.checked ? 1 : 0));
+    l.append(el, make("span", { textContent: text }));
+    box.append(l);
+  };
+  const group = (box, title) => { const g = make("div", { className: "patch-group" }); g.setAttribute("role", "group"); g.setAttribute("aria-label", title); g.append(make("b", { textContent: title })); box.append(g); return g; };
+  part("ASIO inputs", "Which channel of your ASIO device each hardware input takes when A1 is an ASIO device. 0 leaves it to Voicemeeter.", list("asio", hw.length * 2), (box) => {
+    hw.forEach((ch, i) => { const g = group(box, displayName(ch)); SIDES.forEach((side, k) => number(g, side, `Patch.asio[${i * 2 + k}]`, `${displayName(ch)} · ${side}`)); });
+  });
+  part("ASIO outputs", "Lets A2 to A5 play on spare channels of the ASIO device that A1 uses. 0 is off.", outs.flatMap((b) => list(`Out${b.info.param}`, 8)), (box) => {
+    for (const b of outs) { const g = group(box, `${b.info.id} · ${displayName(b)}`); MC_NAMES.forEach((side, k) => number(g, side, `Patch.Out${b.info.param}[${k}]`, `${b.info.id} · ${side}`)); }
+  });
+  part("Composite mix", "What an output plays when its bus mode is Composite: pick a channel for each of its eight speakers.", list("composite", 8), (box, d) => {
+    MC_NAMES.forEach((side, k) => {
+      const name = `Patch.composite[${k}]`;
+      if (V[name] == null) return;
+      const l = make("label", { className: "patch-cell wide" }), sel = document.createElement("select");
+      sel.append(new Option("As usual", "0"), ...inputs.map(([ch, s], i) => new Option(`${displayName(ch)} · ${s}`, String(i + 1))));
+      sel.value = String(V[name]);
+      sel.addEventListener("change", () => write(name, +sel.value));
+      l.append(make("span", { textContent: side }), sel);
+      box.append(l);
+    });
+    check(d, "Take them after the faders", "Patch.PostFaderComposite");
+  });
+  part("Virtual insert", "Sends channels through another app over Voicemeeter's insert ASIO driver and takes them back, for outside effects. A channel can go silent while that app isn't running.", list("insert", inputs.length), (box, d) => {
+    let at = 0;
+    for (const ch of strips) {
+      const g = group(box, displayName(ch));
+      for (const side of isHw(ch) ? SIDES : MC_NAMES) check(g, side, `Patch.insert[${at++}]`);
+    }
+    check(d, "Take them after Voicemeeter's own effects", "Patch.PostFxInsert");
+  });
+  if (!patchDlg.open) patchDlg.showModal();
+}
+patchDlg.addEventListener("click", (e) => { if (e.target === patchDlg) patchDlg.close(); });
 
 /* ---------- hear yourself ---------- */
 const hearDlg = $("#hearDlg");

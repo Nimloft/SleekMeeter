@@ -182,3 +182,25 @@ test('Mic clean-up key shows on, off, every mic and setup states',()=>{
  e.st.micFx['Strip[1]'].on=false;assert.match(decode(studio.renderKey(one,e)),/CLEAN-UP OFF/);
  assert.match(decode(studio.renderKey({action:'micfx',settings:{channel:'Strip[0]'}},e)),/Set up in/);
 });
+test('Macro, solo and OBS keys show their state, setup and update states',()=>{
+ const e=environment(),show=(action,settings={})=>decode(studio.renderKey({action,settings},e));
+ for(const a of ['macro','obs'])assert.match(show(a),/Update Sleekmeeter/);
+ e.st.macros=[];assert.match(show('macro'),/Make one in app/);
+ e.st.macros=['Start show'];assert.match(show('macro'),/Choose macro/);
+ assert.match(show('macro',{macro:'Start show'}),/MACRO/);e.st.macrosRunning=['Start show'];assert.match(show('macro',{macro:'Start show'}),/RUNNING/);
+ assert.match(show('solo'),/Choose input/);assert.match(show('solo',{channel:'Strip[1]'}),/Update Sleekmeeter/);
+ e.ch.solo=true;assert.match(show('solo',{channel:'Strip[1]'}),/SOLO ON/);
+ e.st.obs={on:false};assert.match(show('obs'),/Link in app/);e.st.obs={on:true,connected:false};assert.match(show('obs'),/Open OBS/);
+ e.st.obs={on:true,connected:true,live:true,recording:false,replay:false,scene:'Game',scenes:['Game']};
+ assert.match(show('obs'),/Choose scene/);assert.match(show('obs',{obsScene:'Game'}),/Game/);
+ assert.match(show('obs',{what:'stream'}),/HOLD TO END/);assert.match(show('obs',{what:'stream',hold:false}),/END STREAM/);
+ assert.match(show('obs',{what:'record'}),/START RECORD/);assert.match(show('obs',{what:'replay'}),/START BUFFER/);
+ e.st.soundsPlaying=['Horn'];assert.match(show('sound',{sound:'Horn'}),/PLAYING/);
+});
+test('Keys follow what was renamed in Sleekmeeter, and leave a name that is still in use alone',()=>{
+ const st={scenes:['Late night'],outputs:['Desk'],macros:[],sounds:['Horn'],renames:[{kind:'scene',from:'Gaming',to:'Evening'},{kind:'output',from:'Speakers',to:'Desk'},{kind:'scene',from:'Evening',to:'Late night'},{kind:'sound',from:'Horn',to:'Gone'}]};
+ assert.deepEqual(studio.followRenames('scene',{scene:'Gaming',showText:false},st),{scene:'Late night',showText:false});
+ assert.deepEqual(studio.followRenames('output',{output:'Speakers',outputIcons:{Speakers:'headphones'}},st),{output:'Desk',outputIcons:{Desk:'headphones'}});
+ for(const [a,s] of [['scene',{scene:'Late night'}],['scene',{scene:'@next'}],['scene',{scene:'Deleted'}],['sound',{sound:'Horn'}],['output',{}],['mute',{channel:'Strip[0]'}]])assert.equal(studio.followRenames(a,s,st),null);
+ assert.equal(studio.followRenames('scene',{scene:'Gaming'},{scenes:[]}),null);
+});

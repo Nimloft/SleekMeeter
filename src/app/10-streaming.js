@@ -58,12 +58,15 @@ $("#brbOverlay").addEventListener("change", (e) => { B().overlay = e.target.chec
 const OB = () => (settings.obs = Object.assign({}, DEFAULT_SETTINGS.obs, settings.obs));
 const OBS_DO = [["scene", "Load a scene"], ["brb-on", "Start Be right back"], ["brb-off", "End Be right back"]];
 let obsState = null, obsScenesKey = "";
+const obsDlg = $("#obsDlg");
 function applyObs(st) {
   obsState = st || null;
   const connected = !!(st && st.connected);
   $("#liveTag").hidden = PANEL || !(connected && st.live);
   obsRecording = connected && !!st.recording;
+  $("#obsBtn").hidden = SIDE || !OB().on;
   paintStreamToolbar();
+  if (obsDlg.open) paintObsControls();
   const note = $("#obsNote");
   note.textContent = !OB().on ? "" : connected ? "Connected" : "Not connected";
   note.dataset.ok = connected ? "1" : "";
@@ -147,6 +150,52 @@ async function syncObs() {
   fill("obsLiveDo", "obsLiveScene", "liveDo", "liveScene");
   fill("obsOffDo", "obsOffScene", "offDo", "offScene");
 }
+// The OBS window: what it's doing, and buttons for its scenes, stream, recording and replay buffer.
+let obsPainted = "";
+const obsDo = (what, target) => engine.obsControl(what, target).catch(fail);
+function paintObsControls() {
+  const st = obsState || {}, on = !!st.connected, box = $("#obsActions"), scenes = $("#obsScenes");
+  const key = JSON.stringify([on, st.live, st.recording, st.replay, st.scene, st.scenes, st.message, OB().on]);
+  if (key === obsPainted) return;
+  obsPainted = key;
+  const status = $("#obsDlgStatus");
+  status.textContent = !OB().on ? "The OBS link is off. Switch it on in Settings → Connected apps." : on ? (st.live ? "You're live" : "Not live") : st.message || "Not connected to OBS";
+  box.hidden = !on;
+  box.textContent = "";
+  scenes.textContent = "";
+  if (!on) return;
+  const button = (text, run) => { const b = Object.assign(document.createElement("button"), { type: "button", className: "btn", textContent: text }); b.addEventListener("click", run); return b; };
+  // Going live and ending the stream ask first: viewers see both.
+  box.append(st.live ? confirmButton("End the stream", "End the stream", () => engine.obsControl("obsstream", "stop")) : confirmButton("Go live", "Start streaming in OBS", () => engine.obsControl("obsstream", "start")),
+    button(st.recording ? "Stop recording" : "Start recording", () => obsDo("obsrecord", st.recording ? "stop" : "start")));
+  box.firstChild.classList.remove("del");
+  if (st.replay != null) {
+    if (st.replay) box.append(button("Save OBS's replay", () => obsDo("obsreplay", "save")));
+    box.append(button(st.replay ? "Turn OBS's replay buffer off" : "Turn OBS's replay buffer on", () => obsDo("obsreplay", st.replay ? "stop" : "start")));
+  }
+  for (const n of st.scenes || []) {
+    const b = button(n, () => obsDo("obsscene", n));
+    b.dataset.noI18n = "";
+    b.setAttribute("aria-pressed", String(n === st.scene));
+    scenes.append(b);
+  }
+}
+function openObsControls() {
+  if (obsDlg.open) return;
+  obsPainted = "";
+  paintObsControls();
+  obsDlg.showModal();
+  engine.obsStatus().then(applyObs).catch(() => {});
+}
+$("#obsBtn").addEventListener("click", openObsControls);
+$("#obsDlgOpen").addEventListener("click", openObsControls);
+$("#obsDlgSettings").addEventListener("click", () => {
+  obsDlg.close();
+  openSettings("connections");
+  $("#obsFold").open = true;
+  requestAnimationFrame(() => $("#obsOn").scrollIntoView({ block: "center" }));
+});
+obsDlg.addEventListener("click", (e) => { if (e.target === obsDlg) obsDlg.close(); });
 $("#obsOn").addEventListener("change", (e) => { OB().on = e.target.checked; saveSettings(); syncObs(); });
 $("#obsHost").addEventListener("change", (e) => { OB().host = e.target.value.trim() || "127.0.0.1"; saveSettings(); });
 $("#obsPort").addEventListener("change", (e) => { OB().port = Math.max(1, Math.min(65535, +e.target.value || 4455)); e.target.value = OB().port; saveSettings(); });
@@ -158,6 +207,74 @@ $("#addObsRule").addEventListener("click", async () => {
   if (inputs.length) inputs[inputs.length - 1].focus();
 });
 
+
+/* ---------- a waveform with two ends to drag (soundboard and instant replay) ---------- */
+const fmtClip = (s) => (s >= 60 ? `${Math.floor(s / 60)}:${(s % 60).toFixed(1).padStart(4, "0")}` : `${s.toFixed(1)} s`);
+// set({ secs, peaks, from, to }) shows a sound; changed(from, to, done) follows the ends.
+function waveTrim(host, changed) {
+  const NS = "http://www.w3.org/2000/svg", svg = document.createElementNS(NS, "svg"), path = document.createElementNS(NS, "path");
+  svg.setAttribute("aria-hidden", "true");
+  svg.setAttribute("preserveAspectRatio", "none");
+  svg.append(path);
+  const shade = [0, 1].map(() => Object.assign(document.createElement("div"), { className: "wave-out" }));
+  const grips = ["Start", "End"].map((label) => {
+    const g = Object.assign(document.createElement("div"), { className: "wave-grip", tabIndex: 0 });
+    g.setAttribute("role", "slider");
+    g.setAttribute("aria-label", label);
+    g.setAttribute("aria-valuemin", "0");
+    return g;
+  });
+  host.append(svg, ...shade, ...grips);
+  const now = { secs: 0, ends: [0, 0] }, GAP = 0.1;
+  const paint = () => {
+    now.ends.forEach((v, i) => {
+      const at = now.secs ? (v / now.secs) * 100 : i * 100;
+      grips[i].style.left = `${at}%`;
+      shade[i].style.width = `${i ? 100 - at : at}%`;
+      grips[i].setAttribute("aria-valuemax", now.secs.toFixed(1));
+      grips[i].setAttribute("aria-valuenow", v.toFixed(1));
+      grips[i].setAttribute("aria-valuetext", fmtClip(v));
+    });
+  };
+  const move = (i, v, done) => {
+    const [a, b] = now.ends;
+    now.ends[i] = i ? Math.min(now.secs, Math.max(a + GAP, v)) : Math.max(0, Math.min(b - GAP, v));
+    paint();
+    changed(now.ends[0], now.ends[1], done);
+  };
+  grips.forEach((g, i) => {
+    g.addEventListener("pointerdown", (e) => {
+      if (e.button !== 0) return;
+      g.setPointerCapture(e.pointerId);
+      const r = host.getBoundingClientRect();
+      const drag = (m) => move(i, ((m.clientX - r.left) / r.width) * now.secs, false);
+      const up = () => { g.removeEventListener("pointermove", drag); changed(now.ends[0], now.ends[1], true); };
+      g.addEventListener("pointermove", drag);
+      g.addEventListener("lostpointercapture", up, { once: true });
+    });
+    g.addEventListener("keydown", (e) => {
+      const step = e.shiftKey ? 1 : 0.1;
+      const to = { ArrowLeft: now.ends[i] - step, ArrowDown: now.ends[i] - step, ArrowRight: now.ends[i] + step, ArrowUp: now.ends[i] + step, Home: i ? now.ends[0] : 0, End: i ? now.secs : now.ends[1] }[e.key];
+      if (to === undefined) return;
+      e.preventDefault();
+      move(i, to, true);
+    });
+  });
+  return {
+    get from() { return now.ends[0]; },
+    get to() { return now.ends[1]; },
+    get secs() { return now.secs; },
+    set({ secs = 0, peaks = [], from = 0, to = 0 }) {
+      now.secs = secs;
+      now.ends = [Math.min(from, Math.max(0, secs - GAP)), to > from && to <= secs ? to : secs];
+      svg.setAttribute("viewBox", `0 0 ${Math.max(1, peaks.length)} 100`);
+      path.setAttribute("d", peaks.map((p, x) => { const h = Math.max(1, Math.min(1, p) * 48); return `M${x + 0.15} ${50 - h}h.7v${h * 2}h-.7z`; }).join(""));
+      host.classList.toggle("empty", !secs);
+      for (const g of grips) g.tabIndex = secs ? 0 : -1;
+      paint();
+    },
+  };
+}
 
 /* ---------- soundboard ---------- */
 const SB = () => (settings.soundboard = Object.assign({}, DEFAULT_SETTINGS.soundboard, settings.soundboard));
@@ -192,6 +309,7 @@ function renderSounds() {
     const tile = document.createElement("div");
     tile.className = "sound-tile";
     tile.dataset.n = String(idx % 6);
+    tile.dataset.sound = s.name;
     const play = document.createElement("button");
     play.type = "button"; play.className = "sound-play";
     play.textContent = (s.folder ? "🎲 " : "") + s.name;
@@ -201,16 +319,23 @@ function renderSounds() {
     play.addEventListener("click", () => {
       if (soundEdit) return;
       tile.classList.add("hit"); setTimeout(() => tile.classList.remove("hit"), 350);
-      engine.soundPlay(s.name).catch(fail);
+      engine.soundPlay(s.name).then(pollPlaying).catch(fail);
     });
     tile.appendChild(play);
+    if (!soundEdit) {
+      const stop = removeButton(`Stop ${s.name}`, () => engine.soundStopOne(s.name).then(pollPlaying).catch(fail));
+      stop.className = "sound-stop";
+      stop.innerHTML = `<svg viewBox="0 0 20 20" width="12" height="12" aria-hidden="true"><rect x="4" y="4" width="12" height="12" rx="2" fill="currentColor"/></svg>`;
+      stop.hidden = !soundsNow.includes(s.name);
+      tile.append(stop);
+    }
     if (soundEdit) {
       const del = document.createElement("button");
       del.type = "button"; del.className = "sound-del"; del.setAttribute("aria-label", `Remove ${s.name}`);
       del.innerHTML = `<svg viewBox="0 0 20 20" width="12" height="12" aria-hidden="true"><path d="M5 5l10 10M15 5L5 15" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>`;
       del.addEventListener("click", () => {
         list.splice(idx, 1);
-        settings.hotkeys = (settings.hotkeys || []).filter((h) => !(h.action === "sound" && h.target === s.name));
+        settings.hotkeys = (settings.hotkeys || []).filter((h) => !((h.action === "sound" || h.action === "soundstopone") && h.target === s.name));
         saveSettings(); renderSounds();
       });
       const name = document.createElement("input");
@@ -218,9 +343,9 @@ function renderSounds() {
       name.addEventListener("change", () => {
         const n = name.value.trim().replace(/\s+/g, " ");
         if (!n || list.some((o, i) => i !== idx && o.name.toLowerCase() === n.toLowerCase())) { name.value = s.name; return; }
-        const h = soundHotkey(s);
-        if (h) h.target = n;
-        s.name = n; saveSettings();
+        const from = s.name;
+        s.name = n;
+        renameEverywhere("sound", from, n);
       });
       play.replaceWith(name);
       tile.appendChild(del);
@@ -239,12 +364,85 @@ function renderSounds() {
         if (!h) { h = { keys: "", action: "sound", target: s.name }; settings.hotkeys = settings.hotkeys || []; settings.hotkeys.push(h); }
         recordKeys(key, h);
       });
-      extra.append(tab, key);
+      const shape = Object.assign(document.createElement("button"), { type: "button", className: "keys", textContent: "Sound…", title: "Volume, trim, fades and looping" });
+      shape.setAttribute("aria-label", `Edit the sound of ${s.name}`);
+      shape.addEventListener("click", () => openSoundEditor(s));
+      extra.append(tab, key, shape);
       tile.appendChild(extra);
     }
     grid.appendChild(tile);
   });
 }
+// Which sounds are playing, while the board is open: their tiles light up and get a stop button.
+let soundsNow = [], playingTimer = 0;
+async function pollPlaying() {
+  clearTimeout(playingTimer);
+  if (!soundsDlg.open) return;
+  soundsNow = await engine.soundsPlaying().catch(() => []);
+  for (const tile of $("#soundGrid").children) {
+    const on = soundsNow.includes(tile.dataset.sound), stop = tile.querySelector(".sound-stop");
+    tile.classList.toggle("playing", on);
+    if (stop) stop.hidden = !on;
+  }
+  clearTimeout(playingTimer);
+  playingTimer = setTimeout(pollPlaying, soundsNow.length ? 250 : 700);
+}
+soundsDlg.addEventListener("close", () => clearTimeout(playingTimer));
+
+// One sound's own settings: volume, trim, fades, loop, and what a second press does.
+const soundEditDlg = $("#soundEditDlg");
+let soundNow = {}, soundWaveRun = 0;
+const soundWave = waveTrim($("#soundWave"), (from, to, done) => {
+  if (from > 0) soundNow.start = Math.round(from * 100) / 100; else delete soundNow.start;
+  if (to < soundWave.secs) soundNow.end = Math.round(to * 100) / 100; else delete soundNow.end;
+  paintSoundWave();
+  if (done) saveSettings();
+});
+const secsText = (v) => (v ? `${v.toFixed(1)} s` : "none");
+const soundEditRanges = [
+  bindRange("soundEditVolume", () => soundNow.volume ?? 100, (v) => { soundNow.volume = v; }, (v) => `${v}%`),
+  bindRange("soundFadeIn", () => soundNow.fadeIn || 0, (v) => { soundNow.fadeIn = v; }, secsText),
+  bindRange("soundFadeOut", () => soundNow.fadeOut || 0, (v) => { soundNow.fadeOut = v; }, secsText),
+];
+function paintSoundWave() {
+  $("#soundWaveNote").textContent = soundWave.secs ? `Plays ${fmtClip(soundWave.to - soundWave.from)} of ${fmtClip(soundWave.secs)}` : "";
+}
+async function openSoundEditor(s) {
+  soundNow = s;
+  const run = ++soundWaveRun;
+  $("#soundEditName").textContent = s.name;
+  for (const r of soundEditRanges) r._sync();
+  $("#soundLoop").checked = !!s.loop;
+  $("#soundAgain").value = s.again || "";
+  // A pack plays a different file each time, so there's nothing to trim.
+  $("#soundWave").hidden = $("#soundEditReset").hidden = !!s.folder;
+  soundWave.set({});
+  $("#soundWaveNote").textContent = s.folder ? "A pack plays a different sound each time. These settings go for all of them." : "Reading the sound…";
+  if (!soundEditDlg.open) soundEditDlg.showModal();
+  if (s.folder) return;
+  try {
+    const w = await engine.soundWave(s.path);
+    if (run !== soundWaveRun) return;
+    soundWave.set({ ...w, from: s.start || 0, to: s.end || 0 });
+    paintSoundWave();
+    if (w.cut) $("#soundWaveNote").textContent = "This sound is longer than 5 minutes. Trimmed or looped, only its first 5 minutes play.";
+  } catch (e) { if (run === soundWaveRun) $("#soundWaveNote").textContent = String(e?.message || e); }
+}
+$("#soundLoop").addEventListener("change", (e) => { soundNow.loop = e.target.checked; saveSettings(); });
+$("#soundAgain").addEventListener("change", (e) => { soundNow.again = e.target.value; saveSettings(); });
+$("#soundEditPlay").addEventListener("click", async () => {
+  try { await saveNow(); await engine.soundStopOne(soundNow.name); await engine.soundPlay(soundNow.name); } catch (e) { fail(e); }
+});
+$("#soundEditStop").addEventListener("click", () => engine.soundStopOne(soundNow.name).catch(fail));
+$("#soundEditReset").addEventListener("click", () => {
+  delete soundNow.start; delete soundNow.end;
+  Object.assign(soundNow, { fadeIn: 0, fadeOut: 0 });
+  openSoundEditor(soundNow);
+  saveSettings();
+});
+soundEditDlg.addEventListener("click", (e) => { if (e.target === soundEditDlg) soundEditDlg.close(); });
+soundEditDlg.addEventListener("close", () => { soundWaveRun++; if (soundNow.name) engine.soundStopOne(soundNow.name).catch(() => {}); });
+
 async function fillSoundDevices() {
   const sel = $("#soundDevice");
   let info = { devices: [], auto: "" };
@@ -262,6 +460,7 @@ $("#soundsBtn").addEventListener("click", () => {
   $("#soundEdit").setAttribute("aria-pressed", "false");
   renderSounds(); soundRange._sync(); fillSoundDevices();
   soundsDlg.showModal();
+  pollPlaying();
 });
 // Add any number of sound files (new ones only), each named after its file.
 async function addSounds(picked) {
@@ -317,13 +516,14 @@ soundsDlg.addEventListener("click", (e) => { if (e.target === soundsDlg) soundsD
 
 /* ---------- Twitch chat commands ---------- */
 const TW = () => (settings.twitch = Object.assign({}, DEFAULT_SETTINGS.twitch, settings.twitch));
-const TW_ACTIONS = [["brb", "Be right back on or off"], ["scene", "Load a scene"], ["sound", "Play a sound"], ["soundstop", "Stop all sounds"],
-  ["mute", "Mute or unmute"], ["output", "Switch to an output profile"], ["outputnext", "Next output profile"],
+const TW_ACTIONS = [["brb", "Be right back on or off"], ["scene", "Load a scene"], ["sound", "Play a sound"], ["soundstopone", "Stop one sound"], ["soundstop", "Stop all sounds"],
+  ["macro", "Run a macro"], ["obsscene", "OBS: switch scene"], ["obsreplay", "OBS: replay buffer"], ["brbon", "Start Be right back"], ["brboff", "End Be right back"],
+  ["mute", "Mute or unmute"], ["muteon", "Mute"], ["muteoff", "Unmute"], ["level", "Set the level"], ["solo", "Solo on or off"], ["output", "Switch to an output profile"], ["outputnext", "Next output profile"],
   ["duck", "Talk-over ducking on or off"], ["record", "Start or stop recording"],
   ["replay", "Save an instant replay"], ["musicguard", "Music off stream on or off"],
   ["micfx", "Mic clean-up on or off"], ["autoupmix", "Auto upmix on or off"], ["busmode", "Switch an output's bus mode"],
   ["eq", "Equalizer on or off"], ["eqpreset", "Load an EQ preset"], ["voicefx", "Voice effect on or off"], ["macrobutton", "Press a Macro Button"]];
-const TW_NO_TARGET = new Set(["brb", "soundstop", "outputnext", "duck", "record", "replay", "musicguard"]);
+const TW_NO_TARGET = new Set(["brb", "brbon", "brboff", "soundstop", "outputnext", "duck", "record", "replay", "musicguard"]);
 let twitchState = null;
 function applyTwitch(st) {
   twitchState = st || null;
@@ -342,7 +542,7 @@ function twTarget(sel, cmd, typed = "What's typed after it") {
   sel.style.visibility = none ? "hidden" : "visible";
   if (none) { cmd.target = ""; return; }
   // Auto upmix and bus modes: always a fixed output (and mode), picked like a shortcut's.
-  if (["autoupmix", "busmode", "eq", "eqpreset", "voicefx", "macrobutton"].includes(cmd.action)) { fillTarget(sel, cmd); return; }
+  if (["autoupmix", "busmode", "eq", "eqpreset", "voicefx", "macrobutton", "macro", "obsscene", "obsreplay", "soundstopone", "muteon", "muteoff", "solo"].includes(cmd.action)) { fillTarget(sel, cmd); return; }
   sel.setAttribute("aria-label", "On");
   if (cmd.action === "scene" || cmd.action === "sound") sel.appendChild(new Option(typed, ""));
   const names = cmd.action === "mute" ? chans.map((ch) => [displayName(ch), ch.prefix])
@@ -352,6 +552,17 @@ function twTarget(sel, cmd, typed = "What's typed after it") {
   if (cmd.target && ![...sel.options].some((o) => o.value === cmd.target)) sel.appendChild(new Option(`${cmd.target} (gone)`, cmd.target));
   sel.value = cmd.target || (sel.options[0] ? sel.options[0].value : "");
   if ((cmd.action === "output") && !cmd.target && sel.value) cmd.target = sel.value;
+}
+// A row's two boxes, like a shortcut's, with chat's own list ("What's typed after it").
+function twBoxes(c, first, typed) {
+  const act = document.createElement("select");
+  act.setAttribute("aria-label", "What it does");
+  for (const [v, l] of TW_ACTIONS) if (offerAction(v, c.action)) act.appendChild(new Option(l, v));
+  act.value = c.action || first;
+  const make = () => targetBox(c, saveSettings, (sel, cmd) => twTarget(sel, cmd, typed));
+  let box = make();
+  act.addEventListener("change", () => { c.action = act.value; c.target = ""; const next = make(); box.replaceWith(next); box = next; saveSettings(); });
+  return [act, box];
 }
 function renderTwitchCmds() {
   const list = $("#twitchCmds");
@@ -364,19 +575,7 @@ function renderTwitchCmds() {
     const cmd = document.createElement("input");
     cmd.type = "text"; cmd.value = c.cmd || ""; cmd.placeholder = "!brb"; cmd.spellcheck = false; cmd.autocomplete = "off"; cmd.setAttribute("aria-label", "Chat command");
     cmd.addEventListener("change", () => { let v = cmd.value.trim().toLowerCase().replace(/\s+/g, ""); if (v && !v.startsWith("!")) v = "!" + v; c.cmd = v; cmd.value = v; saveSettings(); });
-    const act = document.createElement("select");
-    act.setAttribute("aria-label", "What it does");
-    for (const [v, l] of TW_ACTIONS) if (offerAction(v, c.action)) act.appendChild(new Option(l, v));
-    act.value = c.action || "brb";
-    const tgt = document.createElement("select");
-    twTarget(tgt, c);
-    act.addEventListener("change", () => { c.action = act.value; c.target = ""; twTarget(tgt, c); saveSettings(); });
-    tgt.addEventListener("change", () => { c.target = tgt.value; saveSettings(); });
-    const del = document.createElement("button");
-    del.type = "button"; del.className = "btn icon"; del.setAttribute("aria-label", "Remove command");
-    del.innerHTML = `<svg viewBox="0 0 20 20" width="14" height="14" aria-hidden="true"><path d="M5 5l10 10M15 5L5 15" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>`;
-    del.addEventListener("click", () => { cmds.splice(idx, 1); saveSettings(); renderTwitchCmds(); });
-    row.append(cmd, act, tgt, del);
+    row.append(cmd, ...twBoxes(c, "brb"), removeButton("Remove command", () => { cmds.splice(idx, 1); saveSettings(); renderTwitchCmds(); }));
     list.appendChild(row);
   });
 }
@@ -394,19 +593,7 @@ function renderTwitchRewards() {
     name.title = `Reward id ${r.id}`;
     name.setAttribute("aria-label", "Reward name");
     name.addEventListener("change", () => { r.name = name.value.trim(); saveSettings(); });
-    const act = document.createElement("select");
-    act.setAttribute("aria-label", "What it does");
-    for (const [v, l] of TW_ACTIONS) if (offerAction(v, r.action)) act.appendChild(new Option(l, v));
-    act.value = r.action || "sound";
-    const tgt = document.createElement("select");
-    twTarget(tgt, r, "What the viewer typed");
-    act.addEventListener("change", () => { r.action = act.value; r.target = ""; twTarget(tgt, r, "What the viewer typed"); saveSettings(); });
-    tgt.addEventListener("change", () => { r.target = tgt.value; saveSettings(); });
-    const del = document.createElement("button");
-    del.type = "button"; del.className = "btn icon"; del.setAttribute("aria-label", "Remove reward");
-    del.innerHTML = `<svg viewBox="0 0 20 20" width="14" height="14" aria-hidden="true"><path d="M5 5l10 10M15 5L5 15" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>`;
-    del.addEventListener("click", () => { rewards.splice(idx, 1); saveSettings(); renderTwitchRewards(); });
-    row.append(name, act, tgt, del);
+    row.append(name, ...twBoxes(r, "sound", "What the viewer typed"), removeButton("Remove reward", () => { rewards.splice(idx, 1); saveSettings(); renderTwitchRewards(); }));
     list.appendChild(row);
   });
 }
@@ -851,8 +1038,55 @@ async function syncReplay() {
 $("#replayOn").addEventListener("change", (e) => { RP().on = e.target.checked; saveSettings(); syncReplay(); applyStreamButtons(lastState); setTimeout(refreshReplay, 1200); });
 $("#replayDevice").addEventListener("change", (e) => { RP().device = e.target.value; saveSettings(); setTimeout(refreshReplay, 1500); });
 function saveReplay() {
-  engine.replaySave().then((p) => toast(`Replay saved: ${String(p).split(/[\\/]/).pop()}`)).catch(fail);
+  engine.replaySave().then((p) => toast(`Replay saved: ${String(p).split(/[\\/]/).pop()}`, { label: "Listen back and trim…", run: openReplay })).catch(fail);
 }
+// Listen back to the last seconds, keep the good part and give it a name (replay.rs holds the audio).
+const replayDlg = $("#replayDlg");
+let replayListening = false;
+const replayWave = waveTrim($("#replayWave"), (from, to, done) => {
+  paintReplayNote();
+  if (done && replayListening) engine.replayListenStop().catch(() => {});
+});
+let replayParts = 0;
+function paintReplayNote() {
+  const secs = replayWave.to - replayWave.from;
+  $("#replayWaveNote").textContent = replayParts ? `Keeps ${fmtClip(secs)} of ${fmtClip(replayWave.secs)}, as the stream mix and ${replayParts} separate tracks` : `Keeps ${fmtClip(secs)} of ${fmtClip(replayWave.secs)}`;
+}
+async function holdReplay() {
+  const take = await engine.replayHold();
+  replayParts = (take.tracks || []).length;
+  replayWave.set({ secs: take.secs, peaks: take.peaks });
+  paintReplayNote();
+}
+async function openReplay() {
+  if (replayDlg.open) return;
+  try { await holdReplay(); } catch (e) { return fail(e); }
+  $("#replayName").value = "";
+  fillListenOn($("#replayOut"), (d) => d).catch(fail);
+  replayDlg.showModal();
+}
+$("#replayListen").addEventListener("click", async () => {
+  if (replayListening) { engine.replayListenStop().catch(() => {}); return; }
+  replayListening = true;
+  $("#replayListen").textContent = "Stop";
+  try { await engine.replayListen($("#replayOut").value, replayWave.from, replayWave.to); } catch (e) { fail(e); }
+  replayListening = false;
+  $("#replayListen").textContent = "Listen";
+});
+$("#replayAgain").addEventListener("click", () => { engine.replayListenStop().catch(() => {}); holdReplay().catch(fail); });
+$("#replaySaveHeld").addEventListener("click", async () => {
+  try {
+    const path = await engine.replaySaveHeld($("#replayName").value.trim(), replayWave.from, replayWave.to);
+    toast(`Replay saved: ${String(path).split(/[\\/]/).pop()}`);
+    replayDlg.close();
+  } catch (e) { fail(e); }
+});
+$("#replayName").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); $("#replaySaveHeld").click(); } });
+$("#replayFolder2").addEventListener("click", () => engine.replayOpenFolder().catch(fail));
+replayDlg.addEventListener("click", (e) => { if (e.target === replayDlg) replayDlg.close(); });
+replayDlg.addEventListener("close", () => engine.replayRelease().catch(() => {}));
+$("#replayOpen").addEventListener("click", openReplay);
+$("#replayBtn").addEventListener("contextmenu", (e) => { e.preventDefault(); openReplay(); });
 $("#replayBtn").addEventListener("click", saveReplay);
 $("#replaySaveNow").addEventListener("click", saveReplay);
 $("#replayFolder").addEventListener("click", () => engine.replayOpenFolder().catch(fail));

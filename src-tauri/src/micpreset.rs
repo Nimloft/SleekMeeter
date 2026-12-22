@@ -80,7 +80,7 @@ pub fn export(app: &AppHandle, id: &str) -> Result<bool, String> {
         "effect": chain["effect"].as_str().unwrap_or("denoiser"),
         "engine": chain["engine"].as_str().unwrap_or("nvidia"),
         "aecEngine": if chain["aecEngine"] == "cpu" { "cpu" } else { "nvidia" },
-        "rider": chain["rider"],
+        "rider": chain["rider"], "hum": chain["hum"], "deess": chain["deess"],
         "strength": chain["strength"].as_f64().unwrap_or(100.0),
         "plugins": plugins
     });
@@ -186,6 +186,9 @@ pub fn preview(app: &AppHandle, id: &str) -> Result<Option<Value>, String> {
     replacement["on"] = json!((cpu || nvidia) && preset["on"] == true);
     replacement["engine"] = json!(if cpu { "cpu" } else { "nvidia" });
     replacement["rider"] = rider;
+    let (hum, deess) = crate::micdsp::Config::from_json(&preset).to_json();
+    replacement["hum"] = hum;
+    replacement["deess"] = deess;
     if cpu || preset["rider"]["on"] == true {
         notes.push("CPU noise removal and mic level riding require Voicemeeter at 48 kHz.".into());
     }

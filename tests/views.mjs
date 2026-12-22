@@ -37,7 +37,8 @@ export async function open(view) {
       mixMonitorDlg: () => openMonitor(), balanceDlg: () => openBalance(), obsAudioDlg: () => openObsAudio(), outputsDlg: () => document.querySelector('#settingsContent [data-tool="outputs"]').click(),
       healthDlg: () => document.querySelector('#settingsContent [data-tool="health"]').click(), perfDlg: () => openPerf(), crackleDlg: () => openCrackle(), driversDlg: () => openDrivers(),
       coachDlg: () => openCoach(), goLiveDlg: () => document.getElementById('goLiveBtn').click(), setupDlg: () => openSetup(), optDlg: () => openOptions(), hearDlg: () => openHear(),
-      eqDlg: () => openEq(), voiceDlg: () => openVoice(), chainDlg: () => openChain(), historyDlg: () => openHistory(), appsDlg: () => openAppVolumes(), recDlg: () => document.getElementById('recBtn').click(),
+      eqDlg: () => openEq(), patchDlg: () => openPatch(), obsDlg: () => openObsControls(),
+      soundEditDlg: () => openSoundEditor({ name: 'Airhorn', path: 'C:\\Sounds\\airhorn.wav' }), replayDlg: async () => { RP().on = true; await saveNow(); return openReplay(); }, voiceDlg: () => openVoice(), chainDlg: () => openChain(), historyDlg: () => openHistory(), appsDlg: () => openAppVolumes(), recDlg: () => document.getElementById('recBtn').click(),
       whatsNewDlg: () => document.getElementById('whatsNewBtn').click(), spectrumDlg: () => openSpectrum(), vbanDlg: () => openVban(), templatesDlg: () => openTemplates(),
     }[arg];
     if (how) await within(how);

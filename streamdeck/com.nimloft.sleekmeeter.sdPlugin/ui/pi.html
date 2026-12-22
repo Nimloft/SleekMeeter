@@ -230,6 +230,19 @@ function buildFields() {
     h += `<p class="hint">Turn to set how far other audio goes down while you talk (3 to 40 dB). Set up what ducks first in Sleekmeeter: Settings → Mixer & devices → Talk-over ducking.</p>`;
   } else if (action === "sound") {
     h += row("Sound", simple("sound", lists ? lists.sounds : [], "Pick a sound…"));
+    h += `<p class="hint">Volume, trim, fades and what a second press does are set for each sound in Sleekmeeter: Settings → Streaming → Soundboard. Green means it's playing.</p>`;
+  } else if (action === "macro") {
+    h += row("Macro", simple("macro", lists ? lists.macros || [] : [], "Pick a macro…"));
+    h += `<p class="hint">Make macros in Sleekmeeter: Settings → Controls &amp; remote → Macros. Green means it's running; press again to stop it.</p>`;
+  } else if (action === "solo") {
+    h += row("Input", channelSelect("", "channel", true));
+    h += `<p class="hint">Solo plays only this input until you press again. Amber means on.</p>`;
+  } else if (action === "obs") {
+    const what = settings.what || "scene";
+    h += row("When pressed", `<select data-k="what">${opts([{ v: "scene", t: "Switch to a scene" }, { v: "stream", t: "Go live or end the stream" }, { v: "record", t: "Start or stop recording" }, { v: "replay", t: "Save the replay buffer" }], what)}</select>`);
+    if (what === "scene") h += row("OBS scene", simple("obsScene", lists ? lists.obsScenes || [] : [], "Pick a scene…"));
+    if (what === "stream") h += row("Hold to end", `<input type="checkbox" data-k="hold" aria-label="Hold to end" ${settings.hold !== false ? "checked" : ""}>`);
+    h += `<p class="hint">${what === "replay" ? "Starts OBS's replay buffer if it's off, and saves it if it's on. " : what === "stream" ? "Hold to end needs the key held for a second, so a stray press can't end your stream. " : ""}Needs the OBS link in Sleekmeeter: Settings → Connected apps → OBS Studio.</p>`;
   } else if (action === "output") {
     h += row("Profile", simple("output", lists ? lists.outputs : [], "Next profile"));
     h += `<p class="hint">Next profile shows the current output and cycles when pressed. A chosen profile glows with a check when active. Choose icons below if your profile names do not describe the device.</p>`;
@@ -253,7 +266,7 @@ function buildFields() {
       if (el.type === "number") v = v === "" ? undefined : Number(v);
       if (el.dataset.k === "exe") settings.appName = el.value ? el.options[el.selectedIndex].text.replace(/ \(not playing\)$/, "") : "";
       save(el.dataset.k, v);
-      if (el.dataset.k === "mode") buildFields();
+      if (el.dataset.k === "mode" || el.dataset.k === "what") buildFields();
     });
   }
   for (const el of f.querySelectorAll("[data-out]")) {

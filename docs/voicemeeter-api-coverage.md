@@ -11,7 +11,7 @@ Key: **Yes** Sleekmeeter uses it · **Part** some of it · **No** not used yet. 
 | `Mute`, `Solo`, `Mono`, `MC`, `Gain`, `Label`, `A1`–`A5`, `B1`–`B3`, `FadeTo` | S B P | Yes | |
 | `GainLayer[j]` | P | Yes | Drawer → Level on each output |
 | `Pan_x` | S B P | Yes | Drawer → Position |
-| `Pan_y`, `Color_x/y`, `fx_x/y` | S B P | No | Voicemeeter's colour panel and 5.1 position. Needed for surround users |
+| `Pan_y`, `Color_x/y`, `fx_x/y` | S B P | Yes | Drawer → Position |
 | `Comp`, `Gate`, `Denoiser` knobs | B P | Yes | |
 | `Comp.Ratio`, `Comp.Threshold`, `Gate.Threshold` | P | Yes | Mic Chain |
 | `Comp.GainIn/GainOut/Attack/Release/Knee/MakeUp` | P | Yes | Voice and effects → Compressor |
@@ -48,9 +48,9 @@ Key: **Yes** Sleekmeeter uses it · **Part** some of it · **No** not used yet. 
 | Parameters | Ed. | Sleekmeeter | Notes |
 | --- | --- | --- | --- |
 | `Fx.Reverb.On/AB`, `Fx.Delay.On/AB` | P | Part | `On` only |
-| `patch.asio[i]`, `patch.OutA2–A5[i]`, `Patch.composite[j]`, `Patch.insert[k]`, `Patch.PostFaderComposite`, `Patch.PostFxInsert` | B P | No | ASIO patching and the virtual insert. For advanced users |
+| `patch.asio[i]`, `patch.OutA2–A5[i]`, `Patch.composite[j]`, `Patch.insert[k]`, `Patch.PostFaderComposite`, `Patch.PostFxInsert` | B P | Yes | Voicemeeter options → ASIO patching and inserts |
 | `Option.sr`, `Option.ASIOsr`, `Option.delay[i]`, `Option.buffer.*`, `Option.mode.exclusif/swift`, `Option.MonitorOnSEL`, `Option.SliderMode` | S B P | Yes | |
-| `Option.LimTypeIn[i]`, `Option.LimTypeOut[i]` | B P | No | Yellow/green limiter type |
+| `Option.LimTypeIn[i]`, `Option.LimTypeOut[i]` | B P | Yes | Voicemeeter options → Limiters |
 
 ## Commands
 
@@ -98,4 +98,4 @@ These need Voicemeeter's own window, or an API addition from VB-Audio. They come
 5. ~~**Full compressor, gate and denoiser settings** on Potato.~~ Done in 0.25.
 6. ~~**Potato effect sends and returns** (`Reverb`, `Delay`, `Fx1/2`, `Return*`, `Fx.*.On`).~~ Done in 0.25.
 7. ~~**Macro Buttons** for Stream Deck and shortcuts.~~ Done in 0.25.
-8. Patching, the limiter type, `Pan_y` and the colour panel, as people ask for them.
+8. ~~**Patching, the limiter type, `Pan_y` and the colour panel.**~~ Done in 0.25.

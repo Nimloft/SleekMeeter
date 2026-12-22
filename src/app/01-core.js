@@ -355,6 +355,8 @@ function fxTags(ch) {
       if (!c.stereo && c.on) add("Clean-up", "Mic clean-up removes noise", c.id);
       if (!c.stereo && c.aec) add("Echo removal", "Speaker echo removal", c.id);
       if (!c.stereo && c.rider?.on) add("Level rider", "Level riding keeps your voice at a steady level", c.id);
+      if (!c.stereo && c.hum?.on) add("Hum removal", "Mains hum is taken out", c.id);
+      if (!c.stereo && c.deess?.on) add("De-esser", "Harsh S sounds are softened", c.id);
       const plugins = (c.plugins || []).filter((p) => p.on !== false);
       if (plugins.length) add(plugins.length > 1 ? `VST ×${plugins.length}` : "VST", plugins.map((p) => p.name).join(" · "), c.id);
     }

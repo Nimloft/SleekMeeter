@@ -96,6 +96,86 @@ function rangeField(parent, { id, label, param, min, max, step, center, format, 
   return input;
 }
 
+/* ---------- Voicemeeter's position, colour and effect panels ---------- */
+// Each is a square with a dot: [title, x, y, lowest y, highest y, the y it rests at, what it does].
+// Which of them a channel has depends on the edition, so the ones Voicemeeter doesn't report stay hidden.
+const PADS = {
+  hw: [["Pan and depth", "Pan_x", "Pan_y", 0, 1, 0, "Left and right, and how far away it sounds."],
+    ["Voice color", "Color_x", "Color_y", 0, 1, 0, "Voicemeeter's color panel: changes the tone of a voice."],
+    ["Effects", "fx_x", "fx_y", 0, 1, 0, "Voicemeeter's effect panel."]],
+  virt: [["Surround position", "Pan_x", "Pan_y", -0.5, 0.5, 0, "Where this input sits between your front and back speakers. Up is front."]],
+};
+function drawerPads(parent, ch) {
+  const box = Object.assign(document.createElement("div"), { className: "pads", hidden: true });
+  const pads = PADS[isHw(ch) ? "hw" : "virt"].map(([title, px, py, lo, hi, rest, about]) => {
+    const wrap = Object.assign(document.createElement("div"), { className: "pad-wrap", title: `${about} Double-click to put it back.` });
+    const pad = Object.assign(document.createElement("div"), { className: "pad", tabIndex: 0 }), dot = document.createElement("i");
+    pad.setAttribute("role", "slider");
+    pad.setAttribute("aria-label", title);
+    pad.setAttribute("aria-valuemin", "-50"); pad.setAttribute("aria-valuemax", "50");
+    pad.append(dot);
+    wrap.append(pad, Object.assign(document.createElement("span"), { textContent: title }));
+    box.append(wrap);
+    // The virtual inputs' front is -0.5 and belongs at the top; elsewhere more is up.
+    const flip = lo < 0, now = { x: 0, y: rest };
+    let touched = 0, before = null;
+    const paint = () => {
+      const up = (now.y - lo) / (hi - lo);
+      dot.style.left = `${(now.x + 0.5) * 100}%`;
+      dot.style.top = `${(flip ? up : 1 - up) * 100}%`;
+      pad.setAttribute("aria-valuenow", String(Math.round(now.x * 100)));
+      pad.setAttribute("aria-valuetext", `${Math.round(now.x * 200)}, ${Math.round((flip ? -now.y * 2 : now.y) * 100)}`);
+    };
+    const set = (x, y) => {
+      touched = performance.now();
+      before ??= { ...now };
+      now.x = Math.round(Math.min(0.5, Math.max(-0.5, x)) * 100) / 100;
+      now.y = Math.round(Math.min(hi, Math.max(lo, y)) * 100) / 100;
+      paint();
+      sendFloat(`${ch.prefix}.${px}`, now.x);
+      sendFloat(`${ch.prefix}.${py}`, now.y);
+    };
+    const done = () => {
+      if (before) recordMixerChange([[px, before.x, now.x], [py, before.y, now.y]].map(([param, a, b]) => ({ ch, param, before: a, after: b, slider: true })));
+      before = null;
+    };
+    pad.addEventListener("pointerdown", (e) => {
+      if (e.button !== 0) return;
+      pad.setPointerCapture(e.pointerId);
+      const r = pad.getBoundingClientRect();
+      const drag = (m) => { const up = 1 - (m.clientY - r.top) / r.height; set((m.clientX - r.left) / r.width - 0.5, lo + (flip ? 1 - up : up) * (hi - lo)); };
+      drag(e);
+      pad.addEventListener("pointermove", drag);
+      pad.addEventListener("lostpointercapture", () => { pad.removeEventListener("pointermove", drag); done(); }, { once: true });
+    });
+    pad.addEventListener("dblclick", () => { set(0, rest); done(); });
+    pad.addEventListener("keydown", (e) => {
+      const s = e.shiftKey ? 0.1 : 0.02, up = flip ? -s : s;
+      const by = { ArrowLeft: [-s, 0], ArrowRight: [s, 0], ArrowUp: [0, up], ArrowDown: [0, -up] }[e.key];
+      if (!by && e.key !== "Home") return;
+      e.preventDefault();
+      if (by) set(now.x + by[0], now.y + by[1]); else set(0, rest);
+      done();
+    });
+    paint();
+    return { wrap, names: [`${ch.prefix}.${px}`, `${ch.prefix}.${py}`], show: (x, y) => {
+      wrap.hidden = x == null || y == null;
+      if (wrap.hidden || performance.now() - touched < 900) return;
+      now.x = x; now.y = y;
+      paint();
+    } };
+  });
+  parent.append(box);
+  const read = async () => {
+    const v = await engine.getFloats(pads.flatMap((p) => p.names)).catch(() => []);
+    pads.forEach((p, i) => p.show(v[i * 2], v[i * 2 + 1]));
+    box.hidden = pads.every((p) => p.wrap.hidden);
+  };
+  read();
+  // Follow changes made in Voicemeeter itself, until the drawer shows something else.
+  const timer = setInterval(() => { if (!box.isConnected || drawerCh !== ch) clearInterval(timer); else if (!document.hidden) read(); }, 1000);
+}
+
 /* ---------- multichannel meter: every channel of an 8-channel input or output ---------- */
 // Virtual inputs and buses carry 8 channels, which the mixer folds into a stereo pair. Here
 // each one gets its own bar, like Voicemeeter's own meters. The app reads the 8 levels only
@@ -311,6 +391,7 @@ function buildDrawerBody() {
     const pos = section("Position");
     rangeField(pos, { id: "fPan", label: "Pan", param: "Pan_x", min: -0.5, max: 0.5, step: 0.01, center: 0, reset: 0,
       format: (v) => (Math.abs(v) < 0.005 ? "C" : (v < 0 ? "L " : "R ") + Math.round(Math.abs(v) * 200)) });
+    drawerPads(pos, ch);
     const dyn = section("Dynamics");
     // Potato's compressor and gate dialogs set them with the knob left at 0, so the slider reads 0
     // while they work. A note says so, as moving the slider replaces what the dialog set.

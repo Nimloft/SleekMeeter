@@ -130,6 +130,10 @@ fn find(app: &AppHandle, name: &str) -> Option<Value> {
 
 /// Apply the profile with this name (from the window or a shortcut).
 pub fn apply_named(app: &AppHandle, name: &str, because: &str) -> Result<usize, String> {
+    // A profile renamed since this shortcut or key was set up is still found.
+    let settings = app.state::<Settings>().0.locked().clone();
+    let name = crate::settings::renamed(&settings, "output", name, |n| find(app, n).is_some());
+    let name = name.as_str();
     let profile = find(app, name).ok_or_else(|| format!("There's no output profile “{name}”"))?;
     let api = app
         .state::<Vm>()

@@ -103,7 +103,7 @@ const streamBtn = $("#streamBtn"), streamMenu = $("#streamMenu"), streamWrap = $
 let obsRecording = false;
 const mixerRecording = () => $("#recBtn").dataset.state === "recording" && !$("#recBtn").hidden;
 const streamTools = [
-  ["goLiveBtn", "Go-live check"], ["brbBtn", "Be right back"], ["recBtn", "Recorder"], ["soundsBtn", "Soundboard"],
+  ["goLiveBtn", "Go-live check"], ["obsBtn", "OBS controls"], ["brbBtn", "Be right back"], ["recBtn", "Recorder"], ["soundsBtn", "Soundboard"],
   ["musicBtn", "Music off stream"], ["replayBtn", "Save a replay"],
 ].map(([id, title]) => {
   const original = $(`#${id}`);
@@ -515,6 +515,7 @@ function refreshSettings() {
   syncReplay();
   syncRemote();
   renderHotkeys();
+  renderMacros();
   refreshStreamDeck();
   syncDisplayOptions();
   renderBackups();
@@ -542,10 +543,14 @@ async function openPairMix() {
 
 const H = () => (settings.hold = Object.assign({}, DEFAULT_SETTINGS.hold, settings.hold));
 const ACTIONS = [["mute", "Mute or unmute"], ["ptt", "Push to talk (hold)"], ["ptm", "Push to mute (hold)"],
-  ["volup", "Turn up 2 dB"], ["voldown", "Turn down 2 dB"],
+  ["muteon", "Mute"], ["muteoff", "Unmute"], ["solo", "Solo on or off"],
+  ["volup", "Turn up"], ["voldown", "Turn down"], ["level", "Set the level"],
+  ["routeon", "Send to an output"], ["routeoff", "Stop sending to an output"], ["macro", "Run a macro"],
   ["output", "Switch to an output profile"], ["outputnext", "Next output profile"],
   ["window", "Show or hide Sleekmeeter"], ["duck", "Talk-over ducking on or off"], ["record", "Start or stop recording"],
-  ["brb", "Be right back on or off"], ["scene", "Load a scene"], ["sound", "Play a sound"], ["soundstop", "Stop all sounds"],
+  ["brb", "Be right back on or off"], ["brbon", "Start Be right back"], ["brboff", "End Be right back"],
+  ["scene", "Load a scene"], ["sound", "Play a sound"], ["soundstopone", "Stop one sound"], ["soundstop", "Stop all sounds"],
+  ["obsscene", "OBS: switch scene"], ["obsstream", "OBS: streaming"], ["obsrecord", "OBS: recording"], ["obsreplay", "OBS: replay buffer"],
   ["replay", "Save an instant replay"], ["musicguard", "Music off stream on or off"],
   ["micfx", "Mic clean-up on or off"], ["micengine", "Noise removal: NVIDIA or CPU"], ["volumelimit", "Volume limit on or off"],
   ["autoupmix", "Auto upmix on or off"], ["busmode", "Switch an output's bus mode"], ["chatgame", "Game / Chat toward game"],
@@ -561,24 +566,57 @@ const micTargets = () => {
 // Bus modes and auto upmix: Banana and Potato only (Standard has no bus modes).
 const offerAction = (v, now) => v === now || (v === "voicefx" ? layout.edition === 3 : layout.edition >= 2 || !["autoupmix", "busmode", "eq", "eqpreset", "eqab"].includes(v));
 // Actions whose second box holds something other than one channel ("Bus[0]:My EQ", "12:toggle").
-const COMBINED = new Set(["busmode", "eqpreset", "macrobutton"]);
+const COMBINED = new Set(["busmode", "eqpreset", "macrobutton", "routeon", "routeoff", "obsstream", "obsrecord", "obsreplay", "wait"]);
 // Actions that aren't about one channel.
-const NO_TARGET = new Set(["window", "duck", "record", "outputnext", "brb", "soundstop", "replay", "musicguard", "chatgame", "chatchat", "chatcentre", "discordmute", "discorddeaf"]);
+const NO_TARGET = new Set(["window", "duck", "record", "outputnext", "brb", "brbon", "brboff", "soundstop", "replay", "musicguard", "chatgame", "chatchat", "chatcentre", "discordmute", "discorddeaf"]);
 // Actions whose second box is a list of names, not channels.
-const NAMED = { output: "Output profile", scene: "Scene", sound: "Sound", vban: "VBAN command" };
+const NAMED = { output: "Output profile", scene: "Scene", sound: "Sound", soundstopone: "Sound", vban: "VBAN command", macro: "Macro", obsscene: "OBS scene" };
+const NONE_YET = { output: "Save a profile first", scene: "Save a scene first", vban: "Save a VBAN command first", macro: "Make a macro first", obsscene: "Connect OBS first" };
 let knownScenes = [];
 const namesFor = (action) => action === "output" ? (settings.outputProfiles || []).map((p) => p.name)
-  : action === "scene" ? knownScenes : action === "sound" ? ((settings.soundboard || {}).sounds || []).map((s) => s.name)
+  : action === "macro" ? (settings.macros || []).map((m) => m.name).filter(Boolean)
+  : action === "obsscene" ? obsState?.scenes || []
+  : action === "scene" ? knownScenes : action === "sound" || action === "soundstopone" ? ((settings.soundboard || {}).sounds || []).map((s) => s.name)
   : action === "vban" ? ((settings.vban || {}).commands || []).map((c) => c.name).filter(Boolean) : [];
 // Fill the second box of a shortcut row: channels for most actions, profile names for "output".
 function fillTarget(tgt, h) {
   tgt.textContent = "";
   if (NAMED[h.action]) {
     tgt.setAttribute("aria-label", NAMED[h.action]);
-    const names = namesFor(h.action);
-    if (!names.length) { tgt.appendChild(new Option(h.action === "output" ? "Save a profile first" : h.action === "scene" ? "Save a scene first" : h.action === "vban" ? "Save a VBAN command first" : "Add a sound first", "")); tgt.value = ""; return; }
+    let names = namesFor(h.action);
+    // OBS is often closed while you set things up: the scene you chose stays.
+    if (h.action === "obsscene" && h.target && !names.includes(h.target)) names = [h.target, ...names];
+    if (!names.length) { tgt.appendChild(new Option(NONE_YET[h.action] || "Add a sound first", "")); tgt.value = ""; return; }
     for (const n of names) tgt.appendChild(new Option(n, n));
     if (!names.includes(h.target)) h.target = names[0];
+    tgt.value = h.target;
+    return;
+  }
+  if (h.action === "routeon" || h.action === "routeoff") {
+    // "Strip[0].A1": one input's button for one output, grouped by input.
+    tgt.setAttribute("aria-label", "Input and output");
+    for (const ch of chans.filter((c) => c.kind === "strip")) {
+      const group = Object.assign(document.createElement("optgroup"), { label: displayName(ch) });
+      for (const b of chans.filter((c) => c.kind === "bus")) group.appendChild(new Option(`${displayName(ch)} → ${b.info.id}`, `${ch.prefix}.${b.info.param}`));
+      tgt.appendChild(group);
+    }
+    if (![...tgt.options].some((o) => o.value === h.target)) h.target = tgt.options[0]?.value || "";
+    tgt.value = h.target;
+    return;
+  }
+  if (h.action === "obsstream" || h.action === "obsrecord" || h.action === "obsreplay") {
+    tgt.setAttribute("aria-label", "What to do");
+    if (h.action === "obsreplay") tgt.append(new Option("Save a replay", "save"), new Option("Turn it on", "start"), new Option("Turn it off", "stop"));
+    else tgt.append(new Option("Start or stop", ""), new Option("Start", "start"), new Option("Stop", "stop"));
+    if (![...tgt.options].some((o) => o.value === (h.target || ""))) h.target = tgt.options[0].value;
+    tgt.value = h.target || "";
+    return;
+  }
+  if (h.action === "solo") {
+    tgt.setAttribute("aria-label", "Input");
+    const list = chans.filter((c) => c.kind === "strip");
+    for (const ch of list) tgt.appendChild(new Option(displayName(ch), ch.prefix));
+    if (!list.some((c) => c.prefix === h.target)) h.target = list[0]?.prefix || "";
     tgt.value = h.target;
     return;
   }
@@ -657,6 +695,84 @@ function fillTarget(tgt, h) {
   if (!/^(Strip|Bus)\[/.test(h.target || "")) h.target = "Strip[0]";
   tgt.value = h.target;
 }
+// Numbers some actions carry after their channel, as "Strip[0]:5" or "Strip[0]:-12:3":
+// [name for screen readers, unit, lowest, highest, step, value to start with, text shown before it].
+const STEP_DB = [["How much (dB)", "dB", 0.5, 24, 0.5, 2]];
+const ACTION_NUMBERS = {
+  volup: STEP_DB, voldown: STEP_DB,
+  level: [["Level (dB)", "dB", -60, 12, 0.5, -10], ["Fade over (seconds)", "s", 0, 60, 0.5, 0, "Fade over"]],
+  wait: [["Wait (seconds)", "s", 0, 600, 0.1, 1]],
+};
+// Everything after an action's name: what it's for (a channel, a scene, …) and its numbers.
+// "fill" fills the list; Twitch has its own.
+function targetBox(h, changed, fill = fillTarget) {
+  const box = Object.assign(document.createElement("span"), { className: "target" });
+  const sel = document.createElement("select"), numbers = ACTION_NUMBERS[h.action];
+  if (!numbers) {
+    fill(sel, h);
+    if (NO_TARGET.has(h.action)) sel.disabled = true;
+    sel.addEventListener("change", () => { h.target = sel.value; changed(); });
+    box.append(sel);
+    return box;
+  }
+  const wait = h.action === "wait", parts = String(h.target || "").split(":");
+  const part = { action: h.action, target: wait ? "" : parts.shift() };
+  if (!wait) { fillTarget(sel, part); box.append(sel); }
+  const inputs = numbers.map(([label, unit, min, max, step, start, before], i) => {
+    const saved = parseFloat(parts[i]), wrap = Object.assign(document.createElement("label"), { className: "num" });
+    const input = Object.assign(document.createElement("input"), { type: "number", min, max, step });
+    input.value = Number.isFinite(saved) ? (wait ? saved / 1000 : saved) : start;
+    input.setAttribute("aria-label", label);
+    if (before) wrap.append(Object.assign(document.createElement("span"), { textContent: before }));
+    wrap.append(input, Object.assign(document.createElement("span"), { textContent: unit }));
+    box.append(wrap);
+    return input;
+  });
+  const write = () => {
+    const values = inputs.map((el, i) => {
+      const [, , min, max, , start] = numbers[i], v = parseFloat(el.value);
+      const kept = Math.min(max, Math.max(min, Number.isFinite(v) ? v : start));
+      if (kept !== v) el.value = kept;
+      return kept;
+    });
+    if (wait) h.target = String(Math.round(values[0] * 1000));
+    // No fade and the usual 2 dB aren't written, so the setting stays as earlier versions wrote it.
+    else h.target = [part.target, ...(numbers === STEP_DB && values[0] === 2 ? [] : values[1] === 0 ? [values[0]] : values)].join(":");
+  };
+  write();
+  for (const el of [sel, ...inputs]) el.addEventListener("change", () => { if (el === sel) part.target = sel.value; write(); changed(); });
+  return box;
+}
+// Changing what a row does keeps its channel when the new action is about one too.
+function switchAction(h, to) {
+  const ch = /^(?:Strip|Bus)\[\d+\]/.exec(h.target || "")?.[0];
+  h.action = to;
+  h.target = ch && !NAMED[to] && !COMBINED.has(to) && !NO_TARGET.has(to) ? ch : "";
+}
+// The two boxes of a row (action, what it's for). Returns them ready to put in place.
+function actionBoxes(h, actions, label, changed) {
+  const act = document.createElement("select");
+  act.setAttribute("aria-label", label);
+  for (const [v, l] of actions) if (offerAction(v, h.action)) act.appendChild(new Option(l, v));
+  act.value = h.action;
+  if (act.selectedIndex < 0) { h.action = act.value = actions[0][0]; h.target = ""; }
+  let box = targetBox(h, changed);
+  act.addEventListener("change", () => {
+    switchAction(h, act.value);
+    const next = targetBox(h, changed);
+    box.replaceWith(next);
+    box = next;
+    changed();
+  });
+  return [act, box];
+}
+const removeButton = (label, run) => {
+  const b = Object.assign(document.createElement("button"), { type: "button", className: "btn icon" });
+  b.setAttribute("aria-label", label);
+  b.innerHTML = `<svg viewBox="0 0 20 20" width="14" height="14" aria-hidden="true"><path d="M5 5l10 10M15 5L5 15" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>`;
+  b.addEventListener("click", run);
+  return b;
+};
 function renderHotkeys() {
   engine.listScenes().then((n) => { if (n.join("|") !== knownScenes.join("|")) { knownScenes = n; if ((settings.hotkeys || []).some((h) => h.action === "scene")) renderHotkeys(); } }).catch(() => {});
   const list = $("#hotkeyList");
@@ -664,33 +780,14 @@ function renderHotkeys() {
   (settings.hotkeys || []).forEach((h, idx) => {
     const row = document.createElement("div");
     row.className = "hotkey";
-    const act = document.createElement("select");
-    act.setAttribute("aria-label", "Action");
-    for (const [v, l] of ACTIONS) if (offerAction(v, h.action)) act.appendChild(new Option(l, v));
-    act.value = h.action;
-    const tgt = document.createElement("select");
-    fillTarget(tgt, h);
-    tgt.disabled = NO_TARGET.has(h.action);
-    act.addEventListener("change", () => {
-      h.action = act.value;
-      tgt.disabled = NO_TARGET.has(h.action);
-      if (tgt.disabled) h.target = "";
-      else { if (COMBINED.has(h.action)) h.target = ""; else if (!NAMED[h.action] && !/^(Strip|Bus)\[/.test(h.target || "")) h.target = ""; else if (NAMED[h.action]) h.target = ""; fillTarget(tgt, h); }
-      syncHold();
-      saveSettings();
-    });
-    tgt.addEventListener("change", () => { h.target = tgt.value; saveSettings(); });
+    const [act, tgt] = actionBoxes(h, ACTIONS, "Action", () => { syncHold(); saveSettings(); });
     const keys = document.createElement("button");
     keys.type = "button";
     keys.className = "keys" + (h.keys ? "" : " empty");
     keys.textContent = h.keys || "Set shortcut";
     keys.setAttribute("aria-label", h.keys ? `Shortcut ${h.keys}, click to change` : "Set shortcut");
     keys.addEventListener("click", () => recordKeys(keys, h));
-    const del = document.createElement("button");
-    del.type = "button"; del.className = "btn icon"; del.setAttribute("aria-label", "Remove shortcut");
-    del.innerHTML = `<svg viewBox="0 0 20 20" width="14" height="14" aria-hidden="true"><path d="M5 5l10 10M15 5L5 15" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>`;
-    del.addEventListener("click", () => { settings.hotkeys.splice(idx, 1); renderHotkeys(); saveSettings(); });
-    row.append(act, tgt, keys, del);
+    row.append(act, tgt, keys, removeButton("Remove shortcut", () => { settings.hotkeys.splice(idx, 1); renderHotkeys(); saveSettings(); }));
     list.appendChild(row);
   });
   syncHold();

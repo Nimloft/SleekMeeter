@@ -8,6 +8,9 @@
 //!
 //! Faders pick up: one that's far from the channel's level does nothing until it passes it, so
 //! the level never jumps when you first touch it.
+//!
+//! Feedback, when it's on: the mixer's state goes back to the controller, so motor faders move
+//! and buttons light up while what they do is on. A control you're touching is left alone.
 
 use crate::LockExt;
 
@@ -101,6 +104,18 @@ pub fn pos_to_db(p: f32) -> f32 {
     12.0
 }
 
+/// The other way round: where on a fader a level is, 0 to 1.
+fn db_to_pos(db: f32) -> f32 {
+    let db = db.clamp(TAPER[0].0, 12.0);
+    for w in TAPER.windows(2) {
+        let ((d0, p0), (d1, p1)) = (w[0], w[1]);
+        if db <= d1 {
+            return p0 + (db - d0) / (d1 - d0) * (p1 - p0);
+        }
+    }
+    1.0
+}
+
 /// One mapping from Settings: `{ dev, kind, ch, num, action, target }`. `dev` "" = any device.
 #[derive(Clone, Debug, PartialEq)]
 struct Map {
@@ -130,6 +145,192 @@ fn maps(s: &Value) -> Vec<Map> {
                 .collect()
         })
         .unwrap_or_default()
+}
+
+impl Map {
+    fn key(&self) -> String {
+        format!(
+            "{}|{}|{}|{}|{}",
+            self.dev, self.kind, self.ch, self.num, self.target
+        )
+    }
+}
+
+/// The message that puts a control at `value` (0 to 1), packed for winmm: lit or dark for a
+/// button, a position for a fader.
+fn message(m: &Map, value: f32) -> Option<u32> {
+    let v = value.clamp(0.0, 1.0);
+    let ch = (m.ch & 0x0f) as u32;
+    let seven = (v * 127.0).round() as u32;
+    match m.kind.as_str() {
+        "cc" => Some(0xB0 | ch | (m.num as u32) << 8 | seven << 16),
+        "note" => Some(0x90 | ch | (m.num as u32) << 8 | seven << 16),
+        "pb" => {
+            let n = (v * 16383.0).round() as u32;
+            Some(0xE0 | ch | (n & 0x7f) << 8 | (n >> 7) << 16)
+        }
+        _ => None,
+    }
+}
+
+/// What a control should show: a level, or 1 while what the button does is on. None for
+/// buttons with nothing to show (a restart, the next scene).
+fn shown(app: &AppHandle, api: &crate::vm::Api, s: &Value, m: &Map) -> Option<f32> {
+    let t = m.target.as_str();
+    let flag = |b: bool| Some(if b { 1.0 } else { 0.0 });
+    let channel = t.starts_with("Strip[") || t.starts_with("Bus[");
+    let param = |tail: &str| api.get_float(&format!("{t}.{tail}")).map(|v| v.min(1.0));
+    let obs = |k: &str| crate::obs::status()[k] == true;
+    match m.action.as_str() {
+        "fader" if channel && m.kind != "note" => {
+            Some(db_to_pos(api.get_float(&format!("{t}.Gain"))?))
+        }
+        "mute" | "muteon" if channel => param("Mute"),
+        "muteoff" if channel => param("Mute").map(|v| 1.0 - v),
+        "solo" if channel => param("Solo"),
+        "route" | "routeon" => api.get_float(t).map(|v| v.min(1.0)),
+        "eq" if channel => param("EQ.on"),
+        "eqab" if channel => param("EQ.AB"),
+        "voicefx" if channel => param("Pitch.On"),
+        "brb" | "brbon" => flag(crate::brb::is_on(app)),
+        "duck" => flag(s["ducking"]["on"] == true),
+        "replay" => flag(crate::replay::status()["running"] == true),
+        "record" => {
+            flag(app.state::<Vm>().last.locked()["recorder"]["recording"] == true)
+        }
+        "musicguard" => flag(app.state::<Vm>().last.locked()["musicGuard"] == true),
+        "scene" => flag(fades::last_scene() == t),
+        "output" => flag(app.state::<Vm>().last.locked()["outputProfile"].as_str() == Some(t)),
+        "sound" => flag(crate::sounds::playing().iter().any(|n| n == t)),
+        "macro" => flag(crate::macros::running().iter().any(|n| n == t)),
+        "obsstream" => flag(obs("live")),
+        "obsrecord" => flag(obs("recording")),
+        "obsscene" => flag(crate::obs::status()["scene"].as_str() == Some(t)),
+        "discordmute" => flag(crate::discord::status()["mute"] == true),
+        "discorddeaf" => flag(crate::discord::status()["deaf"] == true),
+        "theme" => flag(!t.is_empty() && crate::settings::theme(s) == t),
+        "micfx" => {
+            let all = crate::micfx::api_state(app);
+            let on = |v: &Value| v["on"] == true;
+            if t.is_empty() {
+                flag(all.as_object()?.values().any(on))
+            } else {
+                flag(on(&all[t]))
+            }
+        }
+        _ => None,
+    }
+}
+
+/// When each control was last touched (feedback waits for the hand to leave it).
+static TOUCHED: Mutex<Option<HashMap<String, Instant>>> = Mutex::new(None);
+
+/// Send the mixer's state to the controllers while feedback is on.
+fn feedback_loop(app: AppHandle) {
+    #[cfg(windows)]
+    {
+        let mut out: Vec<(String, imp::Out)> = Vec::new();
+        // The last message sent for each device and control.
+        let mut sent: HashMap<(String, String), u32> = HashMap::new();
+        let mut looked = Instant::now() - Duration::from_secs(60);
+        // Copying the settings 16 times a second would be a waste: twice is plenty.
+        let mut copied: Option<Instant> = None;
+        let (mut s, mut list) = (Value::Null, Vec::new());
+        loop {
+            let mut gen = crate::settings::generation();
+            if copied.is_none_or(|t| t.elapsed() > Duration::from_millis(500)) {
+                copied = Some(Instant::now());
+                let st = app.state::<Settings>();
+                let all = st.0.locked();
+                s = json!({ "midi": all["midi"], "ducking": all["ducking"], "theme": all["theme"], "oled": all["oled"] });
+                let on = s["midi"]["on"] == true && s["midi"]["feedback"] == true;
+                list = if on { maps(&s) } else { Vec::new() };
+            }
+            if list.is_empty() {
+                // Leave no lights on.
+                for ((dev, _), msg) in sent.drain() {
+                    if let Some((_, o)) = out.iter().find(|(n, _)| *n == dev) {
+                        if matches!(msg & 0xf0, 0x90) {
+                            o.send(msg & 0xffff);
+                        }
+                    }
+                }
+                out.clear();
+                FEEDBACK.locked().clear();
+                looked = Instant::now() - Duration::from_secs(60);
+                crate::settings::wait_changed(&mut gen, Duration::from_secs(10));
+                copied = None;
+                continue;
+            }
+            // The outputs that belong to the controllers in use, looked up every 3 s.
+            if looked.elapsed() > Duration::from_secs(3) {
+                looked = Instant::now();
+                let inputs = NAMES.locked().clone();
+                let wanted: Vec<String> = inputs
+                    .iter()
+                    .filter(|n| list.iter().any(|m| m.dev.is_empty() || m.dev == **n))
+                    .cloned()
+                    .collect();
+                let names = imp::out_names();
+                let gone = |n: &String| {
+                    !wanted.contains(n) || !names.iter().any(|o| *o == out_name(n))
+                };
+                out.retain(|(n, _)| !gone(n));
+                sent.retain(|(n, _), _| !gone(n));
+                for n in &wanted {
+                    if out.iter().any(|(o, _)| o == n) {
+                        continue;
+                    }
+                    let Some(i) = names.iter().position(|o| *o == out_name(n)) else {
+                        continue;
+                    };
+                    if let Some(o) = imp::open_out(i) {
+                        log_info!("MIDI: sending the mixer's state to {n}");
+                        out.push((n.clone(), o));
+                    }
+                }
+                *FEEDBACK.locked() = out.iter().map(|(n, _)| n.clone()).collect();
+            }
+            if let (false, Some(api)) = (out.is_empty(), app.state::<Vm>().api.clone()) {
+                for m in &list {
+                    let key = m.key();
+                    let wait = if m.action == "fader" { 700 } else { 200 };
+                    let touched = TOUCHED
+                        .locked()
+                        .as_ref()
+                        .and_then(|t| t.get(&key).copied());
+                    if touched.is_some_and(|t| t.elapsed() < Duration::from_millis(wait)) {
+                        // Send again once it's let go: some buttons switch their own light.
+                        sent.retain(|(_, k), _| *k != key);
+                        continue;
+                    }
+                    let Some(msg) = shown(&app, &api, &s, m).and_then(|v| message(m, v)) else {
+                        continue;
+                    };
+                    for (n, o) in out.iter().filter(|(n, _)| m.dev.is_empty() || m.dev == *n) {
+                        let slot = (n.clone(), key.clone());
+                        if sent.get(&slot) != Some(&msg) {
+                            o.send(msg);
+                            sent.insert(slot, msg);
+                        }
+                    }
+                }
+            }
+            std::thread::sleep(Duration::from_millis(60));
+        }
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = app;
+    }
+}
+
+/// Controllers feedback goes to, for Settings.
+static FEEDBACK: Mutex<Vec<String>> = Mutex::new(Vec::new());
+
+/// Windows names the two halves of one controller alike, but for "MIDIIN2 (X)" / "MIDIOUT2 (X)".
+fn out_name(input: &str) -> String {
+    input.replace("MIDIIN", "MIDIOUT")
 }
 
 /// Soft takeover for one fader.
@@ -171,8 +372,10 @@ static STATUS: Mutex<Value> = Mutex::new(Value::Null);
 pub fn status() -> Value {
     let s = STATUS.locked().clone();
     if s.is_null() {
-        json!({ "on": false, "devices": [] })
+        json!({ "on": false, "devices": [], "feedback": [] })
     } else {
+        let mut s = s;
+        s["feedback"] = json!(FEEDBACK.locked().clone());
         s
     }
 }
@@ -187,6 +390,8 @@ pub fn spawn(app: AppHandle) {
     *TX.locked() = Some(tx);
     let devices_app = app.clone();
     std::thread::spawn(move || device_loop(devices_app));
+    let feedback_app = app.clone();
+    std::thread::spawn(move || feedback_loop(feedback_app));
     std::thread::spawn(move || handle_loop(app, rx));
 }
 
@@ -308,7 +513,11 @@ fn handle_loop(app: AppHandle, rx: Receiver<(usize, u32)>) {
         for m in cached.1.iter().filter(|m| {
             m.kind == c.kind && m.ch == c.ch && m.num == c.num && (m.dev.is_empty() || m.dev == dev)
         }) {
-            let key = format!("{}|{}|{}|{}|{}", m.dev, m.kind, m.ch, m.num, m.target);
+            let key = m.key();
+            TOUCHED
+                .locked()
+                .get_or_insert_with(HashMap::new)
+                .insert(key.clone(), Instant::now());
             if m.action == "fader" {
                 if !(m.target.starts_with("Strip[") || m.target.starts_with("Bus[")) {
                     continue;
@@ -345,7 +554,8 @@ mod imp {
     use super::TX;
     use windows_sys::Win32::Media::Audio::{
         midiInClose, midiInGetDevCapsW, midiInGetNumDevs, midiInOpen, midiInReset, midiInStart,
-        midiInStop, CALLBACK_FUNCTION, HMIDIIN, MIDIINCAPSW,
+        midiInStop, midiOutClose, midiOutGetDevCapsW, midiOutGetNumDevs, midiOutOpen, midiOutShortMsg,
+        CALLBACK_FUNCTION, CALLBACK_NULL, HMIDIIN, HMIDIOUT, MIDIINCAPSW, MIDIOUTCAPSW,
     };
 
     const MIM_DATA: u32 = 0x3C3;
@@ -370,6 +580,43 @@ mod imp {
                 String::from_utf16_lossy(&name[..end])
             })
             .collect()
+    }
+
+    pub fn out_names() -> Vec<String> {
+        (0..unsafe { midiOutGetNumDevs() } as usize)
+            .map(|i| {
+                let mut caps: MIDIOUTCAPSW = unsafe { std::mem::zeroed() };
+                let size = std::mem::size_of::<MIDIOUTCAPSW>() as u32;
+                if unsafe { midiOutGetDevCapsW(i, &mut caps, size) } != 0 {
+                    return String::new();
+                }
+                let name = caps.szPname;
+                let end = name.iter().position(|&c| c == 0).unwrap_or(name.len());
+                String::from_utf16_lossy(&name[..end])
+            })
+            .collect()
+    }
+
+    /// The sending half of a controller.
+    pub struct Out(HMIDIOUT);
+
+    impl Out {
+        pub fn send(&self, msg: u32) {
+            unsafe { midiOutShortMsg(self.0, msg) };
+        }
+    }
+
+    impl Drop for Out {
+        fn drop(&mut self) {
+            unsafe { midiOutClose(self.0) };
+        }
+    }
+
+    /// None when another app has it: tried again on the next look.
+    pub fn open_out(index: usize) -> Option<Out> {
+        let mut h: HMIDIOUT = std::ptr::null_mut();
+        let r = unsafe { midiOutOpen(&mut h, index as u32, 0, 0, CALLBACK_NULL) };
+        (r == 0).then_some(Out(h))
     }
 
     /// Runs on winmm's thread: hand the message on and return straight away.
@@ -457,6 +704,29 @@ mod tests {
         assert_eq!(pos_to_db(0.84), 0.0);
         assert_eq!(pos_to_db(1.0), 12.0);
         assert_eq!(pos_to_db(0.44), -20.0);
+    }
+
+    #[test]
+    fn feedback_messages_match_what_the_control_sends() {
+        for db in [-60.0, -30.0, -20.0, -3.0, 0.0, 6.0, 12.0] {
+            assert!((pos_to_db(db_to_pos(db)) - db).abs() < 0.11, "{db}");
+        }
+        assert_eq!(db_to_pos(-90.0), 0.0);
+        let map = |kind: &str| Map {
+            dev: String::new(),
+            kind: kind.into(),
+            ch: 2,
+            num: 7,
+            action: "fader".into(),
+            target: "Strip[0]".into(),
+        };
+        for (kind, v) in [("cc", 1.0), ("note", 1.0), ("pb", 1.0), ("pb", 0.0), ("cc", 0.0)] {
+            let c = parse(message(&map(kind), v).unwrap()).unwrap();
+            assert_eq!((c.kind, c.ch), (kind, 2));
+            assert!((c.value - v).abs() < 0.001, "{kind} {v}: {}", c.value);
+        }
+        assert!(message(&map("x"), 1.0).is_none());
+        assert_eq!(out_name("MIDIIN2 (X-Touch)"), "MIDIOUT2 (X-Touch)");
     }
 
     #[test]

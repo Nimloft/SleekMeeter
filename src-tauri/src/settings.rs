@@ -139,7 +139,16 @@ pub fn defaults() -> Value {
         "alwaysOnTop": false,
         "mini": false,
         // Load a scene when an app starts: [{ "app": "obs64.exe", "scene": "Streaming", "restore": "Default" }]
+        // "when" is "" (an app), "device", "time" ("from", "to", "days"), "discord", "live" or
+        // "recording" (triggers.rs); "macro" runs as it starts and "endMacro" as it ends.
         "sceneRules": [],
+        // Several actions on one key: [{ "name", "steps": [{ "action", "target" }] }] (macros.rs).
+        "macros": [],
+        // Scenes and output profiles that were renamed, so a Stream Deck key set up with the old
+        // name keeps working: [{ "kind": "scene" | "output", "from", "to" }], oldest first.
+        "renames": [],
+        // EQ that follows your headphones: [{ "device", "preset" }] (deviceeq.rs).
+        "deviceEq": [],
         // Your own EQ presets: [{ "name", "trim", "bands": [{ "on", "type", "f", "gain", "q" } × 6] }]
         "eqPresets": [],
         // On for every build, test versions and local -dev builds included, so each one moves on
@@ -209,7 +218,8 @@ pub fn defaults() -> Value {
                  "liveDo": "", "liveScene": "", "offDo": "", "offScene": "" },
         // Warn when this channel's level goes over 0 dB.
         "clipWarn": { "on": false, "target": "Strip[0]" },
-        // Soundboard: sounds [{ "name", "path", "volume" 0-100 }] play to `device` ("" = a Voicemeeter virtual input).
+        // Soundboard: sounds [{ "name", "path", "volume" 0-200, "start", "end", "fadeIn", "fadeOut"
+        // (seconds), "loop", "again" ("" plays over itself, "stop", "restart") }] play to `device` ("" = a Voicemeeter virtual input).
         "soundboard": { "device": "", "volume": 100, "sounds": [] },
         // Twitch chat commands: commands [{ "cmd": "!brb", "action": "brb", "target": "" }];
         // who can use them: "broadcaster", "mods" or "everyone".
@@ -240,8 +250,9 @@ pub fn defaults() -> Value {
         // Stream loudness in LUFS (loudness.rs), measured on the stream output, against `target`.
         "loudness": { "on": false, "target": -14 },
         // MIDI controllers (midi.rs): maps [{ "dev" ("" = any), "kind" ("cc", "note", "pb"), "ch",
-        // "num", "action" ("fader" or a shortcut action), "target" }].
-        "midi": { "on": false, "maps": [] },
+        // "num", "action" ("fader" or a shortcut action), "target" }]. `feedback`: send levels and
+        // on/off states back to the controller, for motor faders and lit buttons.
+        "midi": { "on": false, "feedback": false, "maps": [] },
         // Mic clean-up, one chain per mic (micfx.rs). On hardware input `target`: NVIDIA's speaker
         // echo removal (`aec`, using what bus `aecRef` plays), NVIDIA's `effect` when `on`
         // ("denoiser", "dereverb", "dereverb_denoiser") at `strength` %, then VST3 `plugins` in
@@ -405,6 +416,27 @@ pub fn my_mic(s: &Value) -> usize {
         .iter()
         .find_map(|v| v.as_str()?.strip_prefix("Strip[")?.strip_suffix(']')?.parse().ok())
         .unwrap_or(0)
+}
+
+/// The name a scene ("scene") or output profile ("output") has now. Shortcuts and rules follow
+/// a rename at once; a Stream Deck key or a macro on another device may still use the old name.
+pub fn renamed(s: &Value, kind: &str, name: &str, exists: impl Fn(&str) -> bool) -> String {
+    let mut now = name.to_string();
+    for r in s["renames"].as_array().into_iter().flatten() {
+        if exists(&now) {
+            break;
+        }
+        if r["kind"] == kind && r["from"].as_str() == Some(now.as_str()) {
+            if let Some(to) = r["to"].as_str() {
+                now = to.to_string();
+            }
+        }
+    }
+    if exists(&now) {
+        now
+    } else {
+        name.to_string()
+    }
 }
 
 pub fn flag(s: &Value, key: &str) -> bool {

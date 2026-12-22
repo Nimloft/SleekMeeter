@@ -222,6 +222,7 @@ async function poll() {
   try {
     st = await api('GET', '/api/state');
     status = st.connected ? 'ok' : 'novm';
+    followRenames();
   } catch (e) {
     status = e.status === 401 ? 'key' : 'offline';
     if (status !== 'key') st = status === 'offline' ? null : st;
@@ -595,6 +596,9 @@ function onKeyDown(context, c) {
     case 'audiofix': return act(context, s.what === 'restart' ? 'restart' : 'fixaudio').then((ok) => ok && showOk(context));
     case 'sound': return s.sound ? act(context, 'sound', s.sound) : showAlert(context);
     case 'soundstop': return act(context, 'soundstop');
+    case 'macro': return s.macro ? act(context, 'macro', s.macro) : showAlert(context);
+    case 'solo': return s.channel ? act(context, 'solo', s.channel) : showAlert(context);
+    case 'obs': return pressObs(context, s);
     case 'brb': return act(context, 'brb');
     case 'micfx': return act(context, 'micfx', s.channel || '');
     case 'micengine': return act(context, 'micengine', s.channel || '');
@@ -625,6 +629,36 @@ function onKeyDown(context, c) {
   }
 }
 
+// Ending a stream by mistake is worse than a slow key: it takes a one second hold unless that
+// is switched off. Everything else happens at once.
+const HOLD_TO_END_MS = 1000;
+function pressObs(context, s) {
+  const o = st && st.obs;
+  if (!o || !o.on || !o.connected) return showAlert(context);
+  const what = s.what || 'scene';
+  if (what === 'scene') return s.obsScene ? act(context, 'obsscene', s.obsScene) : showAlert(context);
+  if (what === 'record') return act(context, 'obsrecord', o.recording ? 'stop' : 'start');
+  if (what === 'replay') return act(context, 'obsreplay', o.replay ? 'save' : 'start').then((ok) => ok && showOk(context));
+  if (!o.live) return act(context, 'obsstream', 'start');
+  if (s.hold === false) return act(context, 'obsstream', 'stop');
+  stopRepeat(context);
+  repeats.set(context, setTimeout(() => {
+    repeats.delete(context);
+    if (contexts.has(context)) act(context, 'obsstream', 'stop').then((ok) => ok && showOk(context));
+  }, HOLD_TO_END_MS));
+  return undefined;
+}
+
+// A scene, output profile, macro or sound renamed in Sleekmeeter: its keys on screen follow.
+function followRenames() {
+  for (const [context, c] of contexts) {
+    const next = studio.followRenames(c.action, c.settings, st);
+    if (!next) continue;
+    c.settings = next;
+    send({ event: 'setSettings', context, payload: next });
+  }
+}
+
 /* ------------------------------------------------------------------ property inspector */
 function listsFor(context) {
   return {
@@ -636,6 +670,8 @@ function listsFor(context) {
     scenes: st ? st.scenes : [],
     sounds: st ? st.sounds : [],
     outputs: st ? st.outputs : [],
+    macros: st && st.macros ? st.macros : [],
+    obsScenes: st && st.obs && Array.isArray(st.obs.scenes) ? st.obs.scenes : [],
     apps: apps.map((a) => ({ exe: a.exe, name: a.name })),
     appsStatus,
     themes: studio.THEMES.map(([id, name]) => [id, name]),

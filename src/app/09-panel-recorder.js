@@ -548,7 +548,7 @@ function paintPanelMic(st) {
   if (!PANEL) return;
   if (st) panelMicStatus = st;
   const row = $("#panelMic");
-  const chains = (settings.micFx?.chains || []).filter((c) => c.on || c.aec || c.rider?.on || (c.plugins || []).length);
+  const chains = (settings.micFx?.chains || []).filter((c) => chainWorks(c) || (c.plugins || []).length);
   const hidden = settings.panelMicFx === false || !chains.length;
   if (row.hidden !== hidden) { row.hidden = hidden; requestAnimationFrame(fitPanel); }
   if (hidden) return;

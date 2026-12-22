@@ -183,6 +183,19 @@ async function applyProfile(name) {
     toast(`Switched outputs to “${name}”`);
   } catch (e) { fail(e); }
 }
+// Rules, shortcuts, MIDI, Twitch and macros follow the new name (renameEverywhere).
+function startProfileRename(li, p) {
+  renameForm(li, p.name, "New name", renderProfiles, async (want) => {
+    if (profiles().some((o) => o !== p && o.name.toLowerCase() === want.toLowerCase())) throw new Error("Another setup has that name");
+    const from = p.name;
+    p.name = want;
+    renameEverywhere("output", from, want);
+    await saveNow();
+    if (activeProfile === from) activeProfile = want;
+    toast(`Renamed to “${want}”`);
+    renderProfiles();
+  });
+}
 function renderProfiles() {
   profileUl.textContent = "";
   const list = profiles();
@@ -212,18 +225,17 @@ function renderProfiles() {
       auto.setAttribute("aria-pressed", String(p.auto));
       saveSettings();
     });
-    const del = Object.assign(document.createElement("button"), { type: "button", className: "btn del", textContent: "Delete" });
-    del.setAttribute("aria-label", `Delete ${p.name}`);
-    let armed = false;
-    del.addEventListener("click", () => {
-      if (!armed) { armed = true; del.textContent = "Confirm"; setTimeout(() => { armed = false; del.textContent = "Delete"; }, 3000); return; }
+    const rename = Object.assign(document.createElement("button"), { type: "button", className: "btn", textContent: "Rename" });
+    rename.setAttribute("aria-label", `Rename ${p.name}`);
+    rename.addEventListener("click", () => startProfileRename(li, p));
+    const del = confirmButton("Delete", `Delete ${p.name}`, () => {
       const at = profiles().indexOf(p);
       if (at >= 0) profiles().splice(at, 1);
       saveSettings();
       renderProfiles();
       toast(`Deleted “${p.name}”`);
     });
-    li.append(load, auto, del);
+    li.append(load, auto, rename, del);
     profileUl.appendChild(li);
   }
   markProfiles();
@@ -240,6 +252,7 @@ $("#profileSave").addEventListener("submit", async (e) => {
     const entry = { name: at >= 0 ? list[at].name : name, auto: at >= 0 ? !!list[at].auto : false, buses };
     if (at >= 0) list[at] = entry; else list.push(entry);
     $("#profileName").value = "";
+    nameTaken("output", entry.name);
     await saveNow();
     renderProfiles();
     toast(at >= 0 ? `Updated “${entry.name}”` : `Saved “${entry.name}”`);

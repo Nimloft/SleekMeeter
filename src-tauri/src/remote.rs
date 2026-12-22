@@ -58,6 +58,22 @@ const ALLOWED: &[&str] = &[
     "eqpreset",
     "voicefx",
     "macrobutton",
+    "macro",
+    "level",
+    "volup",
+    "voldown",
+    "solo",
+    "muteon",
+    "muteoff",
+    "routeon",
+    "routeoff",
+    "brbon",
+    "brboff",
+    "soundstopone",
+    "obsscene",
+    "obsstream",
+    "obsrecord",
+    "obsreplay",
 ];
 
 static STATUS: Mutex<Value> = Mutex::new(Value::Null);
@@ -319,6 +335,7 @@ fn state_json(app: &AppHandle) -> Value {
                     "name": if label.is_empty() { format!("{fallback} {}", i + 1) } else { label.to_string() },
                     "gain": c["gain"].as_f64().unwrap_or(0.0),
                     "mute": c["mute"].as_bool().unwrap_or(false),
+                    "solo": c["solo"].as_bool().unwrap_or(false),
                     // Hardware channels: the Windows device Voicemeeter uses ("" for virtual ones).
                     // Lets other apps, like a visualizer, listen to the same audio.
                     "device": c["device"].as_str().unwrap_or(""),
@@ -391,7 +408,26 @@ fn state_json(app: &AppHandle) -> Value {
             s["chatBalance"].is_object() || s["chatBalanceLive"].is_object(),
         )
     };
+    let (macros, renames, obs_on) = {
+        let state = app.state::<Settings>();
+        let s = state.0.locked();
+        (
+            crate::macros::names(&s),
+            s["renames"].clone(),
+            s["obs"]["on"] == true,
+        )
+    };
+    let o = crate::obs::status();
     json!({
+        "edition": snap["edition"],
+        "macros": macros,
+        "macrosRunning": crate::macros::running(),
+        // Scenes and output profiles that were renamed: the Stream Deck plugin updates its keys.
+        "renames": if renames.is_array() { renames } else { json!([]) },
+        "soundsPlaying": crate::sounds::playing(),
+        "obs": { "on": obs_on, "connected": o["connected"] == true, "live": o["live"] == true,
+                 "recording": o["recording"] == true, "replay": o["replay"], "scene": o["scene"],
+                 "scenes": o["scenes"] },
         "connected": snap["connected"].as_bool().unwrap_or(false),
         "recording": snap["recorder"]["recording"].as_bool().unwrap_or(false),
         "duck": duck,

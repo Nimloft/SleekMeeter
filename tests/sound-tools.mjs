@@ -119,7 +119,7 @@ try {
     settings.hotkeys = [{ keys: 'Ctrl+1', action: 'scene', target: 'Gaming' }, { keys: 'Ctrl+2', action: 'mute', target: 'Gaming' }];
     settings.sceneRules = [{ app: 'a.exe', scene: 'Gaming', restore: 'Streaming' }];
     const to = await engine.renameScene('Gaming', 'Playing');
-    renameSceneEverywhere('Gaming', to);
+    renameEverywhere('scene', 'Gaming', to);
     const scope = { channels: ['Strip[0]'], levels: true, mutes: false, routes: false, micProcessing: false, busModes: false };
     await engine.saveScene('Partial', scope);
     await updateScene('Partial');

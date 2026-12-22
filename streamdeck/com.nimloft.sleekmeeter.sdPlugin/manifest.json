@@ -340,6 +340,57 @@
       ]
     },
     {
+      "Name": "Run a macro",
+      "UUID": "com.nimloft.sleekmeeter.macro",
+      "Icon": "imgs/actions/sound",
+      "Tooltip": "Run one of your Sleekmeeter macros: several actions in a row.",
+      "Controllers": [
+        "Keypad"
+      ],
+      "PropertyInspectorPath": "ui/pi.html",
+      "UserTitleEnabled": false,
+      "States": [
+        {
+          "Image": "imgs/keys/sound",
+          "ShowTitle": false
+        }
+      ]
+    },
+    {
+      "Name": "Solo",
+      "UUID": "com.nimloft.sleekmeeter.solo",
+      "Icon": "imgs/actions/channel",
+      "Tooltip": "Hear one input on its own.",
+      "Controllers": [
+        "Keypad"
+      ],
+      "PropertyInspectorPath": "ui/pi.html",
+      "UserTitleEnabled": false,
+      "States": [
+        {
+          "Image": "imgs/keys/channel",
+          "ShowTitle": false
+        }
+      ]
+    },
+    {
+      "Name": "OBS",
+      "UUID": "com.nimloft.sleekmeeter.obs",
+      "Icon": "imgs/actions/golive",
+      "Tooltip": "Switch OBS scenes, go live, record or save OBS's replay.",
+      "Controllers": [
+        "Keypad"
+      ],
+      "PropertyInspectorPath": "ui/pi.html",
+      "UserTitleEnabled": false,
+      "States": [
+        {
+          "Image": "imgs/keys/golive",
+          "ShowTitle": false
+        }
+      ]
+    },
+    {
       "Name": "Be right back",
       "UUID": "com.nimloft.sleekmeeter.brb",
       "Icon": "imgs/actions/brb",

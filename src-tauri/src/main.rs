@@ -1,7 +1,7 @@
 // Hide the console window in release builds.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 // The default settings are one large json! literal.
-#![recursion_limit = "256"]
+#![recursion_limit = "512"]
 
 // First, so its log_info!/log_warn!/log_error! macros work in every module below.
 #[macro_use]
@@ -32,6 +32,7 @@ mod chat_balance;
 mod coach;
 mod crackle;
 mod devnotify;
+mod deviceeq;
 mod devwatch;
 mod drivers;
 mod discord;
@@ -49,7 +50,9 @@ mod hooks;
 mod layers;
 mod listening;
 mod loudness;
+mod macros;
 mod mic_tune;
+mod micdsp;
 mod micfx;
 mod micpreset;
 mod midi;
@@ -77,6 +80,7 @@ mod soundfx;
 mod sounds;
 mod spectrum;
 mod streamdeck;
+mod triggers;
 mod twitch;
 mod update;
 mod usage;
@@ -977,6 +981,8 @@ fn settings_set(app: AppHandle, value: Value) -> Result<Value, String> {
         "micFxLive",
         "chatBalanceLive",
         "discordToken",
+        "ruleDays",
+        "deviceEqLive",
     ] {
         value[k] = current[k].clone();
     }
@@ -2843,6 +2849,26 @@ fn sound_stop() {
     sounds::stop_all();
 }
 
+/// Stop one sound; the others keep playing.
+#[tauri::command]
+fn sound_stop_one(name: String) {
+    sounds::stop(&name);
+}
+
+/// The names of the sounds playing right now.
+#[tauri::command]
+fn sounds_playing() -> Vec<String> {
+    sounds::playing()
+}
+
+/// A sound file's length and waveform, for trimming it.
+#[tauri::command]
+async fn sound_wave(path: String) -> Result<Value, String> {
+    tauri::async_runtime::spawn_blocking(move || sounds::wave(&path))
+        .await
+        .map_err(|e| e.to_string())?
+}
+
 /// Ask for one or more sound files. Returns their paths (empty if cancelled).
 #[tauri::command]
 async fn sound_pick() -> Result<Vec<String>, String> {
@@ -3000,6 +3026,26 @@ fn obs_status() -> Value {
     obs::status()
 }
 
+/// Tell OBS to switch scene, or start or stop the stream, recording or replay buffer.
+#[tauri::command]
+async fn obs_control(app: AppHandle, what: String, target: String) -> Result<(), String> {
+    tauri::async_runtime::spawn_blocking(move || obs::control(&app, &what, &target))
+        .await
+        .map_err(|e| e.to_string())?
+}
+
+/// Run a macro, or stop it if it's running.
+#[tauri::command]
+fn macro_run(app: AppHandle, name: String) -> Result<(), String> {
+    macros::run(&app, &name)
+}
+
+/// Run one step of a macro on its own (the editor's Try button).
+#[tauri::command]
+fn action_run(app: AppHandle, action: String, target: String) -> Result<(), String> {
+    actions::perform(&app, &action, &target)
+}
+
 #[tauri::command]
 async fn obs_audio_check(app: AppHandle) -> Result<Value, String> {
     tauri::async_runtime::spawn_blocking(move || obs::audio_check(&app))
@@ -3045,6 +3091,60 @@ async fn golive_check(app: AppHandle) -> Result<Vec<Value>, String> {
 #[tauri::command]
 async fn replay_save(app: AppHandle) -> Result<String, String> {
     tauri::async_runtime::spawn_blocking(move || replay::save(&app))
+        .await
+        .map_err(|e| e.to_string())?
+}
+
+/// Set the last seconds aside to listen to and trim before saving.
+#[tauri::command]
+async fn replay_hold(app: AppHandle) -> Result<Value, String> {
+    tauri::async_runtime::spawn_blocking(move || replay::hold(&app))
+        .await
+        .map_err(|e| e.to_string())?
+}
+
+/// Play part of it to `output`; answers when it ends or is stopped.
+#[tauri::command]
+async fn replay_listen(output: String, from: f64, to: f64) -> Result<(), String> {
+    tauri::async_runtime::spawn_blocking(move || replay::listen_back(&output, from, to))
+        .await
+        .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+fn replay_listen_stop() {
+    replay::stop_listening();
+}
+
+#[tauri::command]
+async fn replay_save_held(
+    app: AppHandle,
+    name: String,
+    from: f64,
+    to: f64,
+) -> Result<String, String> {
+    tauri::async_runtime::spawn_blocking(move || replay::save_held(&app, &name, from, to))
+        .await
+        .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+fn replay_release() {
+    replay::release();
+}
+
+/// Search AutoEq's list of headphones.
+#[tauri::command]
+async fn headphones_find(query: String) -> Result<Value, String> {
+    tauri::async_runtime::spawn_blocking(move || deviceeq::find(&query))
+        .await
+        .map_err(|e| e.to_string())?
+}
+
+/// One model's correction, as Equalizer APO text.
+#[tauri::command]
+async fn headphones_eq(path: String) -> Result<String, String> {
+    tauri::async_runtime::spawn_blocking(move || deviceeq::correction(&path))
         .await
         .map_err(|e| e.to_string())?
 }
@@ -3526,7 +3626,13 @@ fn load_scene_auto(app: &AppHandle, name: &str, because: &str) {
 /// use `theme` (each optional). When it closes, `restore` is loaded and the rest goes back.
 #[derive(Clone)]
 struct Rule {
+    /// The app, or another trigger's name in the running set (triggers.rs).
     app: String,
+    /// What to call it on screen: the app, the device, "18:00–23:00"…
+    label: String,
+    /// Macros to run as it starts and as it ends.
+    run: String,
+    end: String,
     scene: String,
     restore: String,
     outputs: String,
@@ -3539,7 +3645,7 @@ struct Rule {
 /// `saved_outputs` remembers which output profile was in use before any rule changed it.
 fn enter_rule(app: &AppHandle, r: &Rule, saved_outputs: &mut Option<Option<String>>) {
     if !r.scene.is_empty() {
-        load_scene_auto(app, &r.scene, &r.app);
+        load_scene_auto(app, &r.scene, &r.label);
     }
     if !r.outputs.is_empty() {
         if saved_outputs.is_none() {
@@ -3547,11 +3653,20 @@ fn enter_rule(app: &AppHandle, r: &Rule, saved_outputs: &mut Option<Option<Strin
             let snap = app.state::<Vm>().last.locked().clone();
             *saved_outputs = Some(outputs::current(&settings, &snap));
         }
-        outputs::switch_with_osd(app, &r.outputs, &format!("{} started", r.app));
+        outputs::switch_with_osd(app, &r.outputs, &format!("{} started", r.label));
     }
     *AUTO_THEME.locked() = r.theme.clone();
     let _ = app.emit("theme-auto", json!({ "theme": r.theme }));
-    micfx::set_rule_gpu_off(if r.mic_cpu { &r.app } else { "" });
+    micfx::set_rule_gpu_off(if r.mic_cpu { &r.label } else { "" });
+}
+
+/// A rule's macro, as it starts or ends.
+fn rule_macro(app: &AppHandle, name: &str) {
+    if !name.is_empty() {
+        if let Err(e) = macros::run(app, name) {
+            log_warn!("Automatic switch: {e}");
+        }
+    }
 }
 
 /// The last app with a rule closed: put things back.
@@ -3572,25 +3687,76 @@ fn leave_rules(
     micfx::set_rule_gpu_off("");
 }
 
+/// Add the triggers that aren't apps to the set of running things. Returns, for time rules, the
+/// day each window began on.
+fn add_triggers(
+    app: &AppHandle,
+    rules: &[Value],
+    running: &mut std::collections::BTreeSet<String>,
+) -> std::collections::BTreeMap<String, i64> {
+    let has = |w: &str| rules.iter().any(|r| r["when"] == w);
+    let mut days = std::collections::BTreeMap::new();
+    if !["device", "time", "discord", "live", "recording"]
+        .iter()
+        .any(|w| has(w))
+    {
+        return days;
+    }
+    let devices = if has("device") {
+        devwatch::system_devices()
+    } else {
+        Vec::new()
+    };
+    let obs = obs::status();
+    let _ = app;
+    let world = triggers::World {
+        now: triggers::now(),
+        devices: &devices,
+        discord: discord::status()["channel"]
+            .as_str()
+            .is_some_and(|c| !c.is_empty()),
+        live: obs["live"] == true,
+        recording: obs["recording"] == true,
+    };
+    for r in rules {
+        let key = triggers::key(r);
+        let (yes, day) = triggers::is_true(r, &world);
+        if yes && !key.is_empty() {
+            if let Some(d) = day {
+                days.insert(key.clone(), d);
+            }
+            running.insert(key);
+        }
+    }
+    days
+}
+
 /// Every 2 s: when a rule's app starts, apply its rule; when it closes, go back to the rule of
 /// the app that started before it, or to what was there before. Apps already running when
-/// Sleekmeeter starts don't trigger anything.
+/// Sleekmeeter starts don't trigger anything. The other triggers (triggers.rs) work the same way,
+/// except that a time rule whose hours began while Sleekmeeter was closed is applied on start.
 fn spawn_scene_rules(app: AppHandle) {
     std::thread::spawn(move || {
         let mut prev: Option<std::collections::BTreeSet<String>> = None;
         let mut active: Vec<String> = Vec::new();
         let mut saved_outputs: Option<Option<String>> = None;
+        // The triggers there were rules for last time round.
+        let mut known: std::collections::BTreeSet<String> = Default::default();
         loop {
             std::thread::sleep(Duration::from_secs(2));
-            let rules: Vec<Rule> = app.state::<Settings>().0.locked()["sceneRules"]
+            let raw: Vec<Value> = app.state::<Settings>().0.locked()["sceneRules"]
                 .as_array()
                 .cloned()
-                .unwrap_or_default()
+                .unwrap_or_default();
+            let rules: Vec<Rule> = raw
                 .iter()
                 .filter_map(|r| {
                     let text = |k: &str| r[k].as_str().unwrap_or("").to_string();
                     let rule = Rule {
-                        app: text("app").trim().to_lowercase(),
+                        app: triggers::key(r),
+                        label: triggers::label(r),
+                        run: text("macro"),
+                        end: text("endMacro"),
                         scene: text("scene"),
                         restore: text("restore"),
                         outputs: text("outputs"),
@@ -3600,6 +3766,8 @@ fn spawn_scene_rules(app: AppHandle) {
                     let does_something = !(rule.scene.is_empty()
                         && rule.outputs.is_empty()
                         && rule.theme.is_empty()
+                        && rule.run.is_empty()
+                        && rule.end.is_empty()
                         && !rule.mic_cpu);
                     (!rule.app.is_empty() && does_something).then_some(rule)
                 })
@@ -3608,10 +3776,24 @@ fn spawn_scene_rules(app: AppHandle) {
                 prev = None;
                 active.clear();
                 saved_outputs = None;
+                known.clear();
                 micfx::set_rule_gpu_off("");
                 continue;
             }
-            let running = apps::running();
+            let mut running = apps::running();
+            let days = add_triggers(&app, &raw, &mut running);
+            // A trigger that was only just added or edited counts as already there, so a scene
+            // never loads while you're still filling in the rule.
+            if let Some(before) = &mut prev {
+                for r in rules.iter().filter(|r| r.app.starts_with('@')) {
+                    if !known.contains(&r.app) && running.contains(&r.app) {
+                        before.insert(r.app.clone());
+                        active.push(r.app.clone());
+                        mark_time_rule(&app, &r.app, &days);
+                    }
+                }
+            }
+            known = rules.iter().map(|r| r.app.clone()).collect();
             let rule_for = |a: &str| rules.iter().find(|r| r.app == a).cloned();
             match &prev {
                 None => {
@@ -3621,6 +3803,15 @@ fn spawn_scene_rules(app: AppHandle) {
                         .map(|r| r.app.clone())
                         .collect();
                     active.dedup();
+                    // Hours that began while Sleekmeeter was closed.
+                    for r in rules.iter().filter(|r| running.contains(&r.app)) {
+                        if mark_time_rule(&app, &r.app, &days) {
+                            active.retain(|x| *x != r.app);
+                            active.push(r.app.clone());
+                            enter_rule(&app, r, &mut saved_outputs);
+                            rule_macro(&app, &r.run);
+                        }
+                    }
                 }
                 Some(before) => {
                     let mut seen = std::collections::BTreeSet::new();
@@ -3634,14 +3825,22 @@ fn spawn_scene_rules(app: AppHandle) {
                         if now_on && !was_on {
                             active.retain(|x| x != a);
                             active.push(a.clone());
+                            mark_time_rule(&app, a, &days);
                             enter_rule(&app, rule, &mut saved_outputs);
+                            rule_macro(&app, &rule.run);
                         } else if !now_on && was_on {
                             active.retain(|x| x != a);
                             if let Some(top) = active.last().and_then(|t| rule_for(t.as_str())) {
                                 enter_rule(&app, &top, &mut saved_outputs);
                             } else {
-                                leave_rules(&app, &rule.restore, a, &mut saved_outputs);
+                                leave_rules(
+                                    &app,
+                                    &rule.restore,
+                                    &rule.label,
+                                    &mut saved_outputs,
+                                );
                             }
+                            rule_macro(&app, &rule.end);
                         }
                     }
                 }
@@ -3651,13 +3850,40 @@ fn spawn_scene_rules(app: AppHandle) {
             let top = active.last().and_then(|t| rule_for(t.as_str()));
             micfx::set_rule_gpu_off(
                 top.filter(|r| r.mic_cpu)
-                    .map(|r| r.app)
+                    .map(|r| r.label)
                     .as_deref()
                     .unwrap_or(""),
             );
             prev = Some(running);
         }
     });
+}
+
+/// Remember that a time rule ran for the hours that began on `days[key]`. False if it had
+/// already (or isn't a time rule), so restarting Sleekmeeter doesn't load the scene again.
+fn mark_time_rule(
+    app: &AppHandle,
+    key: &str,
+    days: &std::collections::BTreeMap<String, i64>,
+) -> bool {
+    let Some(day) = days.get(key) else {
+        return false;
+    };
+    let st = app.state::<Settings>();
+    let mut s = st.0.locked();
+    if s["ruleDays"][key].as_i64() == Some(*day) {
+        return false;
+    }
+    if !s["ruleDays"].is_object() {
+        s["ruleDays"] = json!({});
+    }
+    // Hours that were edited or deleted leave nothing behind for long.
+    if let Some(m) = s["ruleDays"].as_object_mut() {
+        m.retain(|_, d| d.as_i64().is_some_and(|d| d >= day - 7));
+        m.insert(key.to_string(), json!(day));
+    }
+    save_soon(app);
+    true
 }
 
 /* ---------------- remember the window's size and position ---------------- */
@@ -4050,6 +4276,19 @@ fn main() {
         })
         .invoke_handler(tauri::generate_handler![
             vm_snapshot,
+            macro_run,
+            replay_hold,
+            replay_listen,
+            replay_listen_stop,
+            replay_save_held,
+            replay_release,
+            headphones_find,
+            headphones_eq,
+            sound_stop_one,
+            sounds_playing,
+            sound_wave,
+            action_run,
+            obs_control,
             vm_set_float,
             vm_get_floats,
             vm_set_floats,
@@ -4363,6 +4602,7 @@ fn main() {
                 power::spawn(handle.clone());
                 discord::spawn(handle.clone());
                 hooks::spawn(handle.clone());
+                deviceeq::spawn(handle.clone());
                 devwatch::spawn(handle);
             }
             Ok(())

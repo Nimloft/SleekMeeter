@@ -269,65 +269,143 @@ fn wav(samples: &[i16], rate: u32, channels: u16) -> Vec<u8> {
     v
 }
 
-/// Save what's held right now. Returns the file's path.
-pub fn save(app: &AppHandle) -> Result<String, String> {
-    let (samples, rate, channels) = {
+/// A piece of audio lifted out of the ring.
+struct Clip {
+    name: String,
+    samples: Vec<i16>,
+    rate: u32,
+    channels: u16,
+}
+
+impl Clip {
+    fn secs(&self) -> f64 {
+        self.samples.len() as f64 / (self.rate as f64 * self.channels as f64).max(1.0)
+    }
+
+    /// The part from `from` to `to` seconds.
+    fn part(&self, from: f64, to: f64) -> &[i16] {
+        let ch = self.channels.max(1) as usize;
+        let frames = self.samples.len() / ch;
+        let at = |s: f64| ((s.max(0.0) * self.rate as f64).round() as usize).min(frames);
+        let (a, b) = (at(from), at(to));
+        &self.samples[a * ch..b.max(a) * ch]
+    }
+}
+
+/// The stream mix and any separate tracks, all the same length and ending at the same moment.
+struct Take {
+    mix: Clip,
+    tracks: Vec<Clip>,
+}
+
+/// The replay being looked at (listen back, trim, name) before it's saved.
+static HELD: Mutex<Option<Take>> = Mutex::new(None);
+/// Counts what's been played, so starting or stopping one ends the one before.
+static PLAYING: Mutex<Option<std::sync::Arc<AtomicBool>>> = Mutex::new(None);
+
+/// Lift out what's held right now; the ring keeps going.
+fn take(app: &AppHandle) -> Result<Take, String> {
+    let mut mix = {
         let ring = RING.locked();
         let r = ring.as_ref().ok_or_else(|| {
             show_osd_text(app, "Instant replay", "Not on", false, "record");
             "Turn on Instant replay in Settings → Instant replay first".to_string()
         })?;
-        (r.ordered(), r.rate, r.channels)
+        Clip {
+            name: "Stream mix".into(),
+            samples: r.ordered(),
+            rate: r.rate,
+            channels: r.channels,
+        }
     };
-    if samples.len() < (rate as usize * channels as usize) / 2 {
+    if mix.secs() < 0.5 {
         return Err("Nothing to save yet: the replay has only just started listening".into());
     }
-    let mut secs = samples.len() / (rate as usize * channels as usize).max(1);
-    let dir = folder();
-    std::fs::create_dir_all(&dir).map_err(|e| format!("Couldn't make {}: {e}", dir.display()))?;
     // Separate tracks, cut to the same length as each other and the stream mix.
-    let tracks: Vec<(String, Vec<i16>, u32)> = TRACKS
-        .lock()
-        .unwrap()
+    let mut tracks: Vec<Clip> = TRACKS
+        .locked()
         .as_ref()
         .map(|t| {
             t.list
                 .iter()
-                .map(|tr| (tr.name.clone(), tr.ring.ordered(), t.rate))
+                .map(|tr| Clip {
+                    name: tr.name.clone(),
+                    samples: tr.ring.ordered(),
+                    rate: t.rate,
+                    channels: 2,
+                })
                 .collect()
         })
         .unwrap_or_default();
-    let tracks: Vec<_> = tracks
-        .into_iter()
-        .filter(|(_, s, r)| s.len() >= *r as usize)
-        .collect();
-    let path = if tracks.is_empty() {
-        let path = dir.join(format!("Replay {}.wav", stamp()));
-        std::fs::write(&path, wav(&samples, rate, channels))
+    tracks.retain(|c| c.secs() >= 0.5);
+    if !tracks.is_empty() {
+        let secs = tracks
+            .iter()
+            .map(|c| c.secs() as usize)
+            .fold(mix.secs() as usize, usize::min)
+            .max(1);
+        for c in std::iter::once(&mut mix).chain(tracks.iter_mut()) {
+            c.samples = last_secs(std::mem::take(&mut c.samples), c.rate, c.channels, secs);
+        }
+    }
+    Ok(Take { mix, tracks })
+}
+
+/// A path in the replays folder that isn't taken yet: "Clutch", "Clutch 2", "Clutch 3"...
+fn free_path(dir: &std::path::Path, name: &str, ext: &str) -> PathBuf {
+    (1..)
+        .map(|n| {
+            let n = if n == 1 {
+                String::new()
+            } else {
+                format!(" {n}")
+            };
+            dir.join(format!("{name}{n}{ext}"))
+        })
+        .find(|p| !p.exists())
+        .unwrap_or_else(|| dir.join(name))
+}
+
+/// Write the part from `from` to `to` seconds. Returns the file's or folder's path.
+fn write_take(app: &AppHandle, t: &Take, name: &str, from: f64, to: f64) -> Result<String, String> {
+    let dir = folder();
+    std::fs::create_dir_all(&dir).map_err(|e| format!("Couldn't make {}: {e}", dir.display()))?;
+    let name = if name.trim().is_empty() {
+        format!("Replay {}", stamp())
+    } else {
+        file_name(name)
+    };
+    let mix = t.mix.part(from, to);
+    if mix.is_empty() {
+        return Err("Nothing is left after trimming".into());
+    }
+    let secs = (to.min(t.mix.secs()) - from.max(0.0)).round().max(1.0) as u64;
+    let path = if t.tracks.is_empty() {
+        let path = free_path(&dir, &name, ".wav");
+        std::fs::write(&path, wav(mix, t.mix.rate, t.mix.channels))
             .map_err(|e| format!("Couldn't save the replay: {e}"))?;
         path
     } else {
-        for (_, s, r) in &tracks {
-            secs = secs.min(s.len() / (*r as usize * 2));
-        }
-        let path = dir.join(format!("Replay {}", stamp()));
+        let path = free_path(&dir, &name, "");
         std::fs::create_dir_all(&path)
             .map_err(|e| format!("Couldn't make {}: {e}", path.display()))?;
-        let mix = last_secs(samples, rate, channels, secs);
-        std::fs::write(path.join("Stream mix.wav"), wav(&mix, rate, channels))
-            .map_err(|e| format!("Couldn't save the replay: {e}"))?;
+        std::fs::write(
+            path.join("Stream mix.wav"),
+            wav(mix, t.mix.rate, t.mix.channels),
+        )
+        .map_err(|e| format!("Couldn't save the replay: {e}"))?;
         let mut used: Vec<String> = vec!["stream mix".into()];
-        for (name, s, r) in tracks {
-            let mut file = file_name(&name);
+        for c in &t.tracks {
+            let mut file = file_name(&c.name);
             while used.contains(&file.to_lowercase()) {
                 file.push_str(" 2");
             }
             used.push(file.to_lowercase());
             std::fs::write(
                 path.join(format!("{file}.wav")),
-                wav(&last_secs(s, r, 2, secs), r, 2),
+                wav(c.part(from, to), c.rate, c.channels),
             )
-            .map_err(|e| format!("Couldn't save the {name} track: {e}"))?;
+            .map_err(|e| format!("Couldn't save the {} track: {e}", c.name))?;
         }
         path
     };
@@ -340,6 +418,68 @@ pub fn save(app: &AppHandle) -> Result<String, String> {
         "record",
     );
     Ok(path.display().to_string())
+}
+
+/// Save what's held right now. Returns the file's path.
+pub fn save(app: &AppHandle) -> Result<String, String> {
+    let t = take(app)?;
+    write_take(app, &t, "", 0.0, t.mix.secs())
+}
+
+/// Set the last seconds aside to look at: `{ secs, peaks, tracks }`.
+pub fn hold(app: &AppHandle) -> Result<Value, String> {
+    let t = take(app)?;
+    const BARS: usize = 300;
+    let s = &t.mix.samples;
+    let peaks: Vec<f32> = (0..BARS)
+        .map(|i| {
+            let (a, b) = (i * s.len() / BARS, (i + 1) * s.len() / BARS);
+            let top = s[a..b].iter().map(|v| v.unsigned_abs()).max().unwrap_or(0);
+            (top as f32 / 32767.0).min(1.0)
+        })
+        .collect();
+    let out = json!({
+        "secs": t.mix.secs(),
+        "peaks": peaks,
+        "tracks": t.tracks.iter().map(|c| c.name.clone()).collect::<Vec<_>>(),
+    });
+    stop_listening();
+    *HELD.locked() = Some(t);
+    Ok(out)
+}
+
+const GONE: &str = "That replay isn't held any more. Open it again.";
+
+/// Play part of the held replay to your headphones; returns when it ends or is stopped.
+pub fn listen_back(output: &str, from: f64, to: f64) -> Result<(), String> {
+    stop_listening();
+    let stop = std::sync::Arc::new(AtomicBool::new(false));
+    let (samples, rate, channels) = {
+        let held = HELD.locked();
+        let c = &held.as_ref().ok_or(GONE)?.mix;
+        let part = c.part(from, to).iter().map(|s| *s as f32 / 32768.0);
+        (part.collect::<Vec<f32>>(), c.rate, c.channels)
+    };
+    *PLAYING.locked() = Some(stop.clone());
+    crate::selftest::play_until(output, channels, rate, samples, &stop)
+}
+
+pub fn stop_listening() {
+    if let Some(p) = PLAYING.locked().take() {
+        p.store(true, Ordering::Relaxed);
+    }
+}
+
+/// Save the chosen part of the held replay under a name ("" = the date and time).
+pub fn save_held(app: &AppHandle, name: &str, from: f64, to: f64) -> Result<String, String> {
+    let held = HELD.locked();
+    write_take(app, held.as_ref().ok_or(GONE)?, name, from, to)
+}
+
+/// Let go of the held replay (up to 3 minutes of audio in memory).
+pub fn release() {
+    stop_listening();
+    *HELD.locked() = None;
 }
 
 /// Open the replays folder in Explorer.
@@ -632,6 +772,32 @@ mod imp {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_part_is_cut_on_whole_frames() {
+        let c = Clip {
+            name: "x".into(),
+            samples: (0..20).collect(),
+            rate: 10,
+            channels: 2,
+        };
+        assert_eq!(c.secs(), 1.0);
+        assert_eq!(c.part(0.2, 0.4), [4, 5, 6, 7]);
+        assert_eq!(c.part(0.5, 99.0).len(), 10);
+        assert_eq!(c.part(-1.0, 0.1), [0, 1]);
+        assert!(c.part(0.8, 0.2).is_empty());
+    }
+
+    #[test]
+    fn names_that_are_taken_get_a_number() {
+        let dir = std::env::temp_dir().join(format!("sm-replay-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        assert_eq!(free_path(&dir, "A", ".wav"), dir.join("A.wav"));
+        std::fs::write(dir.join("A.wav"), b"").unwrap();
+        assert_eq!(free_path(&dir, "A", ".wav"), dir.join("A 2.wav"));
+        std::fs::remove_file(dir.join("A.wav")).unwrap();
+        std::fs::remove_dir(&dir).unwrap();
+    }
 
     #[test]
     fn the_ring_keeps_the_newest_samples_in_order() {

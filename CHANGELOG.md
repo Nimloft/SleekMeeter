@@ -1,14 +1,32 @@
 # Changelog
 
 ## 0.25.0-beta.1
-The first test version of 0.25. Voicemeeter's own equalizer is now in Sleekmeeter, with presets and AutoEq imports, and so are Potato's voice effect, full compressor and gate settings, reverb and delay. You can also redo mixer changes, rename and update scenes, and press Macro Buttons from a shortcut or Stream Deck.
+The first test version of 0.25. Voicemeeter's own equalizer is now in Sleekmeeter, with presets and AutoEq imports, and so are Potato's voice effect, full compressor and gate settings, reverb and delay. Macros run several actions in a row, OBS can be controlled from Sleekmeeter, the phone page does nearly everything the mixer does, and your headphones can have their own EQ that switches on by itself.
 
 **Equalizer (Banana and Potato)**
 - **⋯ → Equalizer…** opens Voicemeeter's six-band parametric EQ for any output, and on Potato for the hardware inputs too. Drag the dots on the curve, scroll on one to change its width, or type exact numbers. You can also open it from a channel's **Sound** tab or by right-clicking an output's **EQ** button.
 - **Presets:** pick one of nine, such as **Voice clarity** or **Footsteps**, or save your own. **Copy to…** puts the same EQ on another channel.
-- **Import…** reads a parametric EQ from AutoEq or Equalizer APO. Voicemeeter has 6 bands, so it keeps the strongest 6 filters and tells you what it left out or changed.
+- **Find my headphones…** searches the thousands of measured headphones in AutoEq and puts the right correction on for you. Sleekmeeter contacts GitHub only when you search.
+- **EQ that follows your headphones:** give a playback device one of your presets. Whenever an output plays on that device, the preset goes on, and the EQ from before comes back when the device is gone.
+- **Import…** reads a parametric EQ from AutoEq or Equalizer APO. Voicemeeter has 6 bands, so a longer one is worked into 6 as closely as possible, and Sleekmeeter tells you how far off it is.
 - **A** and **B** switch between Voicemeeter's two EQ memories. **Match the trim** turns the output down by as much as the EQ boosts, to avoid distortion. **Undo my changes** puts everything back to how it was when you opened the window.
 - **Show the live sound behind the curve** draws what's playing, so you can see what you're changing.
+
+**Macros and automation**
+- **Macros:** in **Settings → Controls & remote → Macros**, put several actions in a row with waits between them. Run one from a shortcut, a MIDI button, the Stream Deck, your phone, a chat command or an automatic rule. Running it again while it's going stops it.
+- **More things a shortcut can do:** mute or unmute (not just switch), set an exact level, turn up or down by as much as you like, solo, send an input to an output or stop sending it, start or end Be right back, stop one sound, and control OBS. MIDI, macros and Twitch chat have them too, but chat has no action to start or end your stream or OBS's recording.
+- **Automatic rules** can now also wait for a device to connect, a time of day on the days you pick, joining a Discord call, going live or OBS recording. They can run a macro when they start and another when they end.
+
+**Streaming**
+- **OBS controls:** **Stream → OBS controls…** switches scenes, starts and ends your stream and recording, and saves OBS's replay buffer. Sleekmeeter used to only listen to OBS. It still changes nothing there unless you ask it to, or set up something that does.
+- **Soundboard:** in **Edit** mode, **Sound…** sets a sound's volume, trims it on a waveform, fades it in and out, loops it, and decides what a second press does. Sounds that are playing light up, and pressing them can stop just that one.
+- **Instant replay:** listen back before you save, keep only the good part and give it a name. Right-click **Save a replay**, or choose **Listen back and trim…** in the message after saving.
+
+**Your phone**
+- The Sleekmeeter Remote page has new tabs. **Mixer** adds live meters, solo and the output buttons. **Scenes** has your scenes, macros, sounds and output profiles, **Apps** each app's volume, **EQ** your equalizers and presets, and **Stream** the go-live check, OBS and quick switches. Ending the stream or a recording asks you to tap twice.
+
+**Microphone**
+- **De-esser and hum removal:** two new switches in **Settings → Microphone → Clean-up and plugins** soften harsh S sounds and take out the low buzz from power cables. They run on the CPU, add no delay and work without NVIDIA or RNNoise.
 
 **Voice and effects (Potato)**
 - **⋯ → Voice and effects…** has the voice effect (pitch and formants) with five ready-made voices, every compressor, gate and denoiser setting, and the reverb, delay and external effect sends, with their level on each output.
@@ -17,8 +35,12 @@ The first test version of 0.25. Voicemeeter's own equalizer is now in Sleekmeete
 - **Redo** (**Ctrl+Y** or **Ctrl+Shift+Z**, or the new header button) brings back a change you undid. Undo now covers a channel's sliders too: position, compressor, gate, bass, mid, treble, limiter and the level on each output.
 - **Scenes:** **Rename** changes a scene's name and updates your rules, shortcuts, MIDI, Twitch and OBS settings that use it. **Update** saves the current mix over a scene. A scene that only covers some channels or controls keeps covering the same ones.
 - **Quick Actions** (**Ctrl+K**) takes typed commands, such as **music -10** or **mute mic**, and finds actions by their translated names too.
+- **Position and colour:** an input's **Sound** tab now has Voicemeeter's surround position for virtual inputs, and its voice color and effect panels for hardware inputs, where your edition has them. Drag the dot, or use the arrow keys.
+- **Limiter type and ASIO patching** (Banana and Potato) are in **⋯ → Voicemeeter options…**, with ASIO inputs and outputs, the composite mix and the virtual insert.
+- **Output profiles** can be renamed, and everything that uses them follows.
 - **Remove vocals:** a virtual input's **Sound** tab has Voicemeeter's karaoke setting (Banana and Potato).
 - **New actions** for shortcuts, MIDI and Twitch chat: turn an equalizer on or off, load an EQ preset, turn a voice effect on or off, and press a Macro Button. Shortcuts and MIDI can also switch between EQ A and B.
+- **MIDI feedback:** tick **Light the controller's buttons and move its motor faders to match the mixer** in **Settings → Controls & remote → MIDI controller**.
 
 **Fixed**
 - After typing a level and pressing **Enter**, the fader no longer keeps a red box around it. The focus outline now only shows while you use the keyboard.
@@ -26,7 +48,8 @@ The first test version of 0.25. Voicemeeter's own equalizer is now in Sleekmeete
 - **Translations:** messages made of several sentences, such as Driver check's results, no longer stay partly in English. Icon and colour names, Performance, OBS audio tracks and many tooltips are translated too.
 
 **Stream Deck (plugin 0.25.0.0)**
-- New keys: **Equalizer** (on or off, A or B, or load a preset), **Voice effect** and **Macro Button**.
+- New keys: **Run a macro**, **Solo**, **OBS** (switch scene, go live, record or save the replay), **Equalizer** (on or off, A or B, or load a preset), **Voice effect** and **Macro Button**. Ending the stream needs the key held for a second, unless you turn that off.
+- Keys follow a scene, output profile, macro or sound you rename in Sleekmeeter, and a sound's key lights up while it plays.
 
 ## 0.24.0
 Everything since 0.23.0. All of Sleekmeeter now speaks your language, there are eight new themes, 5.1 and 7.1 sound gets its own meters and an automatic up mix, the mixer shows what changes each channel's sound, and you can add your own VST3 plugin folders. Sleekmeeter is now published by Nimloft. It comes with Stream Deck plugin 0.24.1.0, and you need to place your Sleekmeeter keys and dials again after installing it.

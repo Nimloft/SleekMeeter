@@ -61,7 +61,7 @@ const EQ_APO = { PK: EQ_PEAK, PEQ: EQ_PEAK, MODAL: EQ_PEAK, NO: EQ_NOTCH, BP: EQ
   LS: EQ_LOWSHELF, LSC: EQ_LOWSHELF, LSQ: EQ_LOWSHELF, HS: EQ_HIGHSHELF, HSC: EQ_HIGHSHELF, HSQ: EQ_HIGHSHELF };
 function eqParse(text) {
   const num = (s) => parseFloat(String(s).replace("−", "-").replace(",", "."));
-  const found = [];
+  const found = [], asked = [];
   let trim = null, skipped = 0, raised = 0, cut = 0;
   for (const raw of String(text).split(/\r?\n/)) {
     const line = raw.replace(/#.*/, "").trim();
@@ -76,13 +76,51 @@ function eqParse(text) {
     const wantQ = q ? num(q[1]) : 1, wantGain = gain ? num(gain[1]) : 0;
     if (eqHasQ(type) && wantQ < 1) raised++;
     if (Math.abs(wantGain) > 12) cut++;
+    asked.push(eqBand(type, eqClamp("f", hz), wantGain, wantQ > 0 ? wantQ : 1));
     found.push(eqBand(type, Math.round(eqClamp("f", hz)), Math.round(eqClamp("gain", wantGain) * 10) / 10, Math.round(eqClamp("q", wantQ) * 100) / 100));
   }
-  // More filters than bands: keep the ones you'd hear most (big, wide ones), in their order.
+  // More filters than bands: find six that together sound the same, as near as can be.
+  const fixed = asked.filter((b) => !eqHasGain(b.type)).length;
+  if (found.length > EQ_BANDS && fixed < EQ_BANDS) {
+    const { bands, off } = eqFit(asked);
+    return { bands, trim, dropped: 0, fitted: found.length, off, skipped, raised: 0, cut: 0 };
+  }
   const weight = (b) => (eqHasGain(b.type) ? Math.abs(b.gain) / Math.sqrt(b.q) : 99);
   const best = [...found].sort((a, b) => weight(b) - weight(a)).slice(0, EQ_BANDS);
   const bands = found.filter((b) => best.includes(b));
   return { bands, trim, dropped: found.length - bands.length, skipped, raised, cut };
+}
+// Six bands that follow the curve of more than six: leave out the ones that matter least, then
+// nudge each of the rest until the curves are as close as they get. Headphone corrections come as
+// ten filters. Returns the bands and how far off the curve still is at its worst, in dB.
+function eqFit(all) {
+  const at = EQ_CURVE.filter((hz, i) => i % 2 === 0 && hz <= 16000);
+  const curve = (b) => at.map((hz) => eqBandDb(b, hz));
+  const want = at.map((hz) => all.reduce((sum, b) => sum + eqBandDb(b, hz), 0));
+  const error = (curves) => { let e = 0; for (let i = 0; i < at.length; i++) { let d = -want[i]; for (const c of curves) d += c[i]; e += d * d; } return e; };
+  const limit = (b) => ({ ...b, f: eqClamp("f", b.f), gain: eqClamp("gain", b.gain), q: eqClamp("q", b.q) });
+  let bands = all.map(limit), curves = bands.map(curve);
+  while (bands.length > EQ_BANDS) {
+    let drop = -1, least = Infinity;
+    bands.forEach((b, k) => { if (!eqHasGain(b.type)) return; const e = error(curves.filter((_, i) => i !== k)); if (e < least) { least = e; drop = k; } });
+    bands.splice(drop, 1); curves.splice(drop, 1);
+  }
+  let best = error(curves);
+  for (let step = 1; step > 0.04; step /= 1.6) {
+    for (let round = 0, better = true; better && round < 12; round++) {
+      better = false;
+      bands.forEach((b, k) => {
+        if (!eqHasGain(b.type)) return;
+        for (const change of [{ gain: b.gain + step }, { gain: b.gain - step }, { f: b.f * (1 + 0.2 * step) }, { f: b.f / (1 + 0.2 * step) }, { q: Math.min(b.type === EQ_PEAK ? 8 : 2, b.q * (1 + 0.4 * step)) }, { q: b.q / (1 + 0.4 * step) }]) {
+          const next = limit({ ...bands[k], ...change }), c = curve(next), e = error(curves.map((old, i) => (i === k ? c : old)));
+          if (e < best - 1e-6) { best = e; bands[k] = next; curves[k] = c; better = true; }
+        }
+      });
+    }
+  }
+  bands = bands.map((b) => ({ ...b, f: Math.round(b.f), gain: Math.round(b.gain * 10) / 10, q: Math.round(b.q * 100) / 100 })).sort((a, b) => a.f - b.f);
+  curves = bands.map(curve);
+  return { bands, off: Math.max(...at.map((_, i) => Math.abs(curves.reduce((sum, c) => sum + c[i], 0) - want[i]))) };
 }
 const eqExport = (bands, trim) => [`Preamp: ${(trim || 0).toFixed(1)} dB`, ...bands.map((b, i) => {
   const kind = ["PK", "NO", "BP", "LP", "HP", "LSC", "HSC"][b.type] || "PK";
@@ -384,7 +422,8 @@ function openEq(ch) {
   eqSpeaker.value = "all";
   eqFillSpeakers();
   eqFillPresets();
-  $("#eqSaveRow").hidden = $("#eqImport").hidden = $("#eqCopyRow").hidden = true;
+  eqRenderFollow();
+  $("#eqSaveRow").hidden = $("#eqFind").hidden = $("#eqImport").hidden = $("#eqCopyRow").hidden = true;
   eqNow = null;
   eqDlg.showModal();
   eqPaint();
@@ -445,23 +484,27 @@ $("#eqPreset").addEventListener("change", (e) => {
   }
   if (!eqNow.on) eqSetOn(true);
 });
-const eqPanel = (id) => { for (const p of ["eqSaveRow", "eqImport", "eqCopyRow"]) $(`#${p}`).hidden = p !== id || !$(`#${p}`).hidden; return !$(`#${id}`).hidden; };
+const eqPanel = (id) => { for (const p of ["eqSaveRow", "eqImport", "eqCopyRow", "eqFind"]) $(`#${p}`).hidden = p !== id || !$(`#${p}`).hidden; return !$(`#${id}`).hidden; };
 $("#eqSave").addEventListener("click", () => {
   if (!eqPanel("eqSaveRow")) return;
   const sel = $("#eqPreset").value;
   $("#eqName").value = sel.startsWith("mine:") ? sel.slice(5) : "";
   $("#eqName").focus();
 });
+function eqKeepPreset(entry) {
+  const list = eqPresets(), at = list.findIndex((p) => p.name.toLowerCase() === entry.name.toLowerCase());
+  if (at >= 0) list[at] = entry; else list.push(entry);
+  list.sort((a, b) => a.name.localeCompare(b.name));
+  saveSettings();
+  eqFillPresets(`mine:${entry.name}`);
+  eqRenderFollow();
+}
 function eqSavePreset() {
   const name = $("#eqName").value.trim();
   if (!name || !eqNow) return $("#eqName").focus();
   const sp = eqShown(), entry = { name, bands: structuredClone(sp.bands) };
   if (eqNow.ch.kind === "bus") entry.trim = sp.trim || 0;
-  const list = eqPresets(), at = list.findIndex((p) => p.name.toLowerCase() === name.toLowerCase());
-  if (at >= 0) list[at] = entry; else list.push(entry);
-  list.sort((a, b) => a.name.localeCompare(b.name));
-  saveSettings();
-  eqFillPresets(`mine:${name}`);
+  eqKeepPreset(entry);
   $("#eqSaveRow").hidden = true;
   toast(`Saved EQ preset “${name}”. Shortcuts and Stream Deck keys can load it.`);
 }
@@ -473,7 +516,8 @@ $("#eqPresetDelete").addEventListener("click", () => {
   const [gone] = eqPresets().splice(at, 1);
   saveSettings();
   eqFillPresets();
-  toast(`Deleted “${name}”`, { label: "Undo", run: () => { eqPresets().splice(at, 0, gone); saveSettings(); eqFillPresets(`mine:${name}`); } });
+  eqRenderFollow();
+  toast(`Deleted “${name}”`, { label: "Undo", run: () => { eqPresets().splice(at, 0, gone); saveSettings(); eqFillPresets(`mine:${name}`); eqRenderFollow(); } });
 });
 $("#eqCopy").addEventListener("click", () => {
   if (!eqNow || !eqPanel("eqCopyRow")) return;
@@ -507,6 +551,7 @@ $("#eqImportGo").addEventListener("click", () => {
   if (!eqNow.on) eqSetOn(true);
   $("#eqPreset").value = "";
   const parts = [`Loaded ${got.bands.length} bands.`];
+  if (got.fitted) parts.push(`Voicemeeter has 6 bands, so ${got.fitted} filters were worked into them. At most ${got.off.toFixed(1)} dB off.`);
   if (got.dropped) parts.push(`Voicemeeter has 6 bands, so the smallest filters were left out (${got.dropped}).`);
   if (got.raised) parts.push("Voicemeeter's Q starts at 1, so wider filters are a little narrower here.");
   if (got.cut) parts.push("Gains stop at 12 dB in Voicemeeter, so bigger ones were shortened.");
@@ -519,6 +564,87 @@ $("#eqExport").addEventListener("click", async () => {
   try { await navigator.clipboard.writeText(eqExport(sp.bands, sp.trim)); toast("EQ copied as Equalizer APO text"); }
   catch (e) { fail(e); }
 });
+
+/* ---------- your headphones: measured corrections, and EQ that follows a device (deviceeq.rs) ---------- */
+const deviceEq = () => (Array.isArray(settings.deviceEq) ? settings.deviceEq : (settings.deviceEq = []));
+async function eqRenderFollow() {
+  const list = $("#eqFollowList"), rows = deviceEq(), presets = eqPresets().map((p) => p.name);
+  const found = await engine.devices().catch(() => ({}));
+  const names = [...new Set((found.outputs || []).filter((d) => d.type !== "mme").map((d) => d.name))].sort((a, b) => a.localeCompare(b));
+  $("#eqFollowAdd").disabled = !presets.length;
+  $("#eqFollowAdd").title = presets.length ? "" : "Save an EQ preset first";
+  list.replaceChildren(...rows.map((r, i) => {
+    const row = Object.assign(document.createElement("div"), { className: "rule eq-follow-row" });
+    const pick = (key, label, options, missing) => {
+      const sel = document.createElement("select");
+      sel.setAttribute("aria-label", label);
+      for (const n of options) sel.append(new Option(n, n));
+      if (r[key] && !options.includes(r[key])) sel.append(new Option(missing(r[key]), r[key]));
+      sel.value = r[key];
+      sel.addEventListener("change", () => { r[key] = sel.value; saveSettings(); });
+      return sel;
+    };
+    row.append(pick("device", "Device", names, (n) => `${n} (not connected)`), pick("preset", "EQ preset", presets, (n) => `${n} (deleted)`),
+      removeButton("Remove device", () => { rows.splice(i, 1); saveSettings(); eqRenderFollow(); }));
+    return row;
+  }));
+}
+// This output's device, as Voicemeeter names it.
+const eqDevice = () => (eqNow?.ch.kind === "bus" && eqNow.ch.data?.device) || "";
+function eqFollow(device, preset) {
+  const list = deviceEq(), at = list.findIndex((r) => r.device === device);
+  if (at >= 0) list[at].preset = preset; else list.push({ device, preset });
+  saveSettings();
+  eqRenderFollow();
+}
+$("#eqFollowAdd").addEventListener("click", async () => {
+  const found = await engine.devices().catch(() => ({})), used = new Set(deviceEq().map((r) => r.device));
+  const device = [eqDevice(), ...(found.outputs || []).map((d) => d.name)].find((n) => n && !used.has(n));
+  if (!device) return toast("Every device you have is already in the list");
+  const now = $("#eqPreset").value;
+  eqFollow(device, now.startsWith("mine:") ? now.slice(5) : eqPresets()[0].name);
+});
+$("#eqFindOpen").addEventListener("click", () => {
+  if (!eqPanel("eqFind")) return;
+  $("#eqFindNote").textContent = "";
+  $("#eqFound").textContent = "";
+  $("#eqFindText").focus();
+});
+$("#eqFindForm").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const query = $("#eqFindText").value.trim(), note = $("#eqFindNote"), list = $("#eqFound");
+  if (query.length < 2) return;
+  list.textContent = "";
+  note.textContent = "Searching…";
+  try {
+    const found = await engine.headphonesFind(query);
+    note.textContent = found.length ? "" : "No headphones found with that name. Try only the model, such as “DT 770”.";
+    list.replaceChildren(...found.map((h) => {
+      const li = document.createElement("li"), b = Object.assign(document.createElement("button"), { type: "button", className: "btn" });
+      b.append(Object.assign(document.createElement("b"), { textContent: h.name }), Object.assign(document.createElement("small"), { textContent: `Measured by ${h.by}` }));
+      b.addEventListener("click", () => eqUseHeadphones(h));
+      li.append(b);
+      return li;
+    }));
+  } catch (err) { note.textContent = String(err?.message || err); }
+});
+async function eqUseHeadphones(h) {
+  const note = $("#eqFindNote");
+  note.textContent = "Getting the correction…";
+  try {
+    const got = eqParse(await engine.headphonesEq(h.path));
+    if (!got.bands.length) throw new Error("That correction couldn't be read");
+    const name = h.name.slice(0, 40), bands = eqFill(got.bands), trim = eqSafeTrim(bands);
+    eqKeepPreset({ name, bands: structuredClone(bands), trim });
+    if (eqNow?.ch.kind === "bus") {
+      eqPut(bands, trim);
+      if (!eqNow.on) eqSetOn(true);
+    }
+    note.textContent = got.fitted ? `Saved as the preset “${name}”. Worked into Voicemeeter's 6 bands, at most ${got.off.toFixed(1)} dB off.` : `Saved as the preset “${name}”.`;
+    const device = eqDevice();
+    if (device) toast(`“${name}” is on`, { label: `Always use it with ${device}`, run: () => { eqFollow(device, name); $("#eqFollow").open = true; } });
+  } catch (err) { note.textContent = String(err?.message || err); }
+}
 
 /* ---------- live sound behind the curve ---------- */
 async function eqStartLive() {

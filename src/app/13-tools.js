@@ -717,9 +717,12 @@ function quickActions() {
     ["Voicemeeter options", "Tools", "sample rate buffer exclusive swift delay", openOptions],
     ["Restart audio engine", "Tools", "fix audio reset voicemeeter engine", () => engine.setFloat("Command.Restart", 1).then(() => toast("Restarting audio engine")).catch(fail)],
     ["Soundboard", "Stream", "sounds airhorn clips", () => $("#soundsBtn").click()],
+    ["OBS controls", "Stream", "obs scene switch start stop streaming recording", openObsControls],
     ["Go-live check", "Stream", "obs live mic stream test", () => $("#goLiveBtn").click()],
     [settings.simpleMode ? "Restore full mixer" : "Turn on Focused mixer", "Tools", "simple mode layout routing", () => setSimple(!settings.simpleMode), "Tools:Focused mixer"],
   ];
+  if (RP().on) actions.push(["Listen back to a replay", "Stream", "instant replay trim clip save", openReplay]);
+  for (const m of macros()) actions.push([`Run ${m.name}`, "Macro", m.name, () => engine.macroRun(m.name).catch(fail), `Macro:${m.name}`]);
   if (connected) {
     actions.push(["Listen to a mix", "Tools", "monitor stream headphones audition", openMonitor]);
     if (layout.edition === 3) actions.push(["Voice and effects", "Tools", "pitch voice changer formant reverb delay echo compressor gate potato", () => openVoice()]);

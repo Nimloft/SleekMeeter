@@ -45,7 +45,7 @@ $appVersion = (Get-Content -Raw -LiteralPath (Join-Path (Split-Path $PSScriptRoo
 if ($appVersion -notmatch '^(\d+\.\d+\.\d+)(?:[-+].*)?$') { throw "Invalid app version: $appVersion" }
 $pluginVersion = "$($Matches[1]).0"
 if ([version]$pluginVersion -lt [version]'0.24.1.0') { $pluginVersion = '0.24.1.0' }
-if ($manifest.UUID -ne 'com.nimloft.sleekmeeter' -or $manifest.Actions.Count -ne 37) {
+if ($manifest.UUID -ne 'com.nimloft.sleekmeeter' -or $manifest.Actions.Count -ne 40) {
     throw 'Unexpected plugin identity or action count; refusing to package.'
 }
 foreach ($requiredFile in @('bin\plugin.js', 'bin\ws.js', 'bin\studio.js', 'bin\media-session.js', 'bin\media-session.ps1', 'bin\symbols.json', 'ui\pi.html', 'layouts\channel.json')) {

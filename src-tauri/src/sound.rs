@@ -51,6 +51,29 @@ fn eq_range(tail: &str, bus: bool) -> Option<(f32, f32)> {
     parts.next().is_none().then_some(range)
 }
 
+/// Voicemeeter's system settings and patches that the Advanced window sets.
+fn system_range(name: &str) -> Option<(f32, f32)> {
+    let (group, tail) = name.split_once('.')?;
+    if group == "Option" {
+        return (index(tail, "LimTypeIn", 8).is_some() || index(tail, "LimTypeOut", 8).is_some())
+            .then_some((0.0, 1.0));
+    }
+    // ASIO inputs per strip channel (0 = not patched), and which channels the extra ASIO
+    // outputs use. No ASIO driver has more than 128.
+    if index(tail, "asio", 10).is_some()
+        || ["OutA2", "OutA3", "OutA4", "OutA5"]
+            .iter()
+            .any(|o| index(tail, o, 8).is_some())
+    {
+        return Some((0.0, 128.0));
+    }
+    if index(tail, "composite", 8).is_some() {
+        return Some((0.0, 34.0));
+    }
+    (index(tail, "insert", 34).is_some() || matches!(tail, "PostFaderComposite" | "PostFxInsert"))
+        .then_some((0.0, 1.0))
+}
+
 /// The range a setting may be written in, or None for anything these windows don't use.
 pub fn param(name: &str) -> Option<(f32, f32)> {
     if let Some(fx) = name.strip_prefix("Fx.") {
@@ -58,6 +81,9 @@ pub fn param(name: &str) -> Option<(f32, f32)> {
             .then_some((0.0, 1.0));
     }
     let (channel, tail) = name.split_once('.')?;
+    if matches!(channel, "Option" | "Patch") {
+        return system_range(name);
+    }
     let bus = channel.starts_with("Bus");
     index(channel, if bus { "Bus" } else { "Strip" }, 8)?;
     if let Some(eq) = tail.strip_prefix("EQ.") {
@@ -72,6 +98,11 @@ pub fn param(name: &str) -> Option<(f32, f32)> {
     }
     Some(match tail {
         "Karaoke" => (0.0, 4.0),
+        // The position, colour and effect panels. A virtual input's 5.1 position goes from
+        // -0.5 (front) to 0.5 (back); a hardware input's from 0 to 1.
+        "Pan_x" | "Color_x" | "fx_x" => (-0.5, 0.5),
+        "Pan_y" => (-0.5, 1.0),
+        "Color_y" | "fx_y" => (0.0, 1.0),
         "Comp" | "Gate" | "Denoiser" => (0.0, 10.0),
         "Comp.GainIn" | "Comp.GainOut" => (-24.0, 24.0),
         "Comp.Ratio" => (1.0, 8.0),
@@ -197,7 +228,7 @@ pub fn toggle_voice(app: &AppHandle, api: &Api, target: &str) -> Result<(), Stri
 }
 
 /// A saved EQ preset as settings for one channel: the same six bands on all eight speakers.
-fn preset_values(target: &str, preset: &Value) -> Result<Vec<(String, f32)>, String> {
+pub fn preset_values(target: &str, preset: &Value) -> Result<Vec<(String, f32)>, String> {
     let bands = preset["bands"]
         .as_array()
         .filter(|b| b.len() == EQ_BANDS)
@@ -347,7 +378,19 @@ mod tests {
         assert_eq!(param("Bus[1].EQ.AB"), Some((0.0, 1.0)));
         assert_eq!(param("Strip[2].Pitch.LoFormant"), Some((-12.0, 12.0)));
         assert_eq!(param("Fx.Delay.AB"), Some((0.0, 1.0)));
+        assert_eq!(param("Strip[5].Pan_y"), Some((-0.5, 1.0)));
+        assert_eq!(param("Option.LimTypeOut[4]"), Some((0.0, 1.0)));
+        assert_eq!(param("Patch.asio[9]"), Some((0.0, 128.0)));
+        assert_eq!(param("Patch.OutA3[7]"), Some((0.0, 128.0)));
+        assert_eq!(param("Patch.insert[0]"), Some((0.0, 1.0)));
+        assert_eq!(param("Patch.PostFxInsert"), Some((0.0, 1.0)));
         for bad in [
+            "Option.sr",
+            "Option.LimTypeIn[8]",
+            "Patch.asio[10]",
+            "Patch.OutA1[0]",
+            "Patch.insert[0].x",
+            "Bus[0].Pan_x",
             "Bus[8].EQ.on",
             "Bus[0].EQ.channel[8].cell[0].f",
             "Bus[0].EQ.channel[0].cell[6].f",

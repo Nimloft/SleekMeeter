@@ -174,3 +174,16 @@ ReturnFx1
 ReturnFx2
 Unhandled: {1}
 wdm|{1}
+btn macro-run
+Color_x
+Color_y
+hotkey macro-step
+In
+M{1} {2}h.7v{3}h-.7z
+Macro:{1}
+Out
+Out{1}
+Pan_y
+rule eq-follow-row
+rule rule-when
+{1} Double-click to put it back.

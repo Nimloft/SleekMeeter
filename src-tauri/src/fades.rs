@@ -322,6 +322,24 @@ fn glide_ms(app: &AppHandle, api: &Api, key: &str, target: f32, ms: u64) -> Resu
     api.script(&lines)
 }
 
+/// Fade to a level over a chosen time (macros and level shortcuts), even with fades switched
+/// off in Settings: the time was asked for.
+pub fn glide_over(
+    app: &AppHandle,
+    api: &Api,
+    key: &str,
+    target: f32,
+    ms: u64,
+) -> Result<(), String> {
+    let lines = app.state::<Vm>().smooth.lock().unwrap().glide(
+        key,
+        target.clamp(FLOOR, CEIL),
+        ms,
+        Instant::now(),
+    );
+    api.script(&lines)
+}
+
 /// Turn a channel up or down (shortcuts). Quick repeated presses add up.
 pub fn nudge(app: &AppHandle, api: &Api, key: &str, delta: f32) -> Result<f32, String> {
     let actual = gain_of(api, key);
@@ -673,6 +691,7 @@ pub fn load_scene(app: &AppHandle, xml: PathBuf, done: Option<Value>) -> Result<
     if let Some(name) = xml.file_stem().and_then(|n| n.to_str()) {
         *LAST_SCENE.locked() = name.to_string();
     }
+    crate::deviceeq::scene_loaded();
     let api = app
         .state::<Vm>()
         .api

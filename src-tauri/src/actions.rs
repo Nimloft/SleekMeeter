@@ -36,7 +36,28 @@ fn swap_pair(target: &str) -> Result<(&str, &str), String> {
     }
 }
 
-/// Run one action. `kind` is the same word shortcuts use ("mute", "volup", "brb", ...).
+/// "Strip[0]:5" → ("Strip[0]", Some(5.0)); "Strip[0]" → ("Strip[0]", None).
+fn channel_step(target: &str) -> Option<(&str, Option<f32>)> {
+    let (ch, step) = match target.split_once(':') {
+        Some((c, s)) => (c, Some(s.trim().parse::<f32>().ok().filter(|v| v.is_finite())?)),
+        None => (target, None),
+    };
+    is_channel(ch).then_some((ch, step))
+}
+
+/// "Strip[0]:-12.5" or, fading there over 3 seconds, "Strip[0]:-12.5:3".
+fn channel_level(target: &str) -> Option<(&str, f32, Option<u64>)> {
+    let mut parts = target.split(':');
+    let ch = parts.next().filter(|c| is_channel(c))?;
+    let num = |s: &str| s.trim().parse::<f32>().ok().filter(|v| v.is_finite());
+    let db = num(parts.next()?)?;
+    let secs = match parts.next() {
+        Some(s) => Some((num(s)?.clamp(0.0, 60.0) * 1000.0) as u64),
+        None => None,
+    };
+    parts.next().is_none().then_some((ch, db, secs))
+}
+
 /// A random theme other than `now`: from `themePool` if two or more valid ids are ticked, else all.
 fn random_theme(s: &serde_json::Value, now: &str) -> &'static str {
     let ticked: Vec<&'static str> = s["themePool"]
@@ -84,6 +105,7 @@ pub const THEMES: &[(&str, &str)] = &[
     ("bubblegum", "Bubblegum"),
 ];
 
+/// Run one action. `kind` is the same word shortcuts use ("mute", "volup", "brb", ...).
 pub fn perform(app: &AppHandle, kind: &str, target: &str) -> Result<(), String> {
     let vm = app.state::<Vm>();
     let api = vm.api.clone();
@@ -96,13 +118,39 @@ pub fn perform(app: &AppHandle, kind: &str, target: &str) -> Result<(), String> 
             let api = need_api()?;
             fades::toggle_mute(app, &api, target)?;
         }
-        "volup" if is_channel(target) => {
-            let api = need_api()?;
-            fades::nudge(app, &api, target, 2.0)?;
+        // Always muted, or always unmuted: for macros and keys that must not flip.
+        "muteon" | "muteoff" if is_channel(target) => {
+            fades::mute(app, &*need_api()?, target, kind == "muteon")?;
         }
-        "voldown" if is_channel(target) => {
+        // Up or down by 2 dB, or by the step in "Strip[0]:5".
+        "volup" | "voldown" => {
+            let (ch, step) = channel_step(target).ok_or("Choose a channel")?;
+            let step = step.unwrap_or(2.0).abs().clamp(0.1, 24.0);
+            let step = if kind == "volup" { step } else { -step };
+            fades::nudge(app, &*need_api()?, ch, step)?;
+        }
+        // One exact level, straight away or faded over some seconds.
+        "level" => {
+            let (ch, db, ms) = channel_level(target).ok_or("Choose a channel and a level")?;
             let api = need_api()?;
-            fades::nudge(app, &api, target, -2.0)?;
+            match ms {
+                Some(ms) if ms > 0 => fades::glide_over(app, &api, ch, db, ms)?,
+                _ => fades::glide(app, &api, ch, db)?,
+            }
+        }
+        // Hear one input on its own.
+        "solo" if target.starts_with("Strip[") => {
+            let api = need_api()?;
+            let name = format!("{target}.Solo");
+            let on = !api.get_bool(&name);
+            api.set_float(&name, if on { 1.0 } else { 0.0 })?;
+        }
+        "routeon" | "routeoff" => {
+            if !is_route(target) {
+                return Err("Not a bus route".to_string());
+            }
+            let v = if kind == "routeon" { 1.0 } else { 0.0 };
+            fades::set_float(app, &*need_api()?, target, v)?;
         }
         "route" => {
             // target looks like "Strip[0].B3": switch that input's A or B bus on or off.
@@ -155,9 +203,40 @@ pub fn perform(app: &AppHandle, kind: &str, target: &str) -> Result<(), String> 
                 return Err(e);
             }
         }
-        "scene" if !target.is_empty() => crate::load_scene_auto(app, target, "a command"),
-        "sound" if !target.is_empty() => sounds::play(app, target)?,
+        "brbon" | "brboff" => brb::set(app, kind == "brbon"),
+        "scene" if !target.is_empty() => {
+            // A scene renamed since this was set up is still found.
+            let name = {
+                let s = app.state::<Settings>().0.locked().clone();
+                settings::renamed(&s, "scene", target, |n| {
+                    crate::scene_path(n).is_ok_and(|p| p.exists())
+                })
+            };
+            crate::load_scene_auto(app, &name, "a command");
+        }
+        "macro" if !target.is_empty() => {
+            // One renamed since this was set up is still found.
+            let s = app.state::<Settings>().0.locked().clone();
+            let name = settings::renamed(&s, "macro", target, |n| {
+                crate::macros::names(&s).iter().any(|m| m == n)
+            });
+            crate::macros::run(app, &name)?;
+        }
+        // OBS (obs.rs): a scene, or start and stop the stream, recording and replay buffer.
+        "obsscene" | "obsstream" | "obsrecord" | "obsreplay" => {
+            crate::obs::control_soon(app, kind, target)?;
+        }
+        "sound" if !target.is_empty() => {
+            let s = app.state::<Settings>().0.locked().clone();
+            let name = settings::renamed(&s, "sound", target, |n| {
+                s["soundboard"]["sounds"]
+                    .as_array()
+                    .is_some_and(|l| l.iter().any(|x| x["name"] == n))
+            });
+            sounds::play(app, &name)?;
+        }
         "soundstop" => sounds::stop_all(),
+        "soundstopone" if !target.is_empty() => sounds::stop(target),
         "duck" => {
             let on = {
                 let st = app.state::<Settings>();
@@ -367,6 +446,25 @@ mod tests {
             // One ticked is too few: any theme but the current one.
             let one = json!({ "themePool": ["clay"] });
             assert_ne!(random_theme(&one, "clay"), "clay");
+        }
+    }
+
+    #[test]
+    fn channel_targets_with_numbers() {
+        assert_eq!(channel_step("Bus[0]"), Some(("Bus[0]", None)));
+        assert_eq!(channel_step("Strip[2]:5"), Some(("Strip[2]", Some(5.0))));
+        assert_eq!(channel_step("Strip[2]:x"), None);
+        assert_eq!(channel_step("Fx:5"), None);
+        assert_eq!(
+            channel_level("Strip[0]:-12.5"),
+            Some(("Strip[0]", -12.5, None))
+        );
+        assert_eq!(
+            channel_level("Bus[1]:-20:2.5"),
+            Some(("Bus[1]", -20.0, Some(2500)))
+        );
+        for bad in ["Strip[0]", "Strip[0]:", "x:1", "Strip[0]:1:2:3", "Strip[0]:NaN"] {
+            assert_eq!(channel_level(bad), None, "{bad}");
         }
     }
 

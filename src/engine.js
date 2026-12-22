@@ -27,6 +27,11 @@
  *   outputsCapture() -> [{bus, type, name}] / outputsApply(name)   output profiles (settings.outputProfiles)
  *   appVolumes() -> [{exe, name, volume, mute, active}] / appVolumeSet(exe, volume, mute)   per-app volume
  *   selftestInputs() -> {devices} / selftestRun(input, output, secs)   hear-yourself test
+ *   macroRun(name) / actionRun(action, target) / onMacros(cb) cb([names running])   macros and single actions
+ *   obsControl(what, target)   obsscene | obsstream | obsrecord | obsreplay, target a scene or start/stop
+ *   soundsPlaying() -> [names] / soundStopOne(name) / soundWave(path) -> {secs, peaks, cut}
+ *   replayHold() -> {secs, peaks, tracks} / replayListen(output, from, to) / replayListenStop() / replaySaveHeld(name, from, to) -> path / replayRelease()
+ *   headphonesFind(query) -> [{name, by, path}] / headphonesEq(path) -> Equalizer APO text   (AutoEq)
  *   soundDevices() -> {devices, auto} / soundPick() -> [paths] / soundPickFolder() -> [paths] / soundPickPack() -> {folder,count}|null (copied into the data folder) / soundImport(paths) -> [copied paths] / soundPlay(name) / soundStop()   soundboard
  *   twitchStatus() / onTwitchStatus(cb)   {connected, message, last, reward: {id, user, text, at}|null} of the Twitch chat link
  *   remoteStatus() -> {running, message, urls}   Sleekmeeter Remote
@@ -132,7 +137,8 @@
     musicGuard: { on: false, strip: "", when: "either" },
     replay: { on: false, device: "", secs: 60, tracks: [] },
     loudness: { on: false, target: -14 },
-    midi: { on: false, maps: [] },
+    midi: { on: false, maps: [], feedback: false },
+    macros: [], renames: [], deviceEq: [],
     micFx: { aecRef: "Bus[0]", chains: [{ id: "c1", target: "Strip[0]", on: false, engine: "cpu", effect: "denoiser", strength: 100, aec: false, plugins: [] }] },
     vstPresets: [], eqPresets: [], eqLive: false,
     appRoutes: {},
@@ -245,6 +251,20 @@
     selftestRun(input, output, secs) { return this.invoke("selftest_run", { input, output, secs }); }
     soundPlay(name) { return this.invoke("sound_play", { name }); }
     soundStop() { return this.invoke("sound_stop"); }
+    soundStopOne(name) { return this.invoke("sound_stop_one", { name }); }
+    soundsPlaying() { return this.invoke("sounds_playing"); }
+    soundWave(path) { return this.invoke("sound_wave", { path }); }
+    macroRun(name) { return this.invoke("macro_run", { name }); }
+    actionRun(action, target) { return this.invoke("action_run", { action, target }); }
+    onMacros(cb) { return this.listen("macros-running", (e) => cb(e.payload)); }
+    obsControl(what, target = "") { return this.invoke("obs_control", { what, target }); }
+    replayHold() { return this.invoke("replay_hold"); }
+    replayListen(output, from, to) { return this.invoke("replay_listen", { output, from, to }); }
+    replayListenStop() { return this.invoke("replay_listen_stop"); }
+    replaySaveHeld(name, from, to) { return this.invoke("replay_save_held", { name, from, to }); }
+    replayRelease() { return this.invoke("replay_release"); }
+    headphonesFind(query) { return this.invoke("headphones_find", { query }); }
+    headphonesEq(path) { return this.invoke("headphones_eq", { path }); }
     twitchStatus() { return this.invoke("twitch_status"); }
     onTwitchStatus(cb) { return this.listen("twitch-status", (e) => cb(e.payload)); }
     remoteStatus() { return this.invoke("remote_status"); }
@@ -477,6 +497,7 @@
       this._chain = this._chain || {};
       const OPT = { "Option.sr": 48000, "Option.ASIOsr": 0, "Option.buffer.mme": 512, "Option.buffer.wdm": 512, "Option.buffer.ks": 512, "Option.buffer.asio": 0,
         "Option.mode.exclusif": 0, "Option.mode.swift": 0, "Option.MonitorOnSEL": 0, "Option.SliderMode": 0,
+        ...(this.layout.edition < 2 ? {} : Object.fromEntries([...this.layout.strips.map((_, i) => [`Option.LimTypeIn[${i}]`, 0]), ...this.layout.buses.map((_, i) => [`Option.LimTypeOut[${i}]`, 0])])),
         "Option.delay[0]": 0, "Option.delay[1]": 0, "Option.delay[2]": 0, "Option.delay[3]": 0, "Option.delay[4]": 0 };
       return Promise.resolve(names.map((n) => {
         if (n.startsWith("Option.")) {
@@ -484,15 +505,27 @@
           if (this.layout.edition < 3 && (n === "Option.MonitorOnSEL" || n === "Option.SliderMode")) return null;
           return n in (this._opts || {}) ? this._opts[n] : OPT[n];
         }
+        const patch = /^Patch\.(asio|OutA(\d)|composite|insert|PostFaderComposite|PostFxInsert)(?:\[(\d+)\])?$/.exec(n);
+        if (patch) {
+          const ed = this.layout.edition, count = { asio: ed === 3 ? 10 : 6, composite: 8, insert: ed === 3 ? 34 : 22 }[patch[1]] ?? 8;
+          if (ed < 2 || (patch[2] && +patch[2] > (ed === 3 ? 5 : 3)) || (patch[3] && +patch[3] >= count) || (patch[1] === "PostFxInsert" && ed < 3)) return null;
+          return (this._opts || {})[n] ?? 0;
+        }
         if (/^(Bus\[|Fx\.)/.test(n)) return this.soundParam(n) ?? null;
         const m = /^Strip\[(\d)\]\.(.+)$/.exec(n);
         const strip = m && this.state.strips[+m[1]];
         if (!strip) return null;
         if (m[2] === "Gain") return strip.gain;
+        if (m[2] === "Pan_x") return strip.pan;
         const layer = /^GainLayer\[(\d+)\]$/.exec(m[2]);
         if (layer) return strip.layers?.[+layer[1]] ?? null;
         const sound = this.soundParam(n);
         if (sound !== undefined) return sound;
+        if (/^(Pan_y|(Color|fx)_[xy])$/.test(m[2])) {
+          const hw = this.layout.strips[+m[1]].kind === "hw";
+          if ((!hw && m[2] !== "Pan_y") || (m[2].startsWith("fx") && this.layout.edition < 3)) return null;
+          return (this._opts || {})[n] ?? 0;
+        }
         if (+m[1] > 1) return null;
         if (n in this._chain) return this._chain[n];
         const d = { Comp: 0, Gate: 0, Denoiser: 0, "Comp.Threshold": -30, "Comp.Ratio": 2, "Gate.Threshold": -60 };
@@ -572,7 +605,7 @@
       if (rec && name === "Recorder.mode.Loop") rec.loop = !!value;
       if (rec && name === "Recorder.mode.MultiTrack") rec.multiTrack = !!value;
       if (rec && name === "Recorder.mode.PlayOnLoad") rec.playOnLoad = !!value;
-      if (/^Option\./.test(name)) (this._opts = this._opts || {})[name] = value;
+      if (/^(Option|Patch)\.|\.(Pan_y|(Color|fx)_[xy])$/.test(name)) (this._opts = this._opts || {})[name] = value;
       const m = /^(Strip|Bus)\[(\d)\]\.([\w.]+(?:\[\d\])?)$/.exec(name);
       if (m) {
         const obj = (m[1] === "Strip" ? this.state.strips : this.state.buses)[+m[2]];
@@ -906,8 +939,55 @@
     soundImport(paths) { return Promise.resolve(paths); }
     soundPickPack() { return Promise.resolve({ folder: "C:\\Sounds\\Cheers", count: 6 }); }
     soundPickFolder() { return Promise.resolve(["rimshot.wav", "wilhelm-scream.mp3", "oof.ogg", "bell_ding.flac", "applause.wav"].map((f) => "C:\\Sounds\\Memes\\" + f)); }
-    soundPlay(name) { this.played = name; return Promise.resolve(); }
-    soundStop() { return Promise.resolve(); }
+    // Preview sounds "play" for four seconds.
+    soundPlay(name) { this.played = name; (this._playing ||= {})[name] = Date.now() + 4000; return Promise.resolve(); }
+    soundStop() { this._playing = {}; return Promise.resolve(); }
+    soundStopOne(name) { delete (this._playing || {})[name]; return Promise.resolve(); }
+    soundsPlaying() { return Promise.resolve(Object.entries(this._playing || {}).filter(([, t]) => t > Date.now()).map(([n]) => n)); }
+    soundWave() { return Promise.resolve({ secs: 6.4, peaks: this.fakePeaks(240), cut: false }); }
+    fakePeaks(n) { return Array.from({ length: n }, (_, i) => Math.abs(Math.sin(i * 0.37) * Math.sin(i * 0.043)) * 0.8 + 0.05); }
+    macroRun(name) {
+      const run = (this._macros ||= new Set()), tell = () => this._onMacros?.([...run]);
+      if (run.delete(name)) { tell(); return Promise.resolve(); }
+      const m = (this.settings.macros || []).find((x) => x.name === name);
+      if (!m) return Promise.reject(new Error(`There's no macro called "${name}"`));
+      run.add(name); tell();
+      const ms = (m.steps || []).reduce((sum, s) => sum + (s.action === "wait" ? +s.target || 0 : 0), 400);
+      setTimeout(() => { if (run.delete(name)) tell(); }, ms);
+      return Promise.resolve();
+    }
+    actionRun(action, target) { (this.actions ||= []).push([action, target]); return Promise.resolve(); }
+    onMacros(cb) { this._onMacros = cb; return Promise.resolve(); }
+    obsControl(what, target = "") {
+      const o = (this._obs ||= {});
+      if (what === "obsscene") o.scene = target;
+      const key = { obsstream: "live", obsrecord: "recording", obsreplay: "replay" }[what];
+      if (key && target !== "save") o[key] = target ? target === "start" : !o[key];
+      this.obsStatus().then((s) => this._onObs?.(s));
+      return Promise.resolve();
+    }
+    replayHold() {
+      const r = this.settings.replay || {};
+      if (!r.on) return Promise.reject(new Error("Turn on Instant replay in Settings → Instant replay first"));
+      return Promise.resolve({ secs: r.secs || 60, peaks: this.fakePeaks(300), tracks: r.tracks || [] });
+    }
+    replayListen(output, from, to) {
+      return new Promise((ok) => { this._listenDone = ok; this._listenTimer = setTimeout(ok, (to - from) * 1000); });
+    }
+    replayListenStop() { clearTimeout(this._listenTimer); this._listenDone?.(); return Promise.resolve(); }
+    replaySaveHeld(name) { return Promise.resolve(`C:\\Users\\you\\Music\\Sleekmeeter replays\\${name || "Replay"}.wav`); }
+    replayRelease() { return this.replayListenStop(); }
+    headphonesFind(query) {
+      const all = ["Sennheiser HD 600", "Sennheiser HD 650", "Beyerdynamic DT 770 Pro 80 Ohm", "SteelSeries Arctis Nova Pro Wireless", "Sony WH-1000XM5"];
+      const words = query.toLowerCase().split(/\s+/);
+      return Promise.resolve(all.filter((n) => words.every((w) => n.toLowerCase().includes(w))).map((name) => ({ name, by: "oratory1990", path: `oratory1990/over-ear/${name}` })));
+    }
+    headphonesEq() {
+      return Promise.resolve(["Preamp: -6.1 dB", "Filter 1: ON LSC Fc 105 Hz Gain 6.0 dB Q 0.70", "Filter 2: ON PK Fc 138 Hz Gain -3.2 dB Q 0.62",
+        "Filter 3: ON PK Fc 1300 Hz Gain -2.1 dB Q 1.60", "Filter 4: ON PK Fc 2700 Hz Gain 2.0 dB Q 2.10", "Filter 5: ON PK Fc 3300 Hz Gain -1.8 dB Q 3.40",
+        "Filter 6: ON PK Fc 5600 Hz Gain 2.9 dB Q 3.90", "Filter 7: ON PK Fc 6900 Hz Gain -1.4 dB Q 5.20", "Filter 8: ON PK Fc 60 Hz Gain -0.6 dB Q 2.20",
+        "Filter 9: ON PK Fc 480 Hz Gain 0.7 dB Q 1.70", "Filter 10: ON HSC Fc 10000 Hz Gain -1.5 dB Q 0.70"].join("\n"));
+    }
     // With chat on, a viewer seems to redeem a channel point reward every few seconds (for adding rewards).
     twitchStatus() {
       const t = this.settings.twitch || {};
@@ -992,7 +1072,8 @@
     }
     obsStatus() {
       const live = /[?&]live\b/.test(location.search);
-      return Promise.resolve({ connected: true, live, scene: "Gameplay", scenes: ["Starting soon", "Gameplay", "Just chatting", "BRB", "Ending"], message: "Connected to OBS" });
+      const o = this._obs || {};
+      return Promise.resolve({ connected: true, live: o.live ?? live, recording: !!o.recording, replay: !!o.replay, scene: o.scene || "Gameplay", scenes: ["Starting soon", "Gameplay", "Just chatting", "BRB", "Ending"], message: "Connected to OBS" });
     }
     obsAudioCheck() {
       return Promise.resolve({live: 1, vod: 2, recording: [1, 3, 4], sources: [
@@ -1002,7 +1083,7 @@
         {name: "Game", kind: "wasapi_process_output_capture", tracks: [4], mute: false, active: true},
       ]});
     }
-    onObsStatus() { return Promise.resolve(); }
+    onObsStatus(cb) { this._onObs = cb; return Promise.resolve(); }
     onThemeAuto() { return Promise.resolve(); }
     // Preview the wrong-output warning with ?audio=wrong in the address.
     windowsOutput() {
@@ -1273,7 +1354,7 @@
     // A pretend nanoKONTROL2: learning "hears" its next fader, then a button.
     midiStatus() {
       const on = !!(this.settings.midi || {}).on;
-      return Promise.resolve({ on, devices: [{ name: "nanoKONTROL2", open: on, error: "" }, { name: "Digital Piano", open: false, error: "" }] });
+      return Promise.resolve({ on, feedback: on && this.settings.midi.feedback ? ["nanoKONTROL2"] : [], devices: [{ name: "nanoKONTROL2", open: on, error: "" }, { name: "Digital Piano", open: false, error: "" }] });
     }
     midiLearn(on) {
       clearTimeout(this._learnTimer);

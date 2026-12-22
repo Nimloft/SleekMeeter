@@ -66,6 +66,25 @@ pub fn play_mic(output: &str, channels: u16, rate: u32, samples: Vec<f32>) -> Re
     }
 }
 
+/// The same for longer clips: stops as soon as `stop` is set.
+pub fn play_until(
+    output: &str,
+    channels: u16,
+    rate: u32,
+    samples: Vec<f32>,
+    stop: &std::sync::atomic::AtomicBool,
+) -> Result<(), String> {
+    #[cfg(windows)]
+    {
+        imp::monitor_until(output, channels, rate, samples, stop)
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = (output, channels, rate, samples, stop);
+        Err("Only available on Windows".into())
+    }
+}
+
 pub fn live_start(
     app: tauri::AppHandle,
     owner: String,
@@ -456,6 +475,24 @@ mod imp {
         samples: Vec<f32>,
     ) -> Result<(), String> {
         play(&monitor_device(output)?, channels, rate, samples)
+    }
+
+    pub fn monitor_until(
+        output: &str,
+        channels: u16,
+        rate: u32,
+        samples: Vec<f32>,
+        stop: &std::sync::atomic::AtomicBool,
+    ) -> Result<(), String> {
+        let device = monitor_device(output)?;
+        let (_stream, handle) =
+            OutputStream::try_from_device(&device).map_err(|e| busy(e.to_string(), &device))?;
+        let sink = Sink::try_new(&handle).map_err(|e| e.to_string())?;
+        sink.append(SamplesBuffer::new(channels, rate, samples));
+        while !sink.empty() && !stop.load(std::sync::atomic::Ordering::Relaxed) {
+            std::thread::sleep(Duration::from_millis(30));
+        }
+        Ok(())
     }
 
     pub fn guided(source: &str, stream: &str, monitor: &str, kind: &str) -> Result<String, String> {

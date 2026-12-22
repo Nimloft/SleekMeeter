@@ -211,6 +211,6 @@ $("#sceneSave").addEventListener("submit", async (e) => {
     busModes: layout.edition >= 2 && $("#sceneBusModes").checked
   } : null;
   if (scope && (!scope.channels.length || ![scope.levels, scope.mutes, scope.routes, scope.micProcessing, scope.busModes].some(Boolean))) { toast("Select at least one channel and control."); return; }
-  try { await engine.saveScene(n, scope); $("#sceneName").value = ""; setScene(n); toast(`Saved “${n}”`); renderScenes(); } catch (err) { fail(err); }
+  try { await engine.saveScene(n, scope); nameTaken("scene", n); $("#sceneName").value = ""; setScene(n); toast(`Saved “${n}”`); renderScenes(); } catch (err) { fail(err); }
 });
 dlg.addEventListener("click", (e) => { if (e.target === dlg) dlg.close(); });

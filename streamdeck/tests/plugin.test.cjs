@@ -18,7 +18,7 @@ function fixture(extra = {}) {
 test('every manifest action produces a live key or dial', () => {
   const manifest = JSON.parse(fs.readFileSync(path.join(plugin, 'manifest.json')));
   assert.equal(manifest.UUID, uuid);
-  assert.equal(manifest.Actions.length, 37);
+  assert.equal(manifest.Actions.length, 40);
   for (const action of manifest.Actions) {
     const c = { action: action.UUID.slice(uuid.length + 1), settings: { channel: 'Strip[0]', scene: 'Gaming', sound: 'Air horn', output: 'Headphones' } };
     const svg = decode(c.action === 'nowplaying' ? studio.renderNowPlaying(c, fixture()) : c.action === 'trackdial' ? studio.renderTrackDial(c) : c.action === 'appvolume' ? studio.renderAppDial(c, { status: 'ok' }) : c.action === 'nowplayingkey' ? studio.renderNowPlayingKey(c) : c.action === 'balancedial' ? studio.renderBalanceDial(c, fixture()) : c.action === 'duckdial' ? studio.renderDuckDial(c, fixture()) : ['channel', 'mixdial'].includes(c.action) ? studio.renderDial(c, fixture()) : studio.renderKey(c, fixture()));
@@ -95,8 +95,13 @@ test('existing handlers still send the expected API actions and gain payloads', 
   const p = sandbox.testPlugin;
   p.setState({ connected: true, strips: [{ key: 'Strip[0]', name: 'Mic', gain: -10, mute: false, a: [1], b: [0] }], buses: [] });
   p.setSocket({ open: true, send: value => events.push(JSON.parse(value)) });
+  const obs = { on: true, connected: true, live: false, recording: true, replay: true, scene: '', scenes: ['Game'] };
+  p.setState({ connected: true, strips: [{ key: 'Strip[0]', name: 'Mic', gain: -10, mute: false, a: [1], b: [0] }], buses: [], obs });
   for (const [action, settings, expected] of [
     ['scene', { scene: 'Gaming' }, ['scene', 'Gaming']], ['sound', { sound: 'Air horn' }, ['sound', 'Air horn']],
+    ['macro', { macro: 'Start show' }, ['macro', 'Start show']], ['solo', { channel: 'Strip[0]' }, ['solo', 'Strip[0]']],
+    ['obs', { obsScene: 'Game' }, ['obsscene', 'Game']], ['obs', { what: 'stream' }, ['obsstream', 'start']],
+    ['obs', { what: 'record' }, ['obsrecord', 'stop']], ['obs', { what: 'replay' }, ['obsreplay', 'save']],
     ['soundstop', {}, ['soundstop', '']], ['brb', {}, ['brb', '']], ['record', {}, ['record', '']], ['duck', {}, ['duck', '']],
     ['output', { output: 'Speakers' }, ['output', 'Speakers']], ['output', {}, ['outputnext', '']],
     ['mute', { channel: 'Strip[0]' }, ['mute', 'Strip[0]']], ['route', { channel: 'Strip[0]', bus: 'B1' }, ['route', 'Strip[0].B1']],
@@ -105,6 +110,16 @@ test('existing handlers still send the expected API actions and gain payloads', 
     const call = calls.at(-1); assert.equal(call.url, 'http://127.0.0.1:8787/api/action');
     assert.deepEqual(call.body, { action: expected[0], target: expected[1] });
   }
+  // Ending the stream takes a hold: a tap does nothing.
+  obs.live = true;
+  const tapped = calls.length;
+  p.onMessage(JSON.stringify({ event: 'willAppear', action: uuid + '.obs', context: 'obs-key', payload: { settings: { what: 'stream' } } }));
+  const settled = calls.filter((c) => c.body).length;
+  p.onMessage(JSON.stringify({ event: 'keyDown', context: 'obs-key', payload: { settings: { what: 'stream' } } }));
+  assert.equal(calls.filter((c) => c.body).length, settled, 'a tap leaves the stream running');
+  timers.filter((t) => t.ms === 1000).at(-1).fn();
+  assert.deepEqual(calls.filter((c) => c.body).at(-1).body, { action: 'obsstream', target: 'stop' });
+  assert.ok(calls.length > tapped);
   await p.onKeyDown('ctx', { action: 'level', settings: { channel: 'Strip[0]', mode: 'set', amount: -7 } });
   assert.deepEqual(calls.at(-1).body, { key: 'Strip[0]', db: -7 });
   for(const timer of timers.filter(t=>t.ms===70))timer.fn();

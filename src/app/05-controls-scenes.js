@@ -27,27 +27,8 @@ function renderMidi() {
     ctl.append(midiName(m));
     if (m.dev) ctl.append(Object.assign(document.createElement("small"), { textContent: ` · ${m.dev}` }));
     ctl.title = `${midiName(m)}${m.dev ? ` on ${m.dev}` : ""}`;
-    const act = document.createElement("select");
-    act.setAttribute("aria-label", `What ${midiName(m)} does`);
-    for (const [v, l] of MIDI_ACTIONS) if (offerAction(v, m.action)) act.appendChild(new Option(l, v));
-    act.value = m.action;
-    if (act.selectedIndex < 0) { m.action = "fader"; act.value = "fader"; }
-    const tgt = document.createElement("select");
-    fillTarget(tgt, m);
-    tgt.disabled = NO_TARGET.has(m.action);
-    act.addEventListener("change", () => {
-      m.action = act.value;
-      tgt.disabled = NO_TARGET.has(m.action);
-      if (tgt.disabled) m.target = "";
-      else { if (NAMED[m.action] || !/^(Strip|Bus)\[/.test(m.target || "")) m.target = ""; fillTarget(tgt, m); }
-      saveSettings();
-    });
-    tgt.addEventListener("change", () => { m.target = tgt.value; saveSettings(); });
-    const del = document.createElement("button");
-    del.type = "button"; del.className = "btn icon"; del.setAttribute("aria-label", `Remove ${midiName(m)}`);
-    del.innerHTML = `<svg viewBox="0 0 20 20" width="14" height="14" aria-hidden="true"><path d="M5 5l10 10M15 5L5 15" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>`;
-    del.addEventListener("click", () => { MI().maps.splice(idx, 1); saveSettings(); renderMidi(); });
-    row.append(ctl, act, tgt, del);
+    row.append(ctl, ...actionBoxes(m, MIDI_ACTIONS, `What ${midiName(m)} does`, saveSettings),
+      removeButton(`Remove ${midiName(m)}`, () => { MI().maps.splice(idx, 1); saveSettings(); renderMidi(); }));
     list.appendChild(row);
   });
   const add = $("#addMidi");
@@ -70,6 +51,8 @@ async function refreshMidiStatus() {
   const open = devices.filter((d) => d.open).map((d) => d.name);
   const parts = [];
   if (open.length) parts.push(`Listening to ${open.join(", ")}.`);
+  if ((st.feedback || []).length) parts.push(`Sending levels and lights to ${st.feedback.join(", ")}.`);
+  else if (open.length && MI().feedback) parts.push("None of them takes levels and lights back.");
   else if (!midiLearning && !MI().maps.length) parts.push(`Found ${devices.map((d) => d.name).join(", ")}. Add a control to start.`);
   el.append(parts.join(" "));
   for (const d of devices.filter((d) => d.error)) {
@@ -79,6 +62,7 @@ async function refreshMidiStatus() {
 function syncMidi() {
   const on = !!MI().on;
   $("#midiOn").checked = on;
+  $("#midiFeedback").checked = !!MI().feedback;
   $('[data-needs="midi"]').hidden = !on;
   if (!on) stopMidiLearn();
   renderMidi();
@@ -87,6 +71,7 @@ function syncMidi() {
   if (on && settingsDlg.open) midiStatusTimer = setInterval(() => { if (settingsDlg.open) refreshMidiStatus(); else clearInterval(midiStatusTimer); }, 2000);
 }
 $("#midiOn").addEventListener("change", (e) => { MI().on = e.target.checked; saveSettings(); syncMidi(); });
+$("#midiFeedback").addEventListener("change", (e) => { MI().feedback = e.target.checked; saveSettings(); setTimeout(refreshMidiStatus, 1200); });
 $("#addMidi").addEventListener("click", () => {
   if (midiLearning) { stopMidiLearn(); return; }
   midiLearning = true;
@@ -108,6 +93,109 @@ function onMidiLearned(c) {
   toast(`Learned ${midiName(m)}. Choose what it does.`);
 }
 settingsDlg.addEventListener("close", stopMidiLearn);
+
+/* ---------- macros (macros.rs) ---------- */
+// Several actions in a row under one name: { name, steps: [{ action, target }] }.
+const MACRO_STEPS = 40;
+const macros = () => (Array.isArray(settings.macros) ? settings.macros : (settings.macros = []));
+const MACRO_ACTIONS = [["wait", "Wait"], ...ACTIONS.filter(([v]) => !["ptt", "ptm", "macro"].includes(v))];
+let macrosRunning = [];
+function renderMacros() {
+  if (!knownScenes.length) engine.listScenes().then((n) => { if (n.length) { knownScenes = n; if (settingsDlg.open) renderMacros(); } }).catch(() => {});
+  const box = $("#macroList");
+  box.textContent = "";
+  macros().forEach((m, idx) => {
+    m.steps = Array.isArray(m.steps) ? m.steps : [];
+    const card = Object.assign(document.createElement("div"), { className: "macro" });
+    card.dataset.name = m.name;
+    card.setAttribute("role", "group");
+    card.setAttribute("aria-label", m.name);
+    const head = Object.assign(document.createElement("div"), { className: "macro-head" });
+    const name = Object.assign(document.createElement("input"), { type: "text", value: m.name, maxLength: 40, autocomplete: "off", spellcheck: false });
+    name.setAttribute("aria-label", "Macro name");
+    name.addEventListener("change", () => {
+      const to = name.value.trim().replace(/\s+/g, " ");
+      if (!to || macros().some((o) => o !== m && o.name.toLowerCase() === to.toLowerCase())) { if (to) toast("Another macro has that name"); name.value = m.name; return; }
+      const from = m.name;
+      m.name = card.dataset.name = to;
+      renameEverywhere("macro", from, to);
+      renderHotkeys(); renderMidi();
+    });
+    const run = Object.assign(document.createElement("button"), { type: "button", className: "btn macro-run" });
+    run.addEventListener("click", async () => {
+      try { await saveNow(); await engine.macroRun(m.name); } catch (e) { fail(e); }
+    });
+    head.append(name, run, confirmButton("Delete", `Delete ${m.name}`, () => { macros().splice(macros().indexOf(m), 1); saveSettings(); renderMacros(); }));
+    const steps = Object.assign(document.createElement("ol"), { className: "macro-steps" });
+    m.steps.forEach((s, i) => {
+      const li = Object.assign(document.createElement("li"), { className: "hotkey macro-step" });
+      const move = (label, to, path) => {
+        const b = removeButton(label, () => { m.steps.splice(to, 0, m.steps.splice(i, 1)[0]); saveSettings(); renderMacros(); $("#macroList").children[idx]?.querySelectorAll(".macro-step")[to]?.querySelector("select")?.focus(); });
+        b.innerHTML = `<svg viewBox="0 0 20 20" width="14" height="14" aria-hidden="true"><path d="${path}" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+        b.disabled = to < 0 || to >= m.steps.length;
+        return b;
+      };
+      li.append(...actionBoxes(s, MACRO_ACTIONS, `Step ${i + 1}`, saveSettings),
+        move("Move up", i - 1, "M5 12l5-5 5 5"), move("Move down", i + 1, "M5 8l5 5 5-5"),
+        removeButton("Remove step", () => { m.steps.splice(i, 1); saveSettings(); renderMacros(); }));
+      steps.append(li);
+    });
+    const add = Object.assign(document.createElement("button"), { type: "button", className: "btn", textContent: "Add a step" });
+    add.disabled = m.steps.length >= MACRO_STEPS;
+    add.addEventListener("click", () => {
+      m.steps.push({ action: "mute", target: "Strip[0]" });
+      saveSettings(); renderMacros();
+      [...$("#macroList").children[idx].querySelectorAll(".macro-step")].pop()?.querySelector("select")?.focus();
+    });
+    card.append(head, steps, add);
+    box.append(card);
+  });
+  paintMacros(macrosRunning);
+}
+function paintMacros(names) {
+  macrosRunning = names || [];
+  for (const card of $("#macroList").children) {
+    const on = macrosRunning.includes(card.dataset.name);
+    card.classList.toggle("running", on);
+    $(".macro-run", card).textContent = on ? "Stop" : "Run";
+  }
+}
+$("#addMacro").addEventListener("click", () => {
+  let n = macros().length + 1;
+  while (macros().some((m) => m.name === `Macro ${n}`)) n++;
+  macros().push({ name: `Macro ${n}`, steps: [{ action: "mute", target: "Strip[0]" }, { action: "wait", target: "1000" }] });
+  saveSettings();
+  renderMacros();
+  const input = [...document.querySelectorAll("#macroList .macro-head input")].pop();
+  input.focus(); input.select();
+});
+
+/* ---------- renaming things other settings point to ---------- */
+// Everything that names a scene, an output profile, a sound or a macro: rules, shortcuts, MIDI, Twitch, OBS
+// and macro steps follow a new name. Stream Deck keys and phones keep the old one, so it's
+// remembered in "renames" for them.
+function renameEverywhere(kind, from, to) {
+  const swap = (o, key) => { if (o && o[key] === from) o[key] = to; };
+  const tw = settings.twitch || {}, obs = settings.obs || {};
+  for (const r of settings.sceneRules || []) {
+    if (kind === "scene") { swap(r, "scene"); swap(r, "restore"); }
+    if (kind === "output") swap(r, "outputs");
+    if (kind === "macro") { swap(r, "macro"); swap(r, "endMacro"); }
+  }
+  for (const a of [...(settings.hotkeys || []), ...((settings.midi || {}).maps || []), ...(tw.commands || []), ...(tw.rewards || []), ...macros().flatMap((m) => m.steps || [])]) if (a.action === kind || (kind === "sound" && a.action === "soundstopone")) swap(a, "target");
+  if (kind === "scene") {
+    for (const r of obs.rules || []) swap(r, "scene");
+    swap(obs, "liveScene"); swap(obs, "offScene");
+  }
+  settings.renames = [...(settings.renames || []).filter((r) => !(r.kind === kind && (r.from === from || r.from === to))), { kind, from, to }].slice(-50);
+  saveSettings();
+}
+// A new scene or profile takes over a name that was once renamed to something else.
+function nameTaken(kind, name) {
+  const before = (settings.renames || []).length;
+  settings.renames = (settings.renames || []).filter((r) => !(r.kind === kind && r.from === name));
+  if (settings.renames.length !== before) saveSettings();
+}
 
 /* ---------- scenes ---------- */
 const dlg = $("#scenesDlg"), list = $("#sceneList");
@@ -210,16 +298,6 @@ async function openScenePreview(name) {
     add(String(e));
   }
 }
-// Everything that loads a scene by name: app rules, shortcuts, MIDI, Twitch and OBS follow a new name.
-function renameSceneEverywhere(from, to) {
-  const swap = (o, key) => { if (o && o[key] === from) o[key] = to; };
-  for (const r of settings.sceneRules || []) { swap(r, "scene"); swap(r, "restore"); }
-  const tw = settings.twitch || {}, obs = settings.obs || {};
-  for (const a of [...(settings.hotkeys || []), ...((settings.midi || {}).maps || []), ...(tw.commands || []), ...(tw.rewards || [])]) if (a.action === "scene") swap(a, "target");
-  for (const r of obs.rules || []) swap(r, "scene");
-  swap(obs, "liveScene"); swap(obs, "offScene");
-  saveSettings();
-}
 // Save the mix as it is now over a scene, keeping what that scene covers (all of it, or parts).
 async function updateScene(name) {
   const saved = await engine.scenePreview(name);
@@ -239,31 +317,35 @@ function confirmButton(label, about, run) {
   });
   return b;
 }
-function startSceneRename(li, name) {
+// A list row turns into a small form: a name, Rename and Cancel. `run(newName)` may throw.
+function renameForm(li, name, label, cancelled, run) {
   const form = Object.assign(document.createElement("form"), { className: "scene-rename" });
   const input = Object.assign(document.createElement("input"), { type: "text", value: name, maxLength: 48, autocomplete: "off", spellcheck: false });
-  input.setAttribute("aria-label", "New scene name");
+  input.setAttribute("aria-label", label);
   const cancel = Object.assign(document.createElement("button"), { type: "button", className: "btn", textContent: "Cancel" });
   form.append(input, Object.assign(document.createElement("button"), { type: "submit", className: "btn primary", textContent: "Rename" }), cancel);
-  cancel.addEventListener("click", renderScenes);
-  input.addEventListener("keydown", (e) => { if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); renderScenes(); } });
+  cancel.addEventListener("click", cancelled);
+  input.addEventListener("keydown", (e) => { if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); cancelled(); } });
   form.addEventListener("submit", async (e) => {
     e.preventDefault();
-    const want = input.value.trim();
-    if (!want || want === name) return renderScenes();
-    try {
-      const to = await engine.renameScene(name, want);
-      renameSceneEverywhere(name, to);
-      if ($("#sceneNow b")?.textContent === name) setScene(to);
-      if (previewScene === name) closeScenePreview();
-      toast(`Renamed to “${to}”. Stream Deck keys that load it need the new name picked again.`, undefined, 5000);
-      await renderScenes();
-      renderRules();
-    } catch (err) { fail(err); input.focus(); }
+    const want = input.value.trim().replace(/\s+/g, " ");
+    if (!want || want === name) return cancelled();
+    try { await run(want); } catch (err) { fail(err); input.focus(); }
   });
   li.replaceChildren(form);
   input.focus();
   input.select();
+}
+function startSceneRename(li, name) {
+  renameForm(li, name, "New scene name", renderScenes, async (want) => {
+    const to = await engine.renameScene(name, want);
+    renameEverywhere("scene", name, to);
+    if ($("#sceneNow b")?.textContent === name) setScene(to);
+    if (previewScene === name) closeScenePreview();
+    toast(`Renamed to “${to}”`);
+    await renderScenes();
+    renderRules();
+  });
 }
 async function renderScenes() {
   const names = await engine.listScenes().catch((e) => { fail(e); return []; });
@@ -309,79 +391,118 @@ $("#scenesBtn").addEventListener("click", () => {
   dlg.showModal();
 });
 
-/* ---------- automatic scene switching ---------- */
-let sceneNames = [];
+/* ---------- automatic switching (main.rs, triggers.rs) ---------- */
+let sceneNames = [], ruleDevices = [];
+const RULE_WHEN = [["", "An app runs"], ["device", "A device connects"], ["time", "At a time of day"], ["discord", "I join a Discord call"],
+  ["live", "I go live (OBS)"], ["recording", "OBS is recording"]];
+// Monday first, as Windows shows weeks in most places. 0 = Sunday, like the app counts them.
+const RULE_DAYS = [1, 2, 3, 4, 5, 6, 0];
+const dayName = (d, weekday) => new Intl.DateTimeFormat(SleekI18n.current(), { weekday }).format(new Date(2024, 8, 1 + d)); // 1 September 2024 was a Sunday
+// A list box of [value, text] pairs that saves what's picked under r[key].
+function ruleSelect(r, key, label, pairs) {
+  const sel = document.createElement("select");
+  sel.setAttribute("aria-label", label);
+  for (const [v, text] of pairs) sel.appendChild(new Option(text, v));
+  if (r[key] && ![...sel.options].some((o) => o.value === r[key])) sel.appendChild(new Option(`${r[key]} (deleted)`, r[key]));
+  sel.value = r[key] || "";
+  sel.addEventListener("change", () => { r[key] = sel.value; saveSettings(); });
+  return sel;
+}
+// What the rule waits for, next to the "when" box.
+function ruleWhat(r) {
+  const box = Object.assign(document.createElement("div"), { className: "rule-what" });
+  if (r.when === "device") {
+    const sel = ruleSelect(r, "device", "Device", [["", "Choose a device…"], ...ruleDevices.map((n) => [n, n])]);
+    const gone = [...sel.options].find((o) => o.value === r.device && !ruleDevices.includes(r.device));
+    if (gone && r.device) gone.textContent = `${r.device} (not connected)`;
+    box.append(sel);
+  } else if (r.when === "time") {
+    r.from ||= "20:00"; r.to ||= "23:00";
+    const time = (key, label) => {
+      const el = Object.assign(document.createElement("input"), { type: "time", value: r[key], required: true });
+      el.setAttribute("aria-label", label);
+      el.addEventListener("change", () => { if (el.value) { r[key] = el.value; saveSettings(); } else el.value = r[key]; });
+      return el;
+    };
+    const days = Object.assign(document.createElement("span"), { className: "rule-days" });
+    days.setAttribute("role", "group");
+    days.setAttribute("aria-label", "Days");
+    const on = () => (Array.isArray(r.days) && r.days.length ? r.days : [0, 1, 2, 3, 4, 5, 6]);
+    for (const d of RULE_DAYS) {
+      const b = Object.assign(document.createElement("button"), { type: "button", className: "tog", textContent: dayName(d, "short") });
+      b.dataset.noI18n = "";
+      b.setAttribute("aria-label", dayName(d, "long"));
+      b.setAttribute("aria-pressed", String(on().includes(d)));
+      b.addEventListener("click", () => {
+        const set = new Set(on());
+        if (!set.delete(d)) set.add(d);
+        if (!set.size) return toast("Keep at least one day");
+        r.days = [...set].sort();
+        b.setAttribute("aria-pressed", String(set.has(d)));
+        saveSettings();
+      });
+      days.append(b);
+    }
+    box.append(time("from", "From"), Object.assign(document.createElement("span"), { textContent: "to" }), time("to", "Until"), days);
+  } else if (r.when === "discord") {
+    if (!settings.discord?.on) box.append(Object.assign(document.createElement("span"), { className: "hint", textContent: "Needs the Discord link in Settings → Connected apps." }));
+  } else if (r.when === "live" || r.when === "recording") {
+    if (!settings.obs?.on) box.append(Object.assign(document.createElement("span"), { className: "hint", textContent: "Needs the OBS link in Settings → Connected apps." }));
+  } else {
+    const app = Object.assign(document.createElement("input"), { type: "text", value: r.app || "", placeholder: "e.g. valorant.exe", spellcheck: false, autocomplete: "off" });
+    app.setAttribute("list", "appList"); app.setAttribute("aria-label", "App");
+    app.addEventListener("change", () => { r.app = app.value.trim().toLowerCase(); app.value = r.app; saveSettings(); });
+    box.append(app);
+  }
+  return box;
+}
 async function renderRules() {
-  sceneNames = await engine.listScenes().catch(() => []);
+  const [names, devices] = await Promise.all([engine.listScenes().catch(() => []), engine.devices().catch(() => ({}))]);
+  sceneNames = names;
+  ruleDevices = [...new Set([...(devices.outputs || []), ...(devices.inputs || [])].filter((d) => d.type === "wdm").map((d) => d.name))].sort((x, y) => x.localeCompare(y));
   const listEl = $("#ruleList");
   listEl.textContent = "";
   const rules = settings.sceneRules || (settings.sceneRules = []);
-  const profiles = (settings.outputProfiles || []).map((p) => p.name);
-  $("#rulesEmpty").hidden = sceneNames.length > 0 || profiles.length > 0 || rules.length > 0;
-  $("#ruleHead").hidden = rules.length === 0;
+  const profileNames = (settings.outputProfiles || []).map((p) => p.name), macroNames = macros().map((m) => m.name);
+  $("#rulesEmpty").hidden = sceneNames.length > 0 || profileNames.length > 0 || macroNames.length > 0 || rules.length > 0;
   rules.forEach((r, idx) => {
-    const wrap = document.createElement("div");
-    wrap.className = "rule-wrap";
-    const row = document.createElement("div");
-    row.className = "rule";
-    const app = document.createElement("input");
-    app.type = "text"; app.value = r.app || ""; app.placeholder = "e.g. valorant.exe";
-    app.setAttribute("list", "appList"); app.setAttribute("aria-label", "App");
-    app.spellcheck = false; app.autocomplete = "off";
-    app.addEventListener("change", () => { r.app = app.value.trim().toLowerCase(); app.value = r.app; saveSettings(); });
-    const scene = document.createElement("select");
-    scene.setAttribute("aria-label", "Scene to load");
-    scene.appendChild(new Option("Keep the mix", ""));
-    for (const n of sceneNames) scene.appendChild(new Option(n, n));
-    if (r.scene && !sceneNames.includes(r.scene)) scene.appendChild(new Option(`${r.scene} (deleted)`, r.scene));
-    scene.value = r.scene || "";
-    scene.addEventListener("change", () => { r.scene = scene.value; saveSettings(); });
-    const restore = document.createElement("select");
-    restore.setAttribute("aria-label", "When the app closes");
-    restore.appendChild(new Option("Keep the scene", ""));
-    for (const n of sceneNames) restore.appendChild(new Option(`Load ${n}`, n));
-    restore.value = r.restore || "";
-    restore.addEventListener("change", () => { r.restore = restore.value; saveSettings(); });
-    const del = document.createElement("button");
-    del.type = "button"; del.className = "btn icon"; del.setAttribute("aria-label", "Remove rule");
-    del.innerHTML = `<svg viewBox="0 0 20 20" width="14" height="14" aria-hidden="true"><path d="M5 5l10 10M15 5L5 15" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>`;
-    del.addEventListener("click", () => { rules.splice(idx, 1); saveSettings(); renderRules(); });
-    row.append(app, scene, restore, del);
-    // Per-game extras: switch the outputs and the look while the app runs.
-    const extra = document.createElement("div");
-    extra.className = "rule-extra";
-    const outs = document.createElement("select");
-    outs.setAttribute("aria-label", "Output profile while it runs");
-    outs.appendChild(new Option("Keep my outputs", ""));
-    for (const n of profiles) outs.appendChild(new Option(`Outputs: ${n}`, n));
-    if (r.outputs && !profiles.includes(r.outputs)) outs.appendChild(new Option(`Outputs: ${r.outputs} (deleted)`, r.outputs));
-    outs.value = r.outputs || "";
-    outs.addEventListener("change", () => { r.outputs = outs.value; saveSettings(); });
-    const theme = document.createElement("select");
-    theme.setAttribute("aria-label", "Theme while it runs");
-    theme.appendChild(new Option("Keep my theme", ""));
-    for (const [id, name] of THEMES) theme.appendChild(new Option(`Theme: ${name}`, id));
-    theme.value = RETIRED[r.theme] || r.theme || "";
+    const wrap = Object.assign(document.createElement("div"), { className: "rule-wrap" });
+    wrap.setAttribute("role", "group");
+    wrap.setAttribute("aria-label", `Rule ${idx + 1}`);
+    const row = Object.assign(document.createElement("div"), { className: "rule rule-when" });
+    const when = ruleSelect(r, "when", "When", RULE_WHEN);
+    let what = ruleWhat(r);
+    when.addEventListener("change", () => { const next = ruleWhat(r); what.replaceWith(next); what = next; saveSettings(); });
+    row.append(when, what, removeButton("Remove rule", () => { rules.splice(idx, 1); saveSettings(); renderRules(); }));
+    const part = (label, ...boxes) => {
+      const line = Object.assign(document.createElement("div"), { className: "rule-part" });
+      const grid = Object.assign(document.createElement("div"), { className: "rule-boxes" });
+      grid.append(...boxes);
+      line.append(Object.assign(document.createElement("span"), { textContent: label }), grid);
+      return line;
+    };
+    const theme = ruleSelect({ theme: RETIRED[r.theme] || r.theme || "" }, "theme", "Theme while it lasts", [["", "Keep my theme"], ...THEMES.map(([id, name]) => [id, `Theme: ${name}`])]);
     theme.addEventListener("change", () => { r.theme = theme.value; saveSettings(); });
-    extra.append(Object.assign(document.createElement("span"), { textContent: "And while it runs" }), outs, theme, document.createElement("span"));
     // Keep NVIDIA's mic clean-up off the GPU while a heavy game runs, before it can fall behind.
-    const micRow = document.createElement("div");
-    micRow.className = "rule-extra";
     const mic = document.createElement("select");
     mic.setAttribute("aria-label", "Mic clean-up while it runs");
     mic.append(new Option("Mic clean-up as usual", ""), new Option("Mic clean-up: keep it off the GPU", "cpu"));
     mic.value = r.micCpu ? "cpu" : "";
     mic.title = "Noise removal uses CPU · RNNoise and NVIDIA's echo removal pauses while the app runs, so a heavy game can't make your voice robotic";
     mic.addEventListener("change", () => { r.micCpu = mic.value === "cpu"; saveSettings(); });
-    micRow.append(document.createElement("span"), mic, document.createElement("span"), document.createElement("span"));
-    wrap.append(row, extra, micRow);
+    const runs = (none) => [["", none], ...macroNames.map((n) => [n, `Run: ${n}`])];
+    wrap.append(row,
+      part("Then", ruleSelect(r, "scene", "Scene to load", [["", "Keep the mix"], ...sceneNames.map((n) => [n, n])]),
+        ruleSelect(r, "outputs", "Output profile while it lasts", [["", "Keep my outputs"], ...profileNames.map((n) => [n, `Outputs: ${n}`])]),
+        theme, mic, ruleSelect(r, "macro", "Macro to run", runs("No macro"))),
+      part("When it ends", ruleSelect(r, "restore", "Scene to load when it ends", [["", "Keep the scene"], ...sceneNames.map((n) => [n, `Load ${n}`])]),
+        ruleSelect(r, "endMacro", "Macro to run when it ends", runs("No macro"))));
     listEl.appendChild(wrap);
   });
 }
 $("#addRule").addEventListener("click", async () => {
   settings.sceneRules = settings.sceneRules || [];
-  settings.sceneRules.push({ app: "", scene: sceneNames[0] || "", restore: "", outputs: "", theme: "" });
+  settings.sceneRules.push({ when: "", app: "", scene: sceneNames[0] || "", restore: "", outputs: "", theme: "" });
   await renderRules();
-  const inputs = document.querySelectorAll("#ruleList input");
-  inputs[inputs.length - 1].focus();
+  [...document.querySelectorAll("#ruleList .rule-when select")].pop()?.focus();
 });

@@ -917,6 +917,8 @@ struct WorkerKey {
     output: bool,
     cpu: bool,
     rider: crate::voice::RiderConfig,
+    /// Hum removal and de-esser (micdsp.rs).
+    dsp: crate::micdsp::Config,
 }
 
 struct Worker {
@@ -976,10 +978,11 @@ impl Worker {
             .spawn({
                 let cpu = key.cpu;
                 let rider = key.rider.clone();
+                let dsp = crate::micdsp::MicDsp::new(&key.dsp, key.rate);
                 let (aec, aec_cpu) = (key.aec, key.aec_cpu);
                 move || {
                     work(
-                        lane, nvfx, aec, aec_cpu, frame, stereo, strength, stop2, cpu, rider,
+                        lane, nvfx, aec, aec_cpu, frame, stereo, strength, stop2, cpu, rider, dsp,
                     )
                 }
             })
@@ -1020,6 +1023,7 @@ fn work(
     stop: Arc<AtomicBool>,
     cpu: bool,
     rider_cfg: crate::voice::RiderConfig,
+    mut dsp: crate::micdsp::MicDsp,
 ) {
     sys::raise_priority();
     let l = &shared().lanes[lane];
@@ -1073,6 +1077,7 @@ fn work(
         }
         to_mono(&left, &right, &mut power, &mut inb);
         mid.copy_from_slice(&inb);
+        dsp.hum(&mut mid);
         if aec || aec_cpu {
             // Keep the speakers' sound roughly in step with the mic: drop what piled up.
             while l.refq.len() > 4 * frame {
@@ -1103,6 +1108,7 @@ fn work(
             l.rider_gain
                 .store(rider.gain_db().to_bits(), Ordering::Relaxed);
         }
+        dsp.deess(&mut mid);
         crate::pluginhost::process(lane, &mut mid, false);
         let aligned_raw = if cpu_voice.is_some() {
             &raw_delayed
@@ -1338,6 +1344,7 @@ struct Chain {
     plugins: Vec<Value>,
     cpu: bool,
     rider: crate::voice::RiderConfig,
+    dsp: crate::micdsp::Config,
 }
 
 fn strip_index(target: &str) -> Option<usize> {
@@ -1418,6 +1425,7 @@ fn chains(m: &Value) -> Vec<Chain> {
                 plugins: c["plugins"].as_array().cloned().unwrap_or_default(),
                 cpu: c["engine"] == "cpu",
                 rider: crate::voice::RiderConfig::from_json(&c["rider"]),
+                dsp: crate::micdsp::Config::from_json(c),
             }
         })
         .collect()
@@ -1512,7 +1520,7 @@ pub fn api_state(app: &AppHandle) -> Value {
     let c = cfg(app);
     let mut out = serde_json::Map::new();
     for ch in &c.chains {
-        let set = ch.on || ch.aec || ch.rider.on || !ch.plugins.is_empty();
+        let set = ch.on || ch.aec || ch.rider.on || ch.dsp.on() || !ch.plugins.is_empty();
         if set {
             // The noise removal engine too, for the Stream Deck's engine key.
             let engine = (ch.on && !ch.stereo).then_some(if ch.cpu { "cpu" } else { "nvidia" });
@@ -1544,7 +1552,7 @@ pub fn toggle(app: &AppHandle, target: &str) -> Result<bool, String> {
         .chains
         .iter()
         .filter(|ch| target.is_empty() || ch.target == target)
-        .filter(|ch| ch.on || ch.aec || ch.rider.on || !ch.plugins.is_empty())
+        .filter(|ch| ch.on || ch.aec || ch.rider.on || ch.dsp.on() || !ch.plugins.is_empty())
         .collect();
     if hit.is_empty() {
         show_osd_text(app, "Mic clean-up", "Not set up", false, "mic");
@@ -2183,6 +2191,12 @@ pub fn spawn(app: AppHandle) {
                 }
                 let mut rider_cfg = ch.rider.clone();
                 rider_cfg.on &= !stereo && rate == RATE;
+                // Plain filters: they work at any rate.
+                let dsp = if stereo {
+                    Default::default()
+                } else {
+                    ch.dsp.clone()
+                };
                 if !stereo
                     && rate != RATE
                     && ((ch.on && ch.cpu) || ch.rider.on || (ch.aec && ch.aec_cpu))
@@ -2223,7 +2237,7 @@ pub fn spawn(app: AppHandle) {
                     && channel != usize::MAX
                     && callback_ok
                     && vm_up
-                    && (nv_ok || aec_ok || aec_cpu_ok || cpu_ok || rider_cfg.on || plugins_on > 0);
+                    && (nv_ok || aec_ok || aec_cpu_ok || cpu_ok || rider_cfg.on || dsp.on() || plugins_on > 0);
 
                 // (Re)start the worker for this chain.
                 let key = WorkerKey {
@@ -2236,6 +2250,7 @@ pub fn spawn(app: AppHandle) {
                     output,
                     cpu: cpu_ok,
                     rider: rider_cfg,
+                    dsp,
                 };
                 if !need {
                     workers[lane] = None;
@@ -2314,6 +2329,7 @@ pub fn spawn(app: AppHandle) {
                 if key.rider.on {
                     what.push("automatic mic level riding".into());
                 }
+                what.extend(key.dsp.words());
                 let mut gpu_warning = None;
                 let mut gpu_serious = false;
                 // A mic with only NVIDIA effects isn't running while they're paused, but still

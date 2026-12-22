@@ -345,6 +345,7 @@ async function init() {
     // only catches anything missed while the window was being made.
     engine.onMicFxStatus(applyMicFxStatus).catch(() => {});
     setInterval(pollInputEffects, 15000);
+    engine.onMacros(paintMacros).catch(() => {});
     engine.obsStatus().then(applyObs).catch(() => {});
     engine.onObsStatus(applyObs).catch(() => {});
     engine.twitchStatus().then(applyTwitch).catch(() => {});

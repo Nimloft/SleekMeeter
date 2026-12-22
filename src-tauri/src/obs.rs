@@ -5,10 +5,12 @@
 //!   start or end Be right back);
 //! - when you go live or the stream ends, do the same;
 //! - show a LIVE marker in the mixer;
-//! - know when OBS records, so music can be kept off the stream (watch.rs).
+//! - know when OBS records, so music can be kept off the stream (watch.rs);
+//! - on your command only (the OBS window, a shortcut, a macro, the phone, the Stream Deck):
+//!   switch scene, start and stop the stream, recording and replay buffer.
 //!
 //! Streaming to Twitch from OBS is covered by this: OBS tells us when the stream starts and
-//! stops. Sleekmeeter never changes anything in OBS.
+//! stops.
 //!
 //! OBS: Tools → WebSocket Server Settings → Enable (the default port is 4455).
 
@@ -34,7 +36,7 @@ const RETRY: Duration = Duration::from_secs(3);
 static STATUS: Mutex<Value> = Mutex::new(Value::Null);
 
 fn idle(message: &str) -> Value {
-    json!({ "connected": false, "live": false, "recording": false, "scene": null, "scenes": [], "message": message })
+    json!({ "connected": false, "live": false, "recording": false, "replay": null, "scene": null, "scenes": [], "message": message })
 }
 
 /// What the mixer shows about OBS right now.
@@ -138,6 +140,105 @@ fn request(ws: &mut Ws, kind: &str, id: &str) -> Result<(), String> {
     let msg = json!({ "op": 6, "d": { "requestType": kind, "requestId": id } });
     ws.send(Message::Text(msg.to_string()))
         .map_err(|e| e.to_string())
+}
+
+/// One request and its answer, on a connection of its own.
+fn ask(ws: &mut Ws, kind: &str, data: Value) -> Result<Value, String> {
+    let msg = json!({ "op": 6, "d": { "requestType": kind, "requestId": "do", "requestData": data } });
+    ws.send(Message::Text(msg.to_string()))
+        .map_err(|e| e.to_string())?;
+    let until = Instant::now() + Duration::from_secs(6);
+    while let Some(m) = read_json(ws, until.saturating_duration_since(Instant::now()))? {
+        if m["op"] == 7 && m["d"]["requestId"] == "do" {
+            let s = &m["d"]["requestStatus"];
+            if s["result"] == true {
+                return Ok(m["d"]["responseData"].clone());
+            }
+            return Err(refusal(
+                s["code"].as_u64().unwrap_or(0),
+                s["comment"].as_str().unwrap_or(""),
+            ));
+        }
+        if Instant::now() >= until {
+            break;
+        }
+    }
+    Err("OBS didn't answer".into())
+}
+
+/// Why OBS turned a request down (its RequestStatus codes), in words.
+fn refusal(code: u64, comment: &str) -> String {
+    match code {
+        500 => "OBS is already doing that".into(),
+        501 => "OBS isn't doing that right now".into(),
+        600 => "OBS doesn't have that scene any more".into(),
+        604 => "Switch on the replay buffer in OBS first (Settings → Output → Replay Buffer)".into(),
+        _ if !comment.is_empty() => format!("OBS: {comment}"),
+        _ => format!("OBS refused (code {code})"),
+    }
+}
+
+/// The request for an action, and what the overlay says when it worked.
+/// `how` is "start", "stop", "save" or "" to switch between on and off.
+fn request_for(what: &str, target: &str) -> Result<(&'static str, Value, &'static str), String> {
+    Ok(match (what, target) {
+        ("obsscene", "") => return Err("Choose an OBS scene".into()),
+        ("obsscene", name) => (
+            "SetCurrentProgramScene",
+            json!({ "sceneName": name }),
+            "",
+        ),
+        ("obsstream", "start") => ("StartStream", json!({}), "Going live"),
+        ("obsstream", "stop") => ("StopStream", json!({}), "Stream ended"),
+        ("obsstream", "") => ("ToggleStream", json!({}), "Stream switched"),
+        ("obsrecord", "start") => ("StartRecord", json!({}), "Recording"),
+        ("obsrecord", "stop") => ("StopRecord", json!({}), "Recording stopped"),
+        ("obsrecord", "") => ("ToggleRecord", json!({}), "Recording switched"),
+        ("obsreplay", "" | "save") => ("SaveReplayBuffer", json!({}), "Replay saved"),
+        ("obsreplay", "start") => ("StartReplayBuffer", json!({}), "Replay buffer on"),
+        ("obsreplay", "stop") => ("StopReplayBuffer", json!({}), "Replay buffer off"),
+        _ => return Err("OBS can't do that from here".into()),
+    })
+}
+
+/// Tell OBS to do something and wait for its answer.
+pub fn control(app: &AppHandle, what: &str, target: &str) -> Result<(), String> {
+    let (kind, data, done) = request_for(what, target)?;
+    let c = cfg(app);
+    if !c.on {
+        return Err("Switch on the OBS link in Settings → Connected apps first".into());
+    }
+    let mut ws = connect(&c)?;
+    let answer = ask(&mut ws, kind, data)?;
+    let _ = ws.close(None);
+    // A switch says which way it went.
+    let text = match (kind, answer["outputActive"].as_bool()) {
+        ("ToggleStream", Some(true)) => "Going live",
+        ("ToggleStream", Some(false)) => "Stream ended",
+        ("ToggleRecord", Some(true)) => "Recording",
+        ("ToggleRecord", Some(false)) => "Recording stopped",
+        _ => done,
+    };
+    log_info!("OBS: {kind} {target:?}");
+    if what == "obsscene" {
+        crate::show_osd_own_text(app, "OBS", target, true, "scene", false, true);
+    } else {
+        crate::show_osd_text(app, "OBS", text, true, "stream");
+    }
+    Ok(())
+}
+
+/// The same from a shortcut or key: connecting can take a moment, so it isn't waited for.
+pub fn control_soon(app: &AppHandle, what: &str, target: &str) -> Result<(), String> {
+    request_for(what, target)?;
+    let (app, what, target) = (app.clone(), what.to_string(), target.to_string());
+    std::thread::spawn(move || {
+        if let Err(e) = control(&app, &what, &target) {
+            log_warn!("{e}");
+            crate::show_osd_alert(&app, "OBS", &e, "stream");
+        }
+    });
+    Ok(())
 }
 
 fn read_batch(ws: &mut Ws, requests: Vec<Value>) -> Result<Vec<Value>, String> {
@@ -392,12 +493,14 @@ struct Obs {
     scene: Option<String>,
     live: bool,
     recording: bool,
+    /// The replay buffer: None when OBS has it switched off in its settings.
+    replay: Option<bool>,
 }
 
 fn publish_state(app: &AppHandle, o: &Obs) {
     publish(
         app,
-        json!({ "connected": true, "live": o.live, "recording": o.recording, "scene": o.scene, "scenes": o.scenes,
+        json!({ "connected": true, "live": o.live, "recording": o.recording, "replay": o.replay, "scene": o.scene, "scenes": o.scenes,
                 "message": if o.live { "Connected to OBS, live" } else { "Connected to OBS" } }),
     );
 }
@@ -478,6 +581,7 @@ fn session(app: &AppHandle, c: &Cfg) -> Result<(), String> {
     request(&mut ws, "GetSceneList", "scenes")?;
     request(&mut ws, "GetStreamStatus", "stream")?;
     request(&mut ws, "GetRecordStatus", "record")?;
+    request(&mut ws, "GetReplayBufferStatus", "replay")?;
     publish_state(app, &o);
     loop {
         if cfg(app) != *c {
@@ -506,6 +610,8 @@ fn session(app: &AppHandle, c: &Cfg) -> Result<(), String> {
                     }
                     Some("stream") => o.live = d["outputActive"].as_bool().unwrap_or(false),
                     Some("record") => o.recording = d["outputActive"].as_bool().unwrap_or(false),
+                    // OBS answers with an error while the replay buffer is off in its settings.
+                    Some("replay") => o.replay = d["outputActive"].as_bool(),
                     _ => continue,
                 }
                 publish_state(app, &o);
@@ -535,6 +641,10 @@ fn session(app: &AppHandle, c: &Cfg) -> Result<(), String> {
                             log_info!("OBS: recording {}", if rec { "started" } else { "stopped" });
                             publish_state(app, &o);
                         }
+                    }
+                    Some("ReplayBufferStateChanged") => {
+                        o.replay = d["outputActive"].as_bool();
+                        publish_state(app, &o);
                     }
                     Some("SceneListChanged")
                     | Some("SceneCreated")
@@ -622,6 +732,19 @@ pub fn spawn(app: AppHandle) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn actions_become_obs_requests() {
+        let (kind, data, _) = request_for("obsscene", "Just chatting").unwrap();
+        assert_eq!(kind, "SetCurrentProgramScene");
+        assert_eq!(data["sceneName"], "Just chatting");
+        assert_eq!(request_for("obsstream", "").unwrap().0, "ToggleStream");
+        assert_eq!(request_for("obsreplay", "").unwrap().0, "SaveReplayBuffer");
+        assert!(request_for("obsscene", "").is_err());
+        assert!(request_for("obsstream", "now").is_err());
+        assert!(refusal(604, "").contains("replay buffer"));
+        assert_eq!(refusal(999, "why"), "OBS: why");
+    }
 
     #[test]
     fn retries_slow_down_to_a_minute() {
