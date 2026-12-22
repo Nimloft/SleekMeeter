@@ -1,61 +1,76 @@
 # Changelog
 
 ## 0.24.0
-Everything since 0.23.0. All of Sleekmeeter now speaks your language, there are eight new themes, 5.1 and 7.1 sound gets its own meters and an automatic up mix, and the mixer shows what changes each channel's sound. Sleekmeeter is now published by Nimloft. It comes with Stream Deck plugin 0.24.1.0, and you need to place your Sleekmeeter keys and dials again after installing it.
+Everything since 0.23.0. All of Sleekmeeter now speaks your language, there are eight new themes, 5.1 and 7.1 sound gets its own meters and an automatic up mix, the mixer shows what changes each channel's sound, and you can add your own VST3 plugin folders. Sleekmeeter is now published by Nimloft. It comes with Stream Deck plugin 0.24.1.0, and you need to place your Sleekmeeter keys and dials again after installing it.
 
 **Your language**
-- **Everything is translated:** in German, French, Spanish, Portuguese (Brazil) and Japanese, the tools, the in-app help, messages, errors and the volume overlay are now translated, not just Settings. Pick your language in **Settings → System & backup → Language**.
-- **Your names stay as you typed them:** channels, scenes, profiles, sounds and other names you chose are no longer translated when they match a word Sleekmeeter knows.
-- **Labels fit:** long translated labels no longer spill out of buttons or get cut short.
+- **Everything is translated:** in German, French, Spanish, Portuguese (Brazil) and Japanese, the tools are now translated too: Mic Chain, Mic coach, Scenes, Apps, Audio Flow, Check my setup, Crackle doctor and the rest, along with the help text in Settings and the tools. So are the messages Sleekmeeter shows: the **Go-live check**, the mic's status in **Settings → Microphone**, GPU warnings, update messages, errors and the volume overlay. Before, only Settings was translated. Pick your language in **Settings → System & backup → Language**.
+- **Your names stay as you typed them:** Sleekmeeter used to translate any name that matched a word it knows, so a channel called "Desktop" showed as "Bureau" in French. Names you chose now show exactly as typed everywhere: channels and devices, scenes, output profiles, soundboard sounds and tabs, fader groups, VBAN remotes and commands, Twitch rewards, plugins, OBS scenes and templates. Names from Windows or Discord stay as they are too, such as app names, your Discord voice channel and the people talking. Sleekmeeter's own names, such as **Virtual output 3** or **System sounds**, are still translated.
+- **Discord in your language:** "Voice:", "Muted", "Deafened", "Talking:" and "You" in Discord's status line, the tray panel and the volume overlay are now translated.
+- **Labels fit:** long translated labels no longer spill out of buttons or get cut short. Buttons in **Settings → Tools** grow to fit a label over two lines, channel names shrink to fit instead of ending in "…", the Settings categories stay inside their buttons in a short window, and long labels in **Voicemeeter options** no longer run into the box beside them.
+- Hardware inputs with no name of their own now show as **Hardware input 1**, **Hardware input 2** and so on in your language, and output mode names such as **TV mix** and **Rear only** are translated.
 
 **Themes**
-- **Eight new themes:** **Holo**, **Snowfall**, **Lacquer**, **Glitch**, **Ceramic**, **Sakura**, **Bricks** and **Clay**, for 21 in all.
-- **Halo, Overclock and Outrun retired:** if you used one, Sleekmeeter moves you to the closest theme (Holo, Glitch or Neon) and tells you once.
-- **Random theme on start:** **Theme on start** in **Settings → Appearance & layout → Appearance** can pick a random theme each time, from all of them or those you tick. **Surprise me** switches straight away.
-- **Easier to read:** text, icons, switches and buttons were checked in every theme, including while you point at them or press them.
+- **Eight new themes,** for 21 in all, in **Settings → Appearance & layout → Appearance**. The mixer, mini mode, the tray panel and the volume overlay all follow them, and their motion follows **Theme motion**. **Holo:** pearl-black cards with a rainbow foil edge and pearly chrome fader caps. **Snowfall:** a snowy winter night with knitted bands, fairy lights and falling snow. **Lacquer:** candy show-car paint with metal flake, chrome keys and chrome fader caps. **Glitch:** a corrupted signal with scanlines and magenta and cyan colour-split edges. **Ceramic:** glossy white porcelain with each channel's colour as a glaze. **Sakura:** spring blossom with an ink cherry branch and drifting petals. **Bricks:** glossy toy building bricks with studs on top. **Clay:** hand-pressed claymation slabs with fingerprints and clay-ball fader caps.
+- **Halo, Overclock and Outrun retired:** they were too close to Holo, Glitch and Neon. If you used one, Sleekmeeter switches you to the closest theme (Halo to Holo, Overclock to Glitch, Outrun to Neon) and tells you once, with a **Choose a theme** button.
+- **Random theme on start:** **Theme on start** can pick **A random theme** each time Sleekmeeter starts, or **A random one of those I tick**. It never picks the same one twice in a row. **Surprise me**, under the themes, switches to a random one straight away.
+- **Easier to read:** text, icons, switches and buttons were checked in every theme, in every dialog, Settings section, menu, the tray panel and the volume overlay, including while you point at them, select them with the keyboard or press them. Anything too faint was fixed. For example, main buttons such as **Got it** no longer turn pale when you point at them in Clay, Riso, Aero and Bricks, and off switches can now be seen in the light themes.
+- **Small windows:** at the smallest window size, **Mono** and **Mute** no longer hang out of the bottom of a channel, and the Settings sections stay on one line in every theme.
+- **Lighter themes:** Transit's little train is about 8 times less work with **Full** motion, and Abyss's drifting specks cost about a third less.
 
-**Surround sound and output modes**
-- **Every channel's meter:** the **Sound** tab of a virtual input or an output shows a meter for each of its 8 channels. To see them on the mixer too, tick **Show every channel in the meters of virtual inputs and outputs** in **Settings → Appearance & layout → Mixer layout**.
-- **Auto upmix:** on Banana and Potato, an output can up mix stereo and play 5.1 and 7.1 as they are, by itself. Turn it on under **Bus mode** in the output's **Sound** tab.
-- **Bus modes from anywhere:** switch auto upmix or an output's bus mode from a shortcut, MIDI, Twitch chat, your phone or the Stream Deck. Scenes keep both. Banana and Potato only.
-- **Bus mode on the mixer:** an output shows its bus mode when it isn't **Normal**, and what auto upmix is playing right now. **Left only** and **Right only** can now be picked too.
+**Surround sound and bus modes**
+- **Every channel's meter:** the **Sound** tab of a virtual input or an output now starts with **Channels**, a meter for each of its 8 channels (**L**, **R**, **C**, **LFE**, **SL**, **SR**, **BL** and **BR**). Point at one for the speaker's full name. If only **L** and **R** light up on an input, set that input's Windows playback device to 5.1 or 7.1 speakers.
+- **Every channel in the mixer:** tick **Show every channel in the meters of virtual inputs and outputs** in **Settings → Appearance & layout → Mixer layout** to see all 8 channels on the mixer itself. The meters get a little wider but the channel strips stay the same width. Hardware inputs, mini mode and the tray panel keep left and right. It's off by default.
+- **Auto upmix:** on Banana and Potato, an output can switch its bus mode by itself. In its **Sound** tab, under **Bus mode**, tick **Switch automatically: up mix stereo, play 5.1 and 7.1 as they are** and pick the virtual input to **Watch**. Stereo and 2.1 get Voicemeeter's up mix (**Up mix 4.1 (no center)** by default, or **Up mix 2.1** or **Up mix 6.1**), and 5.1 and 7.1 play as they are (**Normal**). Once a film's center or surround channels have played, the output stays on **Normal** until the sound stops for about 5 seconds, so a 4.1 film doesn't flip back and forth during dialogue. After that, 8 seconds of stereo brings the up mix back, as do 10 minutes of stereo without a pause. If you pick another mode yourself, it stays until you pick **Normal** again. It works for one output at a time and keeps working while Sleekmeeter is in the tray.
+- **Bus mode on the mixer:** an output now shows its bus mode under **Mono** and **EQ** when it isn't **Normal**, such as **Up mix 4.1**, and with auto upmix on, what it's playing right now, such as **Auto: Up mix 4.1**. Click it to open the output's **Sound** tab.
+- **Bus modes from anywhere:** new **Auto upmix on or off** and **Switch an output's bus mode** actions work from shortcuts, MIDI, Twitch chat commands and channel point rewards, and Sleekmeeter Remote. A second press of a bus mode puts the output back to **Normal**, and the volume overlay shows the mode. Banana and Potato only.
+- **Scenes keep bus modes:** saving a scene now includes each output's bus mode and your auto upmix settings, and loading it puts them back, so a "Movie night" scene can switch your speakers to 5.1 in one go. The scene preview says when they'll change. With **Save selected controls only**, tick **Bus modes and auto upmix**.
+- **Bus mode on your phone:** each output on the Sleekmeeter Remote page has a bus mode picker, with **Auto upmix** at the top.
+- **Left only** and **Right only** can now be picked as an output's mode.
 
 **The mixer**
-- **See what changes the sound:** small tags under a channel's name show what's switched on, such as **Comp**, **Gate**, **Limiter**, **EQ**, **Clean-up**, **VST** and **Limit**. Point at one for details, or click it to go to its setting. You can hide them in **Settings → Appearance & layout → Mixer layout**.
-- **Potato's advanced settings:** the **Comp** and **Gate** tags follow the compressor ratio and gate threshold, and the sliders show **PRG** when those differ from the knobs.
-- **VAIO on the mixer:** hardware inputs and outputs with Voicemeeter's VAIO extension switched on now say so.
-- **About card:** click the Sleekmeeter logo for the versions, **What's new** and **Check for updates**.
+- **See what changes the sound:** small tags under each channel's name show everything that changes how it sounds: Voicemeeter's **Comp**, **Gate**, **Limiter**, **EQ**, **Denoiser** and **Voice modeler**, and Sleekmeeter's **Clean-up**, **Echo removal**, **Level rider**, **VST** plugins, EQ preset (such as **Footsteps**), **Steadier** or **Night mode** and volume **Limit**. Point at a tag for details, or click it to go to where it's set. If there are too many to fit, the last one says how many more, such as **+2**. To hide them, untick the option in **Settings → Appearance & layout → Mixer layout**.
+- **Potato's advanced compressor and gate:** the **Comp** and **Gate** tags follow the compressor ratio and gate threshold set in Voicemeeter's own dialogs, even when the knobs read zero. When they differ from the knob, the slider shows **PRG**, as Potato does, and the **Sound** tab says the actual ratio or threshold and that moving the slider will replace it. Ratios show at most two decimal places, such as **3.03:1**.
+- **Input limiter precision:** the limiter slider now moves in 0.1 dB steps, so a limit of +2.7 dB no longer shows as +2.5 dB.
+- **VAIO on the mixer:** a hardware input with Voicemeeter's VAIO extension switched on shows **VAIO** in its device line, and an input that only works through VAIO shows **VAIO Virtual input** instead of **No device**. Hardware outputs show it too, such as **A3 VAIO**.
+- **About card:** click the Sleekmeeter logo for the Sleekmeeter version, your Voicemeeter edition and version, the build ID (click it to copy), links to the website and Nimloft, and **What's new** and **Check for updates**.
 
 **Voicemeeter's window and drivers**
-- **Out of the way:** the setup guide offers to hide Voicemeeter's own window, and **Settings → System & backup → Startup** can lock it while Sleekmeeter runs.
-- **A Sleekmeeter button in Voicemeeter:** Voicemeeter Potato 3.1.2.9 or newer gets a **Sleekmeeter** button under **Menu** that brings the mixer forward.
-- **Driver check:** a new tool in **⋯ → Audio troubleshooting** lists every VB-Audio driver on your PC, its version and whether it works.
-- **Voicemeeter Potato 3.1.3.4:** Sleekmeeter has been tested with it.
+- **Out of the way:** the setup guide's **How you use it** step offers to hide Voicemeeter's own window, ticked by default. **⋯ → Show Voicemeeter window** brings it back.
+- **Lock Voicemeeter's window:** a new option in **Settings → System & backup → Startup** locks Voicemeeter's own window while Sleekmeeter runs, so nothing there gets changed by accident. It's unlocked again when Sleekmeeter quits.
+- **A Sleekmeeter button in Voicemeeter:** on Voicemeeter Potato 3.1.2.9 or newer, Voicemeeter's window gets a **Sleekmeeter** button under **Menu** that brings the mixer forward. It goes away when Sleekmeeter closes, and you can turn it off in **Settings → System & backup → Startup**.
+- **Driver check:** a new tool in **⋯ → Audio troubleshooting** and **Settings → Tools** lists every VB-Audio driver on your PC in plain words: its version and date, whether Windows runs it and how many sound devices it gives Windows. A driver turned off in Device Manager, one with a problem, or a Voicemeeter driver older than the one Voicemeeter's installer carries is flagged, with what to do. **Copy report** copies the list, and **Check my setup** has a new **VB-Audio drivers** line.
+- **Voicemeeter Potato 3.1.3.4:** Sleekmeeter has been tested with it, so **Check my setup** no longer calls it newer than the tested version.
 
 **VST3 plugins**
-- **Your own plugin folders:** add them in **Settings → Microphone → Clean-up and plugins** with **Add a folder…**. **Rescan plugins** refreshes the list.
-- **More reliable scans:** each plugin gets its own time limit. One that crashes or gets stuck is skipped and the scan carries on, without touching the effects on your mic.
+- **Your own plugin folders:** under **Settings → Microphone → Clean-up and plugins → Plugin folders**, choose **Add a folder…** to have **Add a plugin…** search it alongside the standard VST3 folders, up to six levels deep. Mic chain presets and setup imports look there too. Sleekmeeter supports VST3 effects (`.vst3`) only.
+- **Rescan plugins** refreshes the list on demand, and **Add a plugin…** now scans each time it opens. The picker says how many effects it found.
+- **More reliable scans:** scans now run separately from the effects on your mic, so a scan can no longer disturb them. Each plugin gets its own time limit, and one that crashes or gets stuck is skipped while the scan carries on. The picker says how many files were skipped, and the log names them. Before, a large collection could run out of time, and the scan could stop after a different number of effects each time.
+- **Clearer messages:** a scan error is now shown instead of a second message saying no effects were found, and if nothing is found the message stays up longer and suggests adding your plugin folder.
 
 **Settings and tools**
-- **Tools open over Settings:** close a tool you opened from Settings and you're back where you were.
-- **Clearer messages:** notifications now appear above Settings and other dialogs.
-- **Support Sleekmeeter:** if it's useful to you, there's a Ko-fi link in **Settings → System & backup → About**.
+- **Tools open over Settings:** a tool you open from Settings, such as **Output profiles…** or one on the **Tools** page, now opens on top of it. Close the tool and you're back on the same page, scrolled to the same place.
+- **Messages appear above Settings:** notifications now show above Settings and other open windows instead of behind them.
+- **Hold to hear it without** in **Settings → Microphone** now lights up while you hold it, in each theme's own colours.
+- **Support Sleekmeeter:** Sleekmeeter is free. If it's useful to you, you can support it on Ko-fi from **Settings → System & backup → About** or the **Donate** line in the About card.
 
 **Fixes**
-- Fixed: the sound on an output with an **EQ preset**, **Steadier volume** or a **Volume limit** could cut out every 3 seconds.
-- Fixed: with CPU noise removal on and Voicemeeter not running at 48 kHz, mic clean-up could drop in and out about once a second.
-- Fixed: closing Voicemeeter with mic clean-up on could leave it waiting for Sleekmeeter.
-- Fixed: **Check my setup** reported ASIO devices as missing.
-- Fixed: with a channel's settings open, the last channels stayed hidden behind the panel.
-- Fixed: a deleted scene's name stayed at the top of the window.
+- Fixed: with an **EQ preset**, **Steadier volume** or a **Volume limit** on an output, and nothing on an input using Voicemeeter's audio insert, the sound on that output cut out every 3 seconds.
+- Fixed: with CPU noise removal on and Voicemeeter running at a rate other than 48 kHz (such as 44.1 kHz after a Bluetooth headset reconnects), mic clean-up could drop in and out about once a second for hours.
+- Fixed: closing Sleekmeeter with mic clean-up on could leave Voicemeeter waiting on a mic clean-up that was no longer there.
+- Fixed: **Check my setup** reported devices Voicemeeter uses through ASIO, such as **Focusrite USB ASIO**, as missing. It now says they're ASIO devices Voicemeeter uses directly.
+- Fixed: with a channel's settings open on the right, the last channels stayed hidden behind the panel. The mixer now leaves room beside it and scrolls the channel you open into view.
+- Fixed: a deleted scene's name stayed at the top of the window, and **Next scene** now starts again from the first scene.
+- **Fewer retries and a longer log:** if the server turns away the anonymous user count, Sleekmeeter waits until the next day instead of retrying every 10 minutes, and "Discord isn't running" is no longer written to the log every 10 seconds.
 
 **Updates from Nimloft**
-- Sleekmeeter's releases are now at github.com/Nimloft/SleekMeeter, and it checks there for updates. Windows now lists Nimloft as its publisher.
+- Sleekmeeter is now published by Nimloft. Its releases are at github.com/Nimloft/SleekMeeter and its test versions at github.com/Nimloft/SleekMeeter-beta, and Sleekmeeter checks there for updates. **See all changes** in What's new opens the changelog at the new address, and **Settings → Apps** in Windows lists Nimloft as the publisher.
+- Test versions now download from the beta page even when GitHub's API is unavailable, which could give a 404 before.
 
 **Stream Deck (plugin 0.24.1.0)**
-- **Place your keys again:** the plugin is now published by Nimloft under a new ID, so Stream Deck sees it as a new plugin and keys and dials from the old one show as missing. Install it from **Settings → Controls & remote → Stream Deck**, restart Stream Deck, then drag the Sleekmeeter actions onto your keys and set them up as before.
-- **Bus mode** key: switch auto upmix or an output's bus mode, and see what the output is playing right now. Banana and Potato only.
-- **Theme** key: can pick the new themes, or **Random theme**.
+- **Place your keys again:** the plugin is now published by Nimloft under a new ID, so Stream Deck sees it as a new plugin and keys and dials from the old one show as missing. Install it from **Settings → Controls & remote → Stream Deck**; Sleekmeeter offers it as an update and removes the old plugin. Restart Stream Deck to clear the old actions, then drag the Sleekmeeter actions onto your keys and set them up as before. The Stream Deck + starter profile uses the new plugin too.
+- **Bus mode** key: pick an **Output**, then under **When pressed** choose **Auto upmix on or off** or a bus mode. An auto upmix key shows what the output is playing right now, such as **AUTO · UP MIX 4.1**. A bus mode key lights up while the output is in that mode, and a second press puts it back to **Normal**. Banana and Potato only.
+- **Theme** key: can pick the eight new themes, or **Random theme**, which switches to a random one each press (from the themes ticked for **Theme on start**, if you ticked some).
 
 ## 0.24.0-beta.11
 - **Every channel in the mixer's meters:** to turn this on, tick **Show every channel in the meters of virtual inputs and outputs** under **Settings → Appearance & layout → Mixer layout**. The meter of each virtual input and each output then shows all 8 channels (L, R, C, LFE, SL, SR, BL, BR). This lets you check 5.1 and 7.1 sound without opening the channel's settings. These meters get a little wider, but the channel strips stay the same width. Hardware inputs, mini mode and the tray panel still show left and right only. The option is off by default, so the mixer keeps its usual left/right meters until you turn it on. Searching settings for "surround", "5.1" or "7.1" also finds it, and the option is translated into all five supported languages.
@@ -176,7 +191,7 @@ This test version translates the whole of Sleekmeeter, not just Settings, keeps 
 - **Everything in your language:** in German, French, Spanish, Portuguese (Brazil) and Japanese, the tools are now translated too: Mic Chain, Mic coach, Scenes, Apps, Audio Flow, Check my setup, Crackle doctor and the rest, along with the help text in Settings and the tools. So are the messages Sleekmeeter shows: the **Go-live check**, the mic's status in **Settings → Microphone**, GPU warnings, update messages, errors and the volume overlay. Before, only Settings was translated. Pick your language in **Settings → System & backup → Language**.
 - **Tools open over Settings:** a tool you open from Settings, such as **Output profiles…** or **Device fallbacks…**, or one from the **Tools** page, now opens on top of Settings. Close it and you're back where you were in Settings, on the same page and scrolled to the same place. Before, the tool replaced Settings and you had to find your way back.
 - **ASIO devices in Check my setup:** a device Voicemeeter uses through ASIO, such as **Focusrite USB ASIO**, was reported as one Windows doesn't list. ASIO drivers never appear in Windows' device list, because Voicemeeter talks to them directly, so this was a false alarm. The **Devices** line now says the device is an ASIO device that Voicemeeter uses directly, and only checks your Windows devices. Nothing needs changing when you use ASIO.
-- **EQ on an output no longer drops out every 3 seconds:** with an **EQ preset**, **Steadier volume** or a **Volume limit** on an output, and nothing on an input that needs Voicemeeter's audio insert, Sleekmeeter thought Voicemeeter had stopped sending audio. It left the insert and joined again every 3 seconds, so the sound on that output kept cutting out. It now stays in the insert. ([#5](https://github.com/minimalhandle/SleekMeeter/issues/5))
+- **EQ on an output no longer drops out every 3 seconds:** with an **EQ preset**, **Steadier volume** or a **Volume limit** on an output, and nothing on an input that needs Voicemeeter's audio insert, Sleekmeeter thought Voicemeeter had stopped sending audio. It left the insert and joined again every 3 seconds, so the sound on that output kept cutting out. It now stays in the insert. ([#5](https://github.com/Nimloft/SleekMeeter/issues/5))
 - **Voicemeeter Potato 3.1.3.3:** Sleekmeeter has been tested with Voicemeeter Potato 3.1.3.3, so **Check my setup** no longer calls it newer than the tested version.
 
 ## 0.23.0
