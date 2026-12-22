@@ -1,5 +1,62 @@
 # Changelog
 
+## 0.24.0
+Everything since 0.23.0. All of Sleekmeeter now speaks your language, there are eight new themes, 5.1 and 7.1 sound gets its own meters and an automatic up mix, and the mixer shows what changes each channel's sound. Sleekmeeter is now published by Nimloft. It comes with Stream Deck plugin 0.24.1.0, and you need to place your Sleekmeeter keys and dials again after installing it.
+
+**Your language**
+- **Everything is translated:** in German, French, Spanish, Portuguese (Brazil) and Japanese, the tools, the in-app help, messages, errors and the volume overlay are now translated, not just Settings. Pick your language in **Settings → System & backup → Language**.
+- **Your names stay as you typed them:** channels, scenes, profiles, sounds and other names you chose are no longer translated when they match a word Sleekmeeter knows.
+- **Labels fit:** long translated labels no longer spill out of buttons or get cut short.
+
+**Themes**
+- **Eight new themes:** **Holo**, **Snowfall**, **Lacquer**, **Glitch**, **Ceramic**, **Sakura**, **Bricks** and **Clay**, for 21 in all.
+- **Halo, Overclock and Outrun retired:** if you used one, Sleekmeeter moves you to the closest theme (Holo, Glitch or Neon) and tells you once.
+- **Random theme on start:** **Theme on start** in **Settings → Appearance & layout → Appearance** can pick a random theme each time, from all of them or those you tick. **Surprise me** switches straight away.
+- **Easier to read:** text, icons, switches and buttons were checked in every theme, including while you point at them or press them.
+
+**Surround sound and output modes**
+- **Every channel's meter:** the **Sound** tab of a virtual input or an output shows a meter for each of its 8 channels. To see them on the mixer too, tick **Show every channel in the meters of virtual inputs and outputs** in **Settings → Appearance & layout → Mixer layout**.
+- **Auto upmix:** on Banana and Potato, an output can up mix stereo and play 5.1 and 7.1 as they are, by itself. Turn it on under **Bus mode** in the output's **Sound** tab.
+- **Bus modes from anywhere:** switch auto upmix or an output's bus mode from a shortcut, MIDI, Twitch chat, your phone or the Stream Deck. Scenes keep both. Banana and Potato only.
+- **Bus mode on the mixer:** an output shows its bus mode when it isn't **Normal**, and what auto upmix is playing right now. **Left only** and **Right only** can now be picked too.
+
+**The mixer**
+- **See what changes the sound:** small tags under a channel's name show what's switched on, such as **Comp**, **Gate**, **Limiter**, **EQ**, **Clean-up**, **VST** and **Limit**. Point at one for details, or click it to go to its setting. You can hide them in **Settings → Appearance & layout → Mixer layout**.
+- **Potato's advanced settings:** the **Comp** and **Gate** tags follow the compressor ratio and gate threshold, and the sliders show **PRG** when those differ from the knobs.
+- **VAIO on the mixer:** hardware inputs and outputs with Voicemeeter's VAIO extension switched on now say so.
+- **About card:** click the Sleekmeeter logo for the versions, **What's new** and **Check for updates**.
+
+**Voicemeeter's window and drivers**
+- **Out of the way:** the setup guide offers to hide Voicemeeter's own window, and **Settings → System & backup → Startup** can lock it while Sleekmeeter runs.
+- **A Sleekmeeter button in Voicemeeter:** Voicemeeter Potato 3.1.2.9 or newer gets a **Sleekmeeter** button under **Menu** that brings the mixer forward.
+- **Driver check:** a new tool in **⋯ → Audio troubleshooting** lists every VB-Audio driver on your PC, its version and whether it works.
+- **Voicemeeter Potato 3.1.3.4:** Sleekmeeter has been tested with it.
+
+**VST3 plugins**
+- **Your own plugin folders:** add them in **Settings → Microphone → Clean-up and plugins** with **Add a folder…**. **Rescan plugins** refreshes the list.
+- **More reliable scans:** each plugin gets its own time limit. One that crashes or gets stuck is skipped and the scan carries on, without touching the effects on your mic.
+
+**Settings and tools**
+- **Tools open over Settings:** close a tool you opened from Settings and you're back where you were.
+- **Clearer messages:** notifications now appear above Settings and other dialogs.
+- **Support Sleekmeeter:** if it's useful to you, there's a Ko-fi link in **Settings → System & backup → About**.
+
+**Fixes**
+- Fixed: the sound on an output with an **EQ preset**, **Steadier volume** or a **Volume limit** could cut out every 3 seconds.
+- Fixed: with CPU noise removal on and Voicemeeter not running at 48 kHz, mic clean-up could drop in and out about once a second.
+- Fixed: closing Voicemeeter with mic clean-up on could leave it waiting for Sleekmeeter.
+- Fixed: **Check my setup** reported ASIO devices as missing.
+- Fixed: with a channel's settings open, the last channels stayed hidden behind the panel.
+- Fixed: a deleted scene's name stayed at the top of the window.
+
+**Updates from Nimloft**
+- Sleekmeeter's releases are now at github.com/Nimloft/SleekMeeter, and it checks there for updates. Windows now lists Nimloft as its publisher.
+
+**Stream Deck (plugin 0.24.1.0)**
+- **Place your keys again:** the plugin is now published by Nimloft under a new ID, so Stream Deck sees it as a new plugin and keys and dials from the old one show as missing. Install it from **Settings → Controls & remote → Stream Deck**, restart Stream Deck, then drag the Sleekmeeter actions onto your keys and set them up as before.
+- **Bus mode** key: switch auto upmix or an output's bus mode, and see what the output is playing right now. Banana and Potato only.
+- **Theme** key: can pick the new themes, or **Random theme**.
+
 ## 0.24.0-beta.11
 - **Every channel in the mixer's meters:** to turn this on, tick **Show every channel in the meters of virtual inputs and outputs** under **Settings → Appearance & layout → Mixer layout**. The meter of each virtual input and each output then shows all 8 channels (L, R, C, LFE, SL, SR, BL, BR). This lets you check 5.1 and 7.1 sound without opening the channel's settings. These meters get a little wider, but the channel strips stay the same width. Hardware inputs, mini mode and the tray panel still show left and right only. The option is off by default, so the mixer keeps its usual left/right meters until you turn it on. Searching settings for "surround", "5.1" or "7.1" also finds it, and the option is translated into all five supported languages.
 

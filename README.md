@@ -22,11 +22,12 @@ A modern face for Voicemeeter Standard, Banana and Potato. Voicemeeter keeps doi
 
 <img src="docs/screenshots/mini-themes.png" alt="The tray volume panel in the Neon, Bubblegum and Holo themes, side by side, with the mic clean-up status at the bottom" width="100%">
 
-## New in 0.24 (beta)
+## New in 0.24
 
 - **Everything in your language:** German, French, Spanish, Portuguese (Brazil) and Japanese now cover the tools, the in-app help, messages and the volume overlay, not just Settings. Names you type stay as you typed them.
 - **21 themes:** eight new ones, including Holo, Snowfall, Lacquer, Sakura and Bricks, and a random theme each time Sleekmeeter starts if you like.
 - **Surround sound:** see all 8 channels of a 5.1 or 7.1 input or output, and let an output up mix stereo and play 5.1 and 7.1 as they are, by itself. Switch it from a shortcut, the Stream Deck or a scene.
+- **See what changes the sound:** small tags under each channel's name show the compressor, gate, EQ, mic clean-up, plugins and limits that are on. Click one to go to its setting.
 - **Voicemeeter out of the way:** hide or lock Voicemeeter's own window, and on Potato get a **Sleekmeeter** button in it.
 - **Driver check:** every VB-Audio driver on your PC, its version and whether it works, in plain words.
 

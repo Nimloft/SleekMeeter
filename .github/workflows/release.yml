@@ -138,8 +138,19 @@ jobs:
           $notes = Join-Path $env:RUNNER_TEMP 'release-notes.md'
           $files = (Get-ChildItem release).FullName
           if ($env:TEST_VERSION -eq 'true') {
-            # The beta repo holds only releases; the tag is made there on its own main when you publish.
-            gh release create $env:GITHUB_REF_NAME --repo Nimloft/SleekMeeter-beta --draft --target main --title "Sleekmeeter $env:VERSION (test version)" --notes-file $notes $files
+            # The beta repo holds only releases; the tag is made there when you publish. GitHub orders
+            # releases by the date of the tag's commit, and by name when that's the same (beta.10 then
+            # lands below beta.2), so each test version gets an empty commit of its own on main.
+            $beta = 'repos/Nimloft/SleekMeeter-beta/git'
+            $head = gh api "$beta/ref/heads/main" --jq .object.sha
+            if ($LASTEXITCODE -ne 0) { throw "Couldn't read SleekMeeter-beta's main branch" }
+            $tree = gh api "$beta/commits/$head" --jq .tree.sha
+            if ($LASTEXITCODE -ne 0) { throw "Couldn't read SleekMeeter-beta's latest commit" }
+            $commit = gh api "$beta/commits" -f "message=Sleekmeeter $env:VERSION" -f "tree=$tree" -f "parents[]=$head" -f "author[name]=$(git log -1 --format=%an)" -f "author[email]=$(git log -1 --format=%ae)" --jq .sha
+            if ($LASTEXITCODE -ne 0) { throw "Couldn't add a commit for $env:VERSION to SleekMeeter-beta" }
+            gh api -X PATCH "$beta/refs/heads/main" -f "sha=$commit" --silent
+            if ($LASTEXITCODE -ne 0) { throw "Couldn't move SleekMeeter-beta's main to the new commit" }
+            gh release create $env:GITHUB_REF_NAME --repo Nimloft/SleekMeeter-beta --draft --target $commit --title "Sleekmeeter $env:VERSION (test version)" --notes-file $notes $files
           } else {
             gh release create $env:GITHUB_REF_NAME --draft --verify-tag --title "Sleekmeeter $env:VERSION" --notes-file $notes $files
           }
