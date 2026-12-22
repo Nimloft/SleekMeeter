@@ -16,6 +16,7 @@ import { resolve, extname } from 'node:path';
 import { inflateSync } from 'node:zlib';
 import assert from 'node:assert/strict';
 import { open, allViews } from './views.mjs';
+import { endEdge } from './edge.mjs';
 
 const args = process.argv.slice(2), report = args.includes('--report'), states = args.includes('--states'), only = args.filter((a) => !a.startsWith('--'));
 // Text needs 3:1 against what is behind it (WCAG's floor for large text and for controls). A
@@ -335,5 +336,5 @@ try {
   console.log(`PASS: ${themes.length} themes, ${VIEWS.length + 4} views (${dialogs.length} dialogs, ${sections.length} Settings sections, the tray panel and overlay): ${measured} pieces of text and ${switched} switches can be seen.`);
 } finally {
   if (socket?.readyState === WebSocket.OPEN) socket.send(JSON.stringify({ id: 999999, method: 'Browser.close' }));
-  socket?.close(); edge.kill(); server.close();
+  socket?.close(); await endEdge(edge, `${output}/profile`); server.close();
 }

@@ -4,6 +4,7 @@ import { createServer } from 'node:http';
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { resolve, extname } from 'node:path';
 import assert from 'node:assert/strict';
+import { endEdge } from './edge.mjs';
 
 const root = resolve('src'), output = resolve('dist/sound-tools', String(Date.now()));
 mkdirSync(output, { recursive: true });
@@ -135,5 +136,5 @@ try {
   console.log('PASS: typed levels leave no outline, undo and redo, equalizer, voice and effects, scene renaming and updating, and typed commands.');
 } finally {
   if (socket?.readyState === WebSocket.OPEN) socket.send(JSON.stringify({ id: 999999, method: 'Browser.close' }));
-  socket?.close(); edge.kill(); server.close();
+  socket?.close(); await endEdge(edge, `${output}/profile`); server.close();
 }

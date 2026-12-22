@@ -1,10 +1,11 @@
 // Which parts of the mixer the browser redraws, and how often: records a few seconds of Edge's
 // timeline for one theme and lists the elements behind the most paint time.
 //   node tests/perf-paint.mjs <theme> [off|subtle|full] [secs]
-import { spawn, execFileSync } from 'node:child_process';
+import { spawn } from 'node:child_process';
 import { createServer } from 'node:http';
 import { readFileSync, mkdirSync } from 'node:fs';
 import { resolve, extname } from 'node:path';
+import { endEdge } from './edge.mjs';
 
 const [theme = 'oled', motion = 'off', secs = '4', css = ''] = process.argv.slice(2);
 const root = resolve('src'), profile = resolve('dist/perf-paint', String(Date.now()));
@@ -98,6 +99,6 @@ try {
   try { if (socket?.readyState === WebSocket.OPEN) socket.send(JSON.stringify({ id: 999999, method: 'Browser.close' })); } catch {}
   try { socket?.close(); } catch {}
   await new Promise((ok) => setTimeout(ok, 500));
-  try { execFileSync('taskkill', ['/PID', String(edge.pid), '/T', '/F'], { stdio: 'ignore' }); } catch {}
+  await endEdge(edge, profile);
   server.close();
 }

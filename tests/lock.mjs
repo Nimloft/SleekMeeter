@@ -6,6 +6,7 @@ import { createServer } from 'node:http';
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { resolve, extname } from 'node:path';
 import assert from 'node:assert/strict';
+import { endEdge } from './edge.mjs';
 
 const root = resolve('src'), output = resolve('dist/lock', String(Date.now()));
 mkdirSync(output, { recursive: true });
@@ -125,5 +126,5 @@ try {
   console.log('PASS: the padlock stops clicks, drags, the wheel and keys, lets keys and remotes through, unlocks with a hold, and the window can be kept in place.');
 } finally {
   if (socket?.readyState === WebSocket.OPEN) socket.send(JSON.stringify({ id: 999999, method: 'Browser.close' }));
-  socket?.close(); edge.kill(); server.close();
+  socket?.close(); await endEdge(edge, `${output}/profile`); server.close();
 }

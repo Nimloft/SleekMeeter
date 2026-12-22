@@ -8,6 +8,7 @@ import { readFileSync, mkdirSync } from 'node:fs';
 import { resolve, extname } from 'node:path';
 import assert from 'node:assert/strict';
 import { open, allViews } from './views.mjs';
+import { endEdge } from './edge.mjs';
 
 const args = process.argv.slice(2), report = args.includes('--report'), only = args.filter((a) => !a.startsWith('--'));
 // The same in every language: brands, units, names of formats, and what the simulated PC calls things.
@@ -95,5 +96,5 @@ try {
   console.log(`${all.length ? all.length + ' left' : 'PASS'}: ${views.length} views and the channel panel in ${languages.length} languages.`);
 } finally {
   if (socket?.readyState === WebSocket.OPEN) socket.send(JSON.stringify({ id: 999999, method: 'Browser.close' }));
-  socket?.close(); edge.kill(); server.close();
+  socket?.close(); await endEdge(edge, `${output}/profile`); server.close();
 }

@@ -5,6 +5,7 @@ import { createServer } from 'node:http';
 import { readFileSync, mkdirSync } from 'node:fs';
 import { resolve } from 'node:path';
 import assert from 'node:assert/strict';
+import { endEdge } from './edge.mjs';
 
 const plugin = resolve('streamdeck/com.nimloft.sleekmeeter.sdPlugin'), output = resolve('dist/streamdeck-ui', String(Date.now()));
 mkdirSync(output, { recursive: true });
@@ -67,5 +68,5 @@ try {
   assert.deepEqual(errors, [], 'No errors in the panel');
   if (!process.argv.includes('--list')) console.log(`PASS: the Stream Deck settings of ${actions.length} actions, in four languages.`);
 } finally {
-  socket?.close(); edge.kill(); server.close();
+  socket?.close(); await endEdge(edge, `${output}/profile`); server.close();
 }

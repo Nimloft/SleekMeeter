@@ -10,6 +10,7 @@ import { createServer } from 'node:http';
 import { readFileSync, mkdirSync } from 'node:fs';
 import { resolve, extname } from 'node:path';
 import os from 'node:os';
+import { endEdge } from './edge.mjs';
 
 const args = process.argv.slice(2);
 const opt = (name, def) => { const i = args.indexOf(name); if (i < 0) return def; const v = args[i + 1]; args.splice(i, 2); return v; };
@@ -140,7 +141,7 @@ try {
   try { if (socket?.readyState === WebSocket.OPEN) socket.send(JSON.stringify({ id: 999999, method: 'Browser.close' })); } catch {}
   try { socket?.close(); } catch {}
   await sleep(500);
-  try { execFileSync('taskkill', ['/PID', String(edge.pid), '/T', '/F'], { stdio: 'ignore' }); } catch {}
+  await endEdge(edge, profile);
   server.close();
 }
 if (process.env.PERF_JSON) console.log(JSON.stringify(results));

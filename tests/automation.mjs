@@ -4,6 +4,7 @@ import { createServer } from 'node:http';
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { resolve, extname } from 'node:path';
 import assert from 'node:assert/strict';
+import { endEdge } from './edge.mjs';
 
 const root = resolve('src'), output = resolve('dist/automation', String(Date.now()));
 mkdirSync(output, { recursive: true });
@@ -233,5 +234,5 @@ try {
   console.log('PASS: macros, renaming, rules, headphone EQ, OBS controls, replays and the phone page.');
 } finally {
   if (socket?.readyState === WebSocket.OPEN) socket.send(JSON.stringify({ id: 999999, method: 'Browser.close' }));
-  socket?.close(); edge.kill(); server.close();
+  socket?.close(); await endEdge(edge, `${output}/profile`); server.close();
 }

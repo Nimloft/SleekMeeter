@@ -12,6 +12,7 @@ import { createServer } from 'node:http';
 import { readFileSync, mkdirSync } from 'node:fs';
 import { resolve, extname } from 'node:path';
 import assert from 'node:assert/strict';
+import { endEdge } from './edge.mjs';
 
 const only = process.argv.slice(2);
 const root = resolve('src'), output = resolve('dist/ui-themes', `${Date.now()}-${process.pid}`);
@@ -184,5 +185,5 @@ try {
   console.log(`PASS: ${themes.length} themes, ${SIZES.map(s => `${s.views.length} views at ${s.w}x${s.h}`).join(' and ')}: the tray panel in both layouts and the overlay: no wrapped labels, cut-off text, spills or overlaps.`);
 } finally {
   if (socket?.readyState === WebSocket.OPEN) socket.send(JSON.stringify({ id: 999999, method: 'Browser.close' }));
-  socket?.close(); edge.kill(); server.close();
+  socket?.close(); await endEdge(edge, `${output}/profile`); server.close();
 }
