@@ -183,6 +183,7 @@ section[id]{scroll-margin-top:24px}
 .download-main{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:25px;align-items:end;margin:10px 0 40px}
 .download-main>div{max-width:360px}
 .download-main p{font-size:1.08rem;margin-bottom:18px}
+.download-main .release-note{font-size:.86rem;margin:12px 0 0}
 .install-options{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
 .install-options>div{border-top:1px solid #77362460;padding:13px 0 0;display:grid;gap:3px;align-content:start}
 .install-options strong{font-weight:650}

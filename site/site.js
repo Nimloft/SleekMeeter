@@ -128,3 +128,16 @@ for (const link of document.querySelectorAll('[data-feature-category]')) {
 renderFeatures();
 
 initPreview(document.querySelector('#app-preview'));
+
+// The newest full release, from the list nimloft.com keeps for every app. The download link always goes
+// to GitHub's latest release, so if this fails only the version number is missing.
+fetch('https://nimloft.com/api/releases?latest', { signal: AbortSignal.timeout(8000) })
+  .then(response => response.ok ? response.json() : null)
+  .then(data => {
+    const release = data?.releases?.find(item => item.repo === 'Nimloft/SleekMeeter' && !item.prerelease);
+    if (!release) return;
+    const label = document.getElementById('release-version');
+    const date = new Date(release.date).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
+    label.textContent = `Version ${release.tag.replace(/^v/, '')} · ${date} · `;
+  })
+  .catch(() => {});

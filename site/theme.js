@@ -37,6 +37,7 @@
 
   document.addEventListener('DOMContentLoaded', () => {
     toggle = document.querySelector('#site-theme-toggle');
+    if (!toggle) return; // The 404 page has no toggle
     applyTheme();
     toggle.hidden = false;
     toggle.addEventListener('click', () => {

@@ -30,6 +30,8 @@ await Promise.all([
   copy(path.join(currentSite, 'media', 'showcase.webp'), 'assets/showcase.webp'),
   copy(path.join(repository, 'LICENSE'), 'LICENSE'),
   copy(path.join(source, '_headers'), '_headers'), // Cloudflare Pages headers
+  copy(path.join(source, '_redirects'), '_redirects'), // Cloudflare Pages redirects
+  copy(path.join(source, '404.html'), '404.html'), // Without it, Pages serves the home page for unknown addresses
   cp(path.join(repository, 'src'), path.join(output, 'demo'), { recursive: true }),
   buildHomepage(),
   buildChangelog(),
