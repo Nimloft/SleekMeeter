@@ -69,11 +69,17 @@ Installed copies keep settings, scenes and logs in `%APPDATA%\Sleekmeeter`, so u
 
 Sleekmeeter asks once whether you'd like to be counted as a user. If you say yes, it sends one small message a day with a random ID, the Sleekmeeter version and your Voicemeeter edition, and nothing else. Turn it off any time in **Settings → System & backup → Privacy**. The totals are public at [sleekmeeter.app/api/stats](https://sleekmeeter.app/api/stats). Everything else, including your settings, recordings and the listening summary, stays on your PC.
 
+The [privacy policy](https://nimloft.com/privacy#sleekmeeter) lists everything Sleekmeeter connects to.
+
 ## Reporting a problem
 
 For setup help, ask in the [Nimloft Discord](https://discord.gg/9C76hdZ5qu).
 
 In **Check my setup**, choose **Copy audio report**, then open an [issue](https://github.com/Nimloft/SleekMeeter/issues) with the report and `sleekmeeter.log` (**Settings → System & backup → About → Open log file**).
+
+## How it's made
+
+AI tools write most of Nimloft's code. We decide what each app should do and test it by hand on real PCs, which has taken hundreds of hours across our apps so far. If something doesn't work as it should, open an [issue](https://github.com/Nimloft/SleekMeeter/issues).
 
 ## Support Sleekmeeter
 
