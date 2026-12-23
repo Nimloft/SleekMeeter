@@ -171,16 +171,3 @@ $("#voicePresets").prepend(...Object.entries(VOICE_PRESETS).map(([id, [name]]) =
 $("#voiceHear").addEventListener("click", () => { voiceDlg.close(); openHear(); });
 voiceDlg.addEventListener("click", (e) => { if (e.target === voiceDlg) voiceDlg.close(); });
 voiceDlg.addEventListener("close", () => { voiceGeneration++; voiceUndo.done(); clearInterval(voiceTimer); });
-
-/* ---------- karaoke (the drawer's Sound tab, Banana and Potato) ---------- */
-function karaokeField(parent, ch) {
-  const row = Object.assign(document.createElement("div"), { className: "field wide" });
-  const sel = Object.assign(document.createElement("select"), { id: "fKaraoke" });
-  sel.append(new Option("Off", "0"), ...[1, 2, 3, 4].map((n) => new Option(`Way ${n}`, String(n))));
-  row.append(Object.assign(document.createElement("label"), { htmlFor: "fKaraoke", textContent: "Remove vocals" }), sel);
-  const hint = Object.assign(document.createElement("p"), { className: "hint", textContent: "Voicemeeter's karaoke: takes the singer out of music. It has four ways of doing it, so try which suits the song." });
-  row.hidden = hint.hidden = true;
-  parent.append(row, hint);
-  engine.getFloats([`${ch.prefix}.Karaoke`]).then(([v]) => { if (v != null) { row.hidden = hint.hidden = false; sel.value = String(Math.round(v)); } }).catch(() => {});
-  sel.addEventListener("change", () => sendFloat(`${ch.prefix}.Karaoke`, +sel.value));
-}

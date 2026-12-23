@@ -64,7 +64,6 @@ The first test version of 0.25. Voicemeeter's own equalizer is now in Sleekmeete
 - **Sennheiser BTD 700:** Sleekmeeter can switch this Bluetooth dongle to Gaming mode (low latency) whenever your headphones connect. It's off by default, in **Settings → Audio devices**.
 - **Limiter type and ASIO patching** (Banana and Potato) are in **⋯ → Voicemeeter options…**, with ASIO inputs and outputs, the composite mix and the virtual insert.
 - **Output profiles** can be renamed, and everything that uses them follows.
-- **Remove vocals:** a virtual input's **Sound** tab has Voicemeeter's karaoke setting (Banana and Potato).
 - **New actions** for shortcuts, MIDI and Twitch chat: turn an equalizer on or off, load an EQ preset, turn a voice effect on or off, and press a Macro Button. Shortcuts and MIDI can also switch between EQ A and B.
 - **MIDI feedback:** tick **Light the controller's buttons and move its motor faders to match the mixer** in **Settings → Controls & remote → MIDI controller**.
 

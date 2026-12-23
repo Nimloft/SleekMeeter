@@ -18,7 +18,7 @@ Key: **Yes** Sleekmeeter uses it · **Part** some of it · **No** not used yet. 
 | `Gate.Damping/BPSidechain/Attack/Hold/Release` | P | Yes | Voice and effects → Gate |
 | `Denoiser.Threshold/Bypass/Leanr` | P | Part | `Threshold` and `Bypass` are in Voice and effects → Noise. Not `Leanr` |
 | `Pitch.On/DryWet/PitchValue/LoFormant/MedFormant/HiFormant/RecallPreset` | P | Yes | Voice and effects → Voice effect. `RecallPreset` isn't used: Sleekmeeter has its own voices |
-| `Karaoke` | B P | Yes | Drawer → Remove vocals, on virtual inputs |
+| `Karaoke` | B P | No | Tried and removed: it sounds poor, and only the second virtual input (AUX) has it (checked on Potato 3.1.3.4) |
 | `Limit` | B P | Yes | |
 | `EQGain1–3` | S B P | Yes | Bass/Mid/Treble on virtual inputs |
 | `EQ.on`, `EQ.AB` | P | Yes | Equalizer window |
@@ -94,7 +94,7 @@ These need Voicemeeter's own window, or an API addition from VB-Audio. They come
 1. ~~**Parametric EQ** for outputs and Potato's hardware inputs, with `EQ.AB`.~~ Done in 0.25.
 2. ~~**`VBVMR_SetCustomButton`:** an "Open Sleekmeeter" button on Potato's window.~~ Done.
 3. ~~**`Command.Lock`** offered together with hiding the window.~~ Done.
-4. ~~**Potato Pitch effect** and **Karaoke**.~~ Done in 0.25.
+4. ~~**Potato Pitch effect**.~~ Done in 0.25.
 5. ~~**Full compressor, gate and denoiser settings** on Potato.~~ Done in 0.25.
 6. ~~**Potato effect sends and returns** (`Reverb`, `Delay`, `Fx1/2`, `Return*`, `Fx.*.On`).~~ Done in 0.25.
 7. ~~**Macro Buttons** for Stream Deck and shortcuts.~~ Done in 0.25.

@@ -1,6 +1,6 @@
 //! Voicemeeter's own sound settings that used to need its window: the parametric EQ on outputs
 //! (Banana and Potato) and on Potato's hardware inputs, Potato's voice effect, compressor, gate
-//! and denoiser details, karaoke and the reverb and delay sends. Also Macro Buttons.
+//! and denoiser details, and the reverb and delay sends. Also Macro Buttons.
 //!
 //! The windows (15-eq.js, 16-voice.js) read and write whole groups of settings at once, so every
 //! name goes through `param` first: only these settings, only in the ranges VB-Audio documents.
@@ -97,7 +97,6 @@ pub fn param(name: &str) -> Option<(f32, f32)> {
         .then_some((0.0, 10.0));
     }
     Some(match tail {
-        "Karaoke" => (0.0, 4.0),
         // The position, colour and effect panels. A virtual input's 5.1 position goes from
         // -0.5 (front) to 0.5 (back); a hardware input's from 0 to 1.
         "Pan_x" | "Color_x" | "fx_x" => (-0.5, 0.5),

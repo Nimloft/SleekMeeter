@@ -516,7 +516,6 @@
         return eq[3] === "on" || eq[3] === "AB" ? 0 : undefined;
       }
       const tail = name.replace(/^(Strip|Bus)\[\d\]\./, ""), strip = name.startsWith("Strip");
-      if (strip && tail === "Karaoke") return ed >= 2 ? set[name] ?? 0 : undefined;
       if (ed < 3) return undefined;
       const start = strip ? { "Pitch.On": 0, "Pitch.DryWet": 100, "Pitch.PitchValue": 0, "Pitch.LoFormant": 0, "Pitch.MedFormant": 0, "Pitch.HiFormant": 0,
         "Comp.Attack": 10, "Comp.Release": 50, "Comp.Knee": 0.5, "Comp.GainIn": 0, "Comp.GainOut": 0, "Comp.MakeUp": 1,

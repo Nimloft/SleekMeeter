@@ -258,8 +258,6 @@ This isn't the same as the **EQ preset** on the **Sound** tab (below), which Sle
 - **Compressor**, **Gate** and **Noise:** every setting behind the three knobs. Moving a knob changes the settings under it.
 - **Reverb and delay:** how much of an input goes to each effect, and how loud the effects are on each output. An effect is only heard when it's on, an input sends to it and an output has it turned up. Voicemeeter doesn't let other apps change the reverb's and delay's own settings (room size, time and so on).
 
-**Remove vocals**, on the **Sound** tab of Banana's and Potato's virtual inputs, is Voicemeeter's karaoke setting.
-
 ### Listening EQ, Steadier volume and Volume limit
 
 Each output's and input's **Sound** tab (click its icon) has an **EQ preset**, **Steadier volume** and a **Volume limit**:
