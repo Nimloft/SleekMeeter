@@ -24,6 +24,7 @@ Everything Sleekmeeter does and where to find it. For a quick overview, see the 
   - [Crackle doctor](#crackle-doctor)
   - [Driver check](#driver-check)
   - [Bluetooth headset warning](#bluetooth-headset-warning)
+  - [Sennheiser BTD 700: Gaming mode by itself](#sennheiser-btd-700-gaming-mode-by-itself)
   - [Privacy and the user count](#privacy-and-the-user-count)
   - [Output profiles](#output-profiles)
   - [Push to talk and push to mute](#push-to-talk-and-push-to-mute)
@@ -104,7 +105,7 @@ Open **Settings** with the gear button. Type in **Search settings…** to search
 | **Mixing** | Linked fader groups | Groups whose main faders move together (hold **Alt** to move one) |
 | | Smooth fades | Fade instead of jumping; mute fade and scene fade times |
 | | Talk-over ducking | Trigger channels, Discord friends talking, how much and when to turn down, **Detect speech**, speech confidence, fade times |
-| **Audio devices** | Audio devices | **Output profiles…**, **Device fallbacks…**, restart the engine when a device comes back or after sleep (and how long to wait), **Keep Windows sound on Voicemeeter**, Bluetooth call-quality warning |
+| **Audio devices** | Audio devices | **Output profiles…**, **Device fallbacks…**, restart the engine when a device comes back or after sleep (and how long to wait), **Keep Windows sound on Voicemeeter**, Bluetooth call-quality warning, Gaming mode for a Sennheiser BTD 700 dongle |
 | **Microphone** | Your mic | Which channel is your mic (Discord's mute follows it; webhooks and MQTT report it), and the warning when it's unplugged or switches itself off |
 | | Talking while muted | Show “You're muted” when you talk into a muted mic, which channel, how loud, also while push-to-talk is up |
 | | Clean-up and plugins (open by default) | Per mic: input format, **Noise removal engine** (NVIDIA or RNNoise on the CPU), strength, remove speaker bleed; **Hum and harsh S sounds**; **Automatic mic level riding**; VST3 plugins; **Export/Import chain…**; listen and compare |
@@ -371,6 +372,16 @@ Voicemeeter needs its own driver so apps can send sound to it, and VB-Cables add
 ### Bluetooth headset warning
 
 A Bluetooth headset can't play stereo and use its mic at the same time. As soon as an app opens the headset's mic (Discord, a game's voice chat, a browser tab, even a Voicemeeter input), Windows switches the headset to its hands-free call mode, which sounds mono and muffled. Sleekmeeter notices, and says which app did it on the overlay, in the mixer and in **Audio Event History**. The crackle doctor then explains how to fix it: choose another mic in that app, or switch off the headset's Hands-Free service in Windows' Bluetooth settings. Sleekmeeter only watches; it never closes the app or changes the device. Turn the warning off in **Settings → Audio devices**. Headsets with their own USB dongle look like any USB headset to Windows, so they aren't covered.
+
+### Sennheiser BTD 700: Gaming mode by itself
+
+The Sennheiser BTD 700 is a USB dongle that plays to Bluetooth headphones. Its **Gaming** mode has less delay, but normally you have to pick it in Sennheiser Dongle Control again after your headphones connect. Turn on **Settings → Audio devices → Switch a Sennheiser BTD 700 dongle to Gaming mode** and Sleekmeeter does it for you, about a second after they connect. It's off until you turn it on.
+
+- **While the headphones are off,** the dongle waits in Standard mode. If they connect while it's in Gaming, it only gets the basic SBC codec and refuses Gaming until they reconnect.
+- **If that happened anyway,** for example because the headphones connected before Sleekmeeter started, Sleekmeeter reconnects them once, which cuts the sound for a few seconds.
+- **A mode you pick yourself** in Sennheiser's app stays until the headphones disconnect. The two can be open at the same time.
+
+Gaming over BT Classic needs headphones with aptX Adaptive. Sleekmeeter only uses the commands Sennheiser's app sends for these buttons and never touches the dongle's firmware. Sleekmeeter isn't made or endorsed by Sennheiser.
 
 ### Privacy and the user count
 

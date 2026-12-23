@@ -1721,6 +1721,8 @@ SleekI18n.add("fr", "Français", {
   "Talking while muted": "Parler en étant coupé",
   "Tames harsh s sounds on a mic.": "Adoucit les s sifflants au micro.",
   "Tell me when an app switches a Bluetooth headset to call quality by using its mic": "Me prévenir quand une app passe un casque Bluetooth en qualité appel en utilisant son micro",
+  "Switch a Sennheiser BTD 700 dongle to Gaming mode (low latency) whenever my headphones connect": "Passer un dongle Sennheiser BTD 700 en mode Gaming (faible latence) dès que mon casque se connecte",
+  "While the headphones are off, the dongle waits in Standard mode: if they connect in Gaming mode, it only gets the basic SBC codec. A mode you pick in Sennheiser Dongle Control stays until the headphones disconnect.": "Quand le casque est éteint, le dongle attend en mode Standard : si le casque se connecte en mode Gaming, il n’obtient que le codec SBC de base. Un mode choisi dans Sennheiser Dongle Control reste actif jusqu’à la déconnexion du casque.",
   "Tell other apps and devices when I go live, mute my mic, start Be right back, load a scene and more": "Prévenir d'autres apps et appareils quand je passe en direct, coupe mon micro, lance Je reviens, charge une scène et plus",
   "Template": "Modèle",
   "Template name": "Nom du modèle",

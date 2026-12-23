@@ -380,7 +380,7 @@ $("#panelChannelChoices").addEventListener("change", (e) => {
 const CHECKS = {
   setStartWithWindows: "startWithWindows", setStartInTray: "startInTray",
   setLaunchVoicemeeter: "launchVoicemeeter", setHideVoicemeeter: "hideVoicemeeter", setLockVoicemeeter: "lockVoicemeeter", setVmButton: "vmButton", setOsdOn: "osdOn", setOverlay: "overlay",
-  setCheckUpdates: "checkUpdates", setBetaUpdates: "betaUpdates", setAutoRestart: "autoRestart", setBtWarn: "btWarn", setMicGone: "micGone", streamReport: "streamReport", setKeepWindowsOutput: "keepWindowsOutput", setUsagePing: "usagePing", setPanelDocked: "panelDocked", setPanelIcons: "panelIcons", setPanelMeters: "panelMeters", setPanelMute: "panelMute", setExtraBuses: "showExtraBuses",
+  setCheckUpdates: "checkUpdates", setBetaUpdates: "betaUpdates", setAutoRestart: "autoRestart", setBtWarn: "btWarn", setBtd700: "btd700Gaming", setMicGone: "micGone", streamReport: "streamReport", setKeepWindowsOutput: "keepWindowsOutput", setUsagePing: "usagePing", setPanelDocked: "panelDocked", setPanelIcons: "panelIcons", setPanelMeters: "panelMeters", setPanelMute: "panelMute", setExtraBuses: "showExtraBuses",
   setHideSoloMono: "hideSoloMono", setHideFxTags: "hideFxTags", setStreamerMode: "streamerMode", setLockArrangement: "lockArrangement", setWindowFixed: "windowFixed",
   setRouteNames: "routeNames", setSurroundMeters: "surroundMeters",
   setPanelRestore: "panelRestore", setPanelDiscord: "panelDiscord", setPanelMicFx: "panelMicFx",

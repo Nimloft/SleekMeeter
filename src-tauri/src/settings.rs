@@ -181,6 +181,8 @@ pub fn defaults() -> Value {
         "vmCrash": "restart",
         // Warn when an app opens a Bluetooth headset's mic, switching it to call quality (btwatch.rs).
         "btWarn": true,
+        // Sennheiser BTD 700 dongle: Gaming mode whenever the headphones connect (btd700.rs).
+        "btd700Gaming": false,
         // Put Windows' sound output back on Voicemeeter when plugging in a device moves it.
         "keepWindowsOutput": false,
         // Volume overlay screen: "" = the mixer's screen, "primary", or a screen's name.
@@ -353,6 +355,7 @@ pub fn changed() {
     let mut n = CHANGED.lock().unwrap_or_else(|e| e.into_inner());
     *n = n.wrapping_add(1);
     CHANGED_CV.notify_all();
+    crate::btd700::wake();
 }
 
 /// The current change count, to pass to wait_changed later.

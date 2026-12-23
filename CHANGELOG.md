@@ -61,6 +61,7 @@ The first test version of 0.25. Voicemeeter's own equalizer is now in Sleekmeete
 - **Scenes:** **Rename** changes a scene's name and updates your rules, shortcuts, MIDI, Twitch and OBS settings that use it. **Update** saves the current mix over a scene. A scene that only covers some channels or controls keeps covering the same ones.
 - **Quick Actions** (**Ctrl+K**) takes typed commands, such as **music -10** or **mute mic**, and finds actions by their translated names too.
 - **Position and colour:** an input's **Sound** tab now has Voicemeeter's surround position for virtual inputs, and its voice color and effect panels for hardware inputs, where your edition has them. Drag the dot, or use the arrow keys.
+- **Sennheiser BTD 700:** Sleekmeeter can switch this Bluetooth dongle to Gaming mode (low latency) whenever your headphones connect. It's off by default, in **Settings → Audio devices**.
 - **Limiter type and ASIO patching** (Banana and Potato) are in **⋯ → Voicemeeter options…**, with ASIO inputs and outputs, the composite mix and the virtual insert.
 - **Output profiles** can be renamed, and everything that uses them follows.
 - **Remove vocals:** a virtual input's **Sound** tab has Voicemeeter's karaoke setting (Banana and Potato).

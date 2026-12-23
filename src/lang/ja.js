@@ -1721,6 +1721,8 @@ SleekI18n.add("ja", "日本語", {
   "Talking while muted": "ミュート中に話す",
   "Tames harsh s sounds on a mic.": "マイクのきつい S 音を抑えます。",
   "Tell me when an app switches a Bluetooth headset to call quality by using its mic": "アプリが Bluetooth ヘッドセットのマイクを使って通話品質に切り替えたら知らせる",
+  "Switch a Sennheiser BTD 700 dongle to Gaming mode (low latency) whenever my headphones connect": "ヘッドホンが接続されたら、Sennheiser BTD 700 ドングルを Gaming モード（低遅延）に切り替える",
+  "While the headphones are off, the dongle waits in Standard mode: if they connect in Gaming mode, it only gets the basic SBC codec. A mode you pick in Sennheiser Dongle Control stays until the headphones disconnect.": "ヘッドホンがオフの間、ドングルは Standard モードで待機します。Gaming モードのまま接続すると、基本の SBC コーデックしか使えないためです。Sennheiser Dongle Control で選んだモードは、ヘッドホンの接続が切れるまで変わりません。",
   "Tell other apps and devices when I go live, mute my mic, start Be right back, load a scene and more": "配信開始、マイクのミュート、離席中の開始、シーンの読み込みなどをほかのアプリやデバイスに知らせる",
   "Template": "テンプレート",
   "Template name": "テンプレート名",

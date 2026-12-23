@@ -125,7 +125,7 @@
     fades: { on: true, muteMs: 250, sceneMs: 1200 },
     ducking: { on: false, trigger: "Strip[0]", also: [], targets: [], amount: 12, threshold: -40, attackMs: 150, releaseMs: 800, holdMs: 700, voiceAware: false, speechThreshold: 0.6 },
     autoUpmix: { on: false, source: "", bus: "", mode: "UpMix41" }, surroundMeters: false,
-    autoRestart: true, btWarn: true, keepWindowsOutput: false, overlayScreen: "",
+    autoRestart: true, btWarn: true, btd700Gaming: false, keepWindowsOutput: false, overlayScreen: "",
     panelLayout: "rows", panelScale: 100, panelOpacity: 100, panelIcons: true, panelMute: true, panelMeters: true,
     panelRestore: false, panelDiscord: false,
     outputProfiles: [],

@@ -29,6 +29,7 @@ mod autolevel;
 mod backups;
 mod brb;
 mod buttons;
+mod btd700;
 mod btwatch;
 mod chat;
 mod chat_balance;
@@ -4967,6 +4968,7 @@ fn main() {
                 routing::watch_sessions();
                 backups::spawn(handle.clone());
                 btwatch::spawn(handle.clone());
+                btd700::spawn(handle.clone());
                 power::spawn(handle.clone());
                 discord::spawn(handle.clone());
                 hooks::spawn(handle.clone());

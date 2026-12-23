@@ -1751,7 +1751,7 @@
           </div>
         </details>
       </section>
-      <section data-settings-category="devices" data-settings-keywords="output profiles fallback headphones unplugged sleep wake bluetooth windows default output">
+      <section data-settings-category="devices" data-settings-keywords="output profiles fallback headphones unplugged sleep wake bluetooth windows default output sennheiser btd 700 dongle gaming low latency aptx">
         <h3>Audio devices</h3>
         <div class="btn-row"><button class="btn" type="button" data-tool="outputs">Output profiles…</button><button class="btn" type="button" data-tool="fallbacks">Device fallbacks…</button></div>
         <label class="check"><input type="checkbox" id="setAutoRestart"><span>Restart the audio engine when a device Voicemeeter uses comes back, like headphones you unplugged or Bluetooth that reconnected</span></label>
@@ -1760,6 +1760,8 @@
         <p class="hint" id="resumeHint">Give Windows time to bring USB and Bluetooth devices back first. With “Keep Windows sound on Voicemeeter” on, Windows' sound output is put back too.</p>
         <label class="check"><input type="checkbox" id="setKeepWindowsOutput"><span>Keep Windows sound on Voicemeeter: if plugging in a device makes Windows play to it, switch Windows back to Voicemeeter's input</span></label>
         <label class="check"><input type="checkbox" id="setBtWarn"><span>Tell me when an app switches a Bluetooth headset to call quality by using its mic</span></label>
+        <label class="check"><input type="checkbox" id="setBtd700"><span>Switch a Sennheiser BTD 700 dongle to Gaming mode (low latency) whenever my headphones connect</span></label>
+        <p class="hint">While the headphones are off, the dongle waits in Standard mode: if they connect in Gaming mode, it only gets the basic SBC codec. A mode you pick in Sennheiser Dongle Control stays until the headphones disconnect.</p>
       </section>
       <section data-settings-category="system">
         <h3>Startup</h3>
