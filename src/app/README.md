@@ -21,7 +21,10 @@ The mixer window's code, split by area. `index.html` loads the parts in number o
 | `14-extras.js` | Spectrum analyzer, VBAN, setup templates, Discord, webhooks and MQTT, sleep recovery, language, interface size, sleep timer, after-stream reports, lining up speakers |
 | `15-eq.js` | Equalizer: the parametric EQ window, EQ presets, Equalizer APO import, headphone search, EQ per device, Match my voice |
 | `16-voice.js` | Voice and effects (Potato): voice effect, compressor, gate, noise, reverb and delay |
-| `17-start.js` | Themes, the title bar, and `init()`, which starts the app |
+| `17-channels.js` | What feeds each output, why a channel is silent, picking several channels, the right-click menu |
+| `18-mixes.js` | Mix tabs, mixer views, mix history, comparing two mixes, the header's buttons |
+| `19-guides.js` | Balance my mix, the card about a new app, the in-game mixer's settings |
+| `20-start.js` | Themes, the title bar, and `init()`, which starts the app |
 
 ## Rules that keep this working
 
@@ -31,6 +34,6 @@ The mixer window's code, split by area. `index.html` loads the parts in number o
   as soon as that part loads, so it may only *call* things declared in the same or an earlier
   part. Event handlers and functions that run later can use anything. Helpers that are called
   while loading (such as `bindRange`) belong in `01-core.js`.
-- **`init()` runs last** (end of `17-start.js`), once every part has loaded.
+- **`init()` runs last** (end of `20-start.js`), once every part has loaded.
 - Don't name a top-level binding after a real browser global (`history`, `name`, `status`,
   `top`, `location`…): it would hide that global from `engine.js` too.

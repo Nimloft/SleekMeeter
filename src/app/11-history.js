@@ -1,4 +1,4 @@
-/* Sleekmeeter mixer UI, part 11 of 17: Level history and the mic clip warning.
+/* Sleekmeeter mixer UI, part 11 of 20: Level history and the mic clip warning.
    The parts load in order from index.html as plain scripts sharing one global scope (see
    src/app/README.md), so anything declared at the top of one part is visible in the others. */
 "use strict";

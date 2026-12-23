@@ -200,11 +200,13 @@ try {
       const before = document.querySelectorAll('dialog[open]').length;
       b.click(); await new Promise(ok => setTimeout(ok, 250));
       const open = [...document.querySelectorAll('dialog[open]')].filter(d => d.id !== 'whatsNewDlg');
-      if (!open.length || (/^Match/.test(b.textContent) && (eqWhich.value !== 'Strip[0]' || $('#eqTone').hidden))) out.push(b.textContent);
+      // The right-click menu isn't a window: it opens on the mixer itself.
+      const menu = /^Right-click/.test(b.textContent) && !chanMenu.hidden;
+      if ((!open.length && !menu) || (/^Match/.test(b.textContent) && (eqWhich.value !== 'Strip[0]' || $('#eqTone').hidden))) out.push(b.textContent);
       open.forEach(d => d.close());
     }
     const n = document.querySelectorAll('.tour-item').length; whatsNewDlg.close(); return [n, out];
-  })()`), [13, []]);
+  })()`), [18, []]);
 
   // The phone page.
   await send('Emulation.setDeviceMetricsOverride', { width: 375, height: 760, deviceScaleFactor: 1, mobile: true });

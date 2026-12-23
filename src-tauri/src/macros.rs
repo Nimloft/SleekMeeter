@@ -34,10 +34,10 @@ struct Step {
     target: String,
 }
 
-/// Actions a macro can't use: another macro (it could call itself for ever) and the two that
+/// Actions a macro can't use: another macro (it could call itself for ever) and the ones that
 /// need a key held down.
 fn allowed(action: &str) -> bool {
-    !matches!(action, "" | "macro" | "ptt" | "ptm" | "fader")
+    !matches!(action, "" | "macro" | "ptt" | "ptm" | "gamemixer" | "fader")
 }
 
 fn steps(settings: &Value, name: &str) -> Option<Vec<Step>> {

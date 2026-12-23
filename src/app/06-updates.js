@@ -1,4 +1,4 @@
-/* Sleekmeeter mixer UI, part 6 of 17: Update notifications, the Stream Deck plugin offer and What's new.
+/* Sleekmeeter mixer UI, part 6 of 20: Update notifications, the Stream Deck plugin offer and What's new.
    The parts load in order from index.html as plain scripts sharing one global scope (see
    src/app/README.md), so anything declared at the top of one part is visible in the others. */
 "use strict";
@@ -143,6 +143,11 @@ function noteHtml(text) {
 // [name, what it does, how to open it, which edition it needs]. Openers can use later parts.
 const tourSetting = (sel) => { const el = $(sel).closest("[data-settings-category]"); focusSetting({ el, detail: el.querySelector("details") }); };
 const TOUR = [
+  ["In-game mixer", "Hold a shortcut and change levels with the mouse wheel, without leaving the game.", () => tourSetting("#gameMixTry"), 1],
+  ["Balance my mix", "Play for a minute and get fader levels that keep voices clear.", () => openMixCoach(), 1],
+  ["Mixer views", "Save which channels show, and switch between Gaming and Streaming with a click.", () => openViews(), 1],
+  ["Mix history and compare", "Go back to any point, or switch between two mixes while you listen.", () => openMixHistory(), 1],
+  ["Right-click a channel", "Rename, color, solo, copy its settings and more. Ctrl+click picks several at once.", () => { $("#whatsNewDlg").close(); const ch = chans.find((c) => !c.mixerEl.hidden) || chans[0]; openChannelMenu([ch], $(".head .chip", ch.mixerEl)); }, 1],
   ["Equalizer", "Six bands for any output, with presets and corrections for thousands of headphones.", () => openEq(), 2],
   ["Match my voice", "Talk for 15 seconds and get an EQ made for your mic.", () => { openEq(chans.find((c) => isHw(c))); $("#eqToneOpen").click(); }, 3],
   ["Voice and effects", "Change your voice, and set up the reverb, delay and compressor.", () => openVoice(), 3],

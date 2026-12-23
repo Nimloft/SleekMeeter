@@ -1,4 +1,4 @@
-/* Sleekmeeter mixer UI, part 14 of 17: Spectrum analyzer, VBAN, setup templates, Discord, webhooks
+/* Sleekmeeter mixer UI, part 14 of 20: Spectrum analyzer, VBAN, setup templates, Discord, webhooks
    and MQTT, sleep recovery and language settings (0.22 beta 4).
    The parts load in order from index.html as plain scripts sharing one global scope (see
    src/app/README.md), so anything declared at the top of one part is visible in the others. */

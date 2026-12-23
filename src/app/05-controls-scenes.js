@@ -1,4 +1,4 @@
-/* Sleekmeeter mixer UI, part 5 of 17: MIDI controllers, scenes and automatic scene switching.
+/* Sleekmeeter mixer UI, part 5 of 20: MIDI controllers, scenes and automatic scene switching.
    The parts load in order from index.html as plain scripts sharing one global scope (see
    src/app/README.md), so anything declared at the top of one part is visible in the others. */
 "use strict";
@@ -6,7 +6,7 @@
 /* ---------- MIDI controller (midi.rs) ---------- */
 // Learned controls, each with an action like a shortcut's. "fader" moves a level.
 const MI = () => (settings.midi = Object.assign({}, DEFAULT_SETTINGS.midi, settings.midi, { maps: (settings.midi && settings.midi.maps) || [] }));
-const MIDI_ACTIONS = [["fader", "Move the level"], ...ACTIONS.filter(([v]) => v !== "ptt" && v !== "ptm")];
+const MIDI_ACTIONS = [["fader", "Move the level"], ...ACTIONS.filter(([v]) => !["ptt", "ptm", "gamemixer"].includes(v))];
 let midiLearning = false, midiLearnTimer = null, midiStatusTimer = null;
 const midiName = (m) => (m.kind === "pb" ? `Pitch bend · ch ${m.ch + 1}` : `${m.kind === "cc" ? "CC" : "Note"} ${m.num} · ch ${m.ch + 1}`);
 function stopMidiLearn() {
@@ -110,7 +110,7 @@ settingsDlg.addEventListener("close", stopMidiLearn);
 // Several actions in a row under one name: { name, steps: [{ action, target }] }.
 const MACRO_STEPS = 40;
 const macros = () => (Array.isArray(settings.macros) ? settings.macros : (settings.macros = []));
-const MACRO_ACTIONS = [["wait", "Wait"], ["if", "Only if…"], ["endif", "From here, always"], ...ACTIONS.filter(([v]) => !["ptt", "ptm", "macro"].includes(v))];
+const MACRO_ACTIONS = [["wait", "Wait"], ["if", "Only if…"], ["endif", "From here, always"], ...ACTIONS.filter(([v]) => !["ptt", "ptm", "gamemixer", "macro"].includes(v))];
 const MACRO_REPEATS = [1, 2, 3, 4, 5, 10, 20, 50, 100, 0];
 let macrosRunning = [], macroApps = [];
 // What went wrong last time a macro ran: name → { step, error }.
@@ -227,6 +227,7 @@ function renameEverywhere(kind, from, to) {
   for (const r of settings.sceneRules || []) {
     if (kind === "scene") { swap(r, "scene"); swap(r, "restore"); }
     if (kind === "output") swap(r, "outputs");
+    if (kind === "view") swap(r, "view");
     if (kind === "macro") { swap(r, "macro"); swap(r, "endMacro"); }
   }
   if (kind === "eqpreset") for (const r of settings.deviceEq || []) swap(r, "preset");
@@ -241,6 +242,7 @@ function renameEverywhere(kind, from, to) {
   if (kind === "scene") {
     for (const r of obs.rules || []) swap(r, "scene");
     swap(obs, "liveScene"); swap(obs, "offScene");
+    for (const v of mixerViews()) swap(v, "scene");
   }
   settings.renames = [...(settings.renames || []).filter((r) => !(r.kind === kind && (r.from === from || r.from === to))), { kind, from, to }].slice(-50);
   saveSettings();
@@ -583,6 +585,7 @@ async function renderRules() {
     wrap.append(row, ...more, another,
       part("Then", ruleSelect(r, "scene", "Scene to load", [["", "Keep the mix"], ...sceneNames.map((n) => [n, n])]),
         ruleSelect(r, "outputs", "Output profile while it lasts", [["", "Keep my outputs"], ...profileNames.map((n) => [n, `Outputs: ${n}`])]),
+        ruleSelect(r, "view", "Mixer view while it lasts", [["", "Keep the view"], ...mixerViews().map((v) => [v.name, `View: ${v.name}`])]),
         theme, mic, ruleSelect(r, "macro", "Macro to run", runs("No macro"))),
       part("When it ends", ruleSelect(r, "restore", "Scene to load when it ends", [["", "Keep the scene"], ...sceneNames.map((n) => [n, `Load ${n}`])]),
         ruleSelect(r, "endMacro", "Macro to run when it ends", runs("No macro"))));

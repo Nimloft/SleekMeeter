@@ -1,4 +1,4 @@
-/* Sleekmeeter mixer UI, part 4 of 17: The header (pin, mini mode, more menu) and the settings dialog.
+/* Sleekmeeter mixer UI, part 4 of 20: The header (pin, mini mode, more menu) and the settings dialog.
    The parts load in order from index.html as plain scripts sharing one global scope (see
    src/app/README.md), so anything declared at the top of one part is visible in the others. */
 "use strict";
@@ -8,6 +8,7 @@ const pinBtn = $("#pinBtn"), miniBtn = $("#miniBtn");
 pinBtn.addEventListener("click", () => {
   settings.alwaysOnTop = !settings.alwaysOnTop;
   pinBtn.setAttribute("aria-pressed", String(settings.alwaysOnTop));
+  paintHeaderButtons();
   toast(settings.alwaysOnTop ? "Sleekmeeter stays on top" : "Sleekmeeter no longer stays on top");
   saveSettings();
 });
@@ -35,7 +36,7 @@ function setUiLock(on) {
     if (drawerCh) closeDrawer();
   }
   settings.uiLocked = on;
-  applyWindowLocks(); saveSettings();
+  applyWindowLocks(); saveSettings(); paintHeaderButtons();
   toast(on ? "Mixer locked. Stream Deck, shortcuts and the phone page still work. Hold the padlock to unlock it." : "Mixer unlocked");
 }
 // Locked: nothing you click, scroll or type in the mixer does anything. Only real input is stopped
@@ -94,7 +95,7 @@ const setMenu = (open, last = false) => {
     (last ? items[items.length - 1] : items[0])?.focus();
   }
 };
-moreBtn.addEventListener("click", () => setMenu(moreMenu.hidden));
+moreBtn.addEventListener("click", () => { if (moreMenu.hidden) paintHeaderButtons(); setMenu(moreMenu.hidden); });
 moreBtn.addEventListener("keydown", (e) => {
   if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); setMenu(true, e.key === "ArrowUp"); }
 });
@@ -125,6 +126,9 @@ function menuAction(a) {
   if (a === "options") openOptions();
   if (a === "setup") openSetup();
   if (a === "eq") openEq();
+  if (a === "mixhistory") openMixHistory();
+  if (a === "mixcoach") openMixCoach();
+  if (a === "views") openViews();
   if (a === "voice") openVoice();
   if (a === "balance") openBalance();
   if (a === "hear") openHear();
@@ -382,7 +386,7 @@ const CHECKS = {
   setLaunchVoicemeeter: "launchVoicemeeter", setHideVoicemeeter: "hideVoicemeeter", setLockVoicemeeter: "lockVoicemeeter", setVmButton: "vmButton", setOsdOn: "osdOn", setOverlay: "overlay",
   setCheckUpdates: "checkUpdates", setBetaUpdates: "betaUpdates", setAutoRestart: "autoRestart", setBtWarn: "btWarn", setBtd700: "btd700Gaming", setMicGone: "micGone", streamReport: "streamReport", setKeepWindowsOutput: "keepWindowsOutput", setUsagePing: "usagePing", setPanelDocked: "panelDocked", setPanelIcons: "panelIcons", setPanelMeters: "panelMeters", setPanelMute: "panelMute", setExtraBuses: "showExtraBuses",
   setHideSoloMono: "hideSoloMono", setHideFxTags: "hideFxTags", setStreamerMode: "streamerMode", setLockArrangement: "lockArrangement", setWindowFixed: "windowFixed",
-  setRouteNames: "routeNames", setSurroundMeters: "surroundMeters",
+  setWhySilent: "whySilent", setAskNewApps: "askNewApps", setRouteNames: "routeNames", setSurroundMeters: "surroundMeters",
   setPanelRestore: "panelRestore", setPanelDiscord: "panelDiscord", setPanelMicFx: "panelMicFx",
   setOsdDiscord: "osdDiscord", setOsdAppIcons: "osdAppIcons", setPanelAppIcons: "panelAppIcons",
 };
@@ -394,6 +398,8 @@ for (const [id, key] of Object.entries(CHECKS)) {
     saveSettings();
     if (key === "showExtraBuses") applyExtraBuses();
     if (key === "hideSoloMono") applySoloMono();
+    if (key === "whySilent" || key === "hideSoloMono") paintChannelHelp();
+    if (key === "askNewApps") { if (settings.askNewApps) checkNewApps(); else closeNewApp(); }
     if (key === "routeNames") applyRouteNames();
     if (key === "surroundMeters") applySurroundMeters();
     if (key === "streamerMode") applyStreamer();
@@ -404,7 +410,8 @@ for (const [id, key] of Object.entries(CHECKS)) {
   });
 }
 function syncChecks() {
-  for (const [id, key] of Object.entries(CHECKS)) $("#" + id).checked = key === "osdOn" || key === "osdAppIcons" || key === "panelAppIcons" || key === "vmButton" || key === "micGone" || key === "streamReport" ? settings[key] !== false : !!settings[key];
+  for (const [id, key] of Object.entries(CHECKS)) $("#" + id).checked = key === "osdOn" || key === "osdAppIcons" || key === "panelAppIcons" || key === "vmButton" || key === "micGone" || key === "streamReport" || key === "whySilent" || key === "askNewApps" ? settings[key] !== false : !!settings[key];
+  syncHeaderButtons();
   const tray = $("#setStartInTray");
   tray.disabled = !settings.startWithWindows;
   tray.closest(".check").classList.toggle("disabled", tray.disabled);
@@ -616,14 +623,14 @@ async function openPairMix() {
 }
 
 const H = () => (settings.hold = Object.assign({}, DEFAULT_SETTINGS.hold, settings.hold));
-const ACTIONS = [["mute", "Mute or unmute"], ["ptt", "Push to talk (hold)"], ["ptm", "Push to mute (hold)"],
+const ACTIONS = [["mute", "Mute or unmute"], ["ptt", "Push to talk (hold)"], ["ptm", "Push to mute (hold)"], ["gamemixer", "In-game mixer (hold)"],
   ["muteon", "Mute"], ["muteoff", "Unmute"], ["solo", "Solo on or off"],
   ["volup", "Turn up"], ["voldown", "Turn down"], ["level", "Set the level"],
   ["routeon", "Send to an output"], ["routeoff", "Stop sending to an output"], ["macro", "Run a macro"],
   ["output", "Switch to an output profile"], ["outputnext", "Next output profile"],
   ["window", "Show or hide Sleekmeeter"], ["duck", "Talk-over ducking on or off"], ["record", "Start or stop recording"],
   ["brb", "Be right back on or off"], ["brbon", "Start Be right back"], ["brboff", "End Be right back"],
-  ["scene", "Load a scene"], ["sound", "Play a sound"], ["soundstopone", "Stop one sound"], ["soundstop", "Stop all sounds"],
+  ["scene", "Load a scene"], ["view", "Show a mixer view"], ["sound", "Play a sound"], ["soundstopone", "Stop one sound"], ["soundstop", "Stop all sounds"],
   ["obsscene", "OBS: switch scene"], ["obsstream", "OBS: streaming"], ["obsrecord", "OBS: recording"], ["obsreplay", "OBS: replay buffer"],
   ["replay", "Save an instant replay"], ["musicguard", "Music off stream on or off"],
   ["micfx", "Mic clean-up on or off"], ["micengine", "Noise removal: NVIDIA or CPU"], ["volumelimit", "Volume limit on or off"],
@@ -642,9 +649,9 @@ const micTargets = () => {
 // Bus modes and auto upmix: Banana and Potato only (Standard has no bus modes).
 const offerAction = (v, now) => v === now || (v === "voicefx" ? layout.edition === 3 : layout.edition >= 2 || !["autoupmix", "busmode", "eq", "eqpreset", "eqab"].includes(v));
 // Actions whose second box holds something other than one channel ("Bus[0]:My EQ", "12:toggle").
-const COMBINED = new Set(["busmode", "eqpreset", "macrobutton", "routeon", "routeoff", "obsstream", "obsrecord", "obsreplay", "wait", "if", "sleeptimer"]);
+const COMBINED = new Set(["view", "busmode", "eqpreset", "macrobutton", "routeon", "routeoff", "obsstream", "obsrecord", "obsreplay", "wait", "if", "sleeptimer"]);
 // Actions that aren't about one channel.
-const NO_TARGET = new Set(["window", "duck", "record", "outputnext", "brb", "brbon", "brboff", "soundstop", "replay", "musicguard", "chatgame", "chatchat", "chatcentre", "discordmute", "discorddeaf", "endif", "mediatoggle", "mediaplay", "mediapause", "medianext", "mediaprev"]);
+const NO_TARGET = new Set(["window", "gamemixer", "duck", "record", "outputnext", "brb", "brbon", "brboff", "soundstop", "replay", "musicguard", "chatgame", "chatchat", "chatcentre", "discordmute", "discorddeaf", "endif", "mediatoggle", "mediaplay", "mediapause", "medianext", "mediaprev"]);
 // Actions whose second box is a list of names, not channels.
 const NAMED = { output: "Output profile", scene: "Scene", sound: "Sound", soundstopone: "Sound", vban: "VBAN command", macro: "Macro", obsscene: "OBS scene" };
 const NONE_YET = { output: "Save a profile first", scene: "Save a scene first", vban: "Save a VBAN command first", macro: "Make a macro first", obsscene: "Connect OBS first" };
@@ -686,6 +693,14 @@ function fillTarget(tgt, h) {
     else tgt.append(new Option("Start or stop", ""), new Option("Start", "start"), new Option("Stop", "stop"));
     if (![...tgt.options].some((o) => o.value === (h.target || ""))) h.target = tgt.options[0].value;
     tgt.value = h.target || "";
+    return;
+  }
+  if (h.action === "view") {
+    tgt.setAttribute("aria-label", "Mixer view");
+    tgt.appendChild(new Option("Everything", ""));
+    for (const v of mixerViews()) { const o = new Option(v.name, v.name); o.dataset.noI18n = ""; tgt.appendChild(o); }
+    if (![...tgt.options].some((o) => o.value === h.target)) h.target = "";
+    tgt.value = h.target;
     return;
   }
   if (h.action === "sleeptimer") {
@@ -884,6 +899,7 @@ function keysText(keys) {
   return (keys || "").replace(/Mouse(\d)/, (_, n) => SleekI18n.t("Mouse {1}").replace("{1}", n));
 }
 function renderHotkeys() {
+  paintGameMix();
   engine.listScenes().then((n) => { if (n.join("|") !== knownScenes.join("|")) { knownScenes = n; if ((settings.hotkeys || []).some((h) => h.action === "scene")) renderHotkeys(); } }).catch(() => {});
   const list = $("#hotkeyList");
   list.textContent = "";

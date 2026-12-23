@@ -222,3 +222,10 @@ Mouse5
 input:not([type=range], [type=checkbox]), textarea, select, [contenteditable]
 HTTP/1.1 {1}\r Content-Type: {2}\r Content-Length: {3}\r Cache-Control: no-store\r Connection: close\r \r
 Tools:Keep the window in place
+
+# Search words, a key and a log line for the views, the mix history and the in-game mixer
+a/b ab compare switch
+mixer view {1}
+undo changes back earlier compare a b
+View:{1}
+no in-game mixer window in the config

@@ -80,7 +80,7 @@ fn random_theme(s: &serde_json::Value, now: &str) -> &'static str {
     pick[(seed % pick.len() as u64) as usize]
 }
 
-/// The themes a command can pick, in the order of Settings → Appearance (17-start.js THEMES).
+/// The themes a command can pick, in the order of Settings → Appearance (20-start.js THEMES).
 pub const THEMES: &[(&str, &str)] = &[
     ("graphite", "Graphite"),
     ("oled", "OLED black"),
@@ -197,6 +197,8 @@ pub fn perform(app: &AppHandle, kind: &str, target: &str) -> Result<(), String> 
         "window" => crate::toggle_main(app),
         "output" if !target.is_empty() => outputs::switch_with_osd(app, target, "shortcut"),
         "outputnext" => outputs::cycle(app),
+        // Which channels the mixer shows; "" is all of them.
+        "view" => crate::views::show(app, target)?,
         "brb" => {
             if let Err(e) = brb::toggle(app) {
                 show_osd_text(app, "Stream mode", "Not set up", false, "mic");

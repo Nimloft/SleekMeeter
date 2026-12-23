@@ -157,6 +157,7 @@
     vstPresets: [], eqPresets: [], eqLive: false,
     appRoutes: {},
     appRouteInputs: {},
+    whySilent: true, askNewApps: true, mixerViews: [], mixerView: "", mixRoles: {},
     resume: { on: true, delaySecs: 4, fixWindows: true },
     language: "",
     vban: { remotes: [], commands: [] },
@@ -260,6 +261,8 @@
     onMixMonitorEnded(cb) { return this.listen("mix-monitor-ended", (e) => cb(e.payload)); }
     onAppRouteReset(cb) { return this.listen("app-route-reset", (e) => cb(e.payload)); }
     onAppsChanged(cb) { return this.listen("apps-changed", cb); }
+    onMixerView(cb) { return this.listen("mixer-view", (e) => cb(e.payload)); }
+    gameMixerTry() { return this.invoke("game_mixer_try"); }
     onMicFxStatus(cb) { return this.listen("micfx-status", (e) => cb(e.payload)); }
     perfStats() { return this.invoke("perf_stats"); }
     fallbackStatus(bus) { return this.invoke("output_fallback_status", { bus }); }
@@ -768,9 +771,18 @@
     }
     speakerDelayStop() { this._delayStop = true; return Promise.resolve(); }
     onSpeakerDelay(cb) { this._onDelay = cb; return Promise.resolve(); }
+    // What views.rs does when a scene that has a view loads.
+    async sceneView(scene) {
+      const s = structuredClone(await this.getSettings()), v = (s.mixerViews || []).find((x) => x.scene === scene);
+      if (!v || s.mixerView === v.name) return;
+      s.appearance ||= {};
+      for (const kind of ["strip", "bus"]) for (let i = 0; i < 8; i++) s.appearance[`${kind}-${i}`] = { ...s.appearance[`${kind}-${i}`], hidden: v.hidden.includes(`${kind}-${i}`) };
+      this._mixerView?.({ appearance: s.appearance, order: v.order || s.order, mixerView: v.name });
+    }
     loadScene(name) {
       const { channels, mics, partial } = this.sceneMixes.get(name) || {};
       this._sceneUndo?.({ id: this.keepMix(this._scene || ""), scene: name });
+      this.sceneView(name);
       this._scene = name;
       if (channels) {
         for (const [list, prefix] of [["strips", "Strip"], ["buses", "Bus"]]) {
@@ -862,6 +874,11 @@
       this.glides[key] = setInterval(() => {
         const k = Math.min(1, (performance.now() - t0) / ms);
         obj.gain = Math.round((from + (to - from) * k) * 100) / 100;
+        // Potato's levels per output go with it, as in setFloat.
+        if (m[1] === "Strip" && obj.layers?.length) {
+          const sel = this.state.buses.findIndex((b) => b.sel);
+          if (sel >= 0) obj.layers[sel] = obj.gain; else obj.layers.fill(obj.gain);
+        }
         this.emit();
         if (k >= 1) clearInterval(this.glides[key]);
       }, 33);
@@ -949,6 +966,8 @@
     }
     onAppRouteReset() { return Promise.resolve(); }
     onAppsChanged() { return Promise.resolve(); }
+    onMixerView(cb) { this._mixerView = cb; return Promise.resolve(); }
+    gameMixerTry() { return Promise.resolve(); }
     onMicFxStatus() { return Promise.resolve(); }
     perfStats() {
       const part = (name, avg) => ({ name, now: { count: 300, avgMs: avg, maxMs: avg * 4 }, all: { count: 9000, avgMs: avg, maxMs: avg * 9 } });

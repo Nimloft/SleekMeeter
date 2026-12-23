@@ -6,7 +6,7 @@
 // tray panel (both layouts) and the volume overlay at their own window sizes, where nothing may
 // reach past the window's edge.
 //   node tests/ui-themes.mjs [theme ...]
-// A new theme only needs adding to THEMES in src/app/17-start.js: this test reads that list.
+// A new theme only needs adding to THEMES in src/app/20-start.js: this test reads that list.
 import { spawn } from 'node:child_process';
 import { createServer } from 'node:http';
 import { readFileSync, mkdirSync } from 'node:fs';
@@ -87,7 +87,7 @@ function scan(edges) {
   const btns = [...document.querySelectorAll('button, select, .route, .tog')].filter(vis);
   // The apps tray scrolls sideways: only the part of an app that shows can be under another button.
   const seen = (e) => { const r = e.getBoundingClientRect(), t = e.closest('.tray-apps')?.getBoundingClientRect(); return t ? { left: Math.max(r.left, t.left), right: Math.min(r.right, t.right), top: r.top, bottom: r.bottom } : r; };
-  const layer = (x) => x.closest('dialog, .menu, [popover]') || document.body;
+  const layer = (x) => x.closest('dialog, .menu, [popover], #newAppCard') || document.body;
   for (let i = 0; i < btns.length; i++) for (let j = i + 1; j < btns.length; j++) {
     const a = btns[i], b = btns[j];
     if (a.contains(b) || b.contains(a) || layer(a) !== layer(b)) continue;
@@ -115,10 +115,23 @@ async function open(view) {
   await sleep(60);
   const section = async (name) => { bar('Settings')?.click(); await sleep(80); [...document.querySelectorAll('.settings-nav .btn')].find((b) => txt(b) === name)?.click(); };
   const tray = async () => { settings.appTray = true; applyTray(); if (!settings.appRoutes?.['notepad.exe']) await saveAssignment('notepad.exe', virtualStrips()[0]); await pollTray(); };
+  // The card about a new app floats over the mixer: only in its own view.
+  settings.askNewApps = view === 'newapp'; closeNewApp();
   const views = {
     tray: async () => { await tray(); document.querySelector('.app-chip[data-exe="spotify.exe"]').click(); },
     saved: async () => { await tray(); document.querySelector('#traySaved').click(); },
     mixer: () => {}, mini: () => bar('Mini mode')?.click(), about: () => document.querySelector('button.brand')?.click(),
+    // Everything channels can say at once: feeds lit, a silent channel, several picked, a mix chosen.
+    help: async () => {
+      const [a, b, c] = chans.filter((x) => x.kind === 'strip' && !x.mixerEl.hidden);
+      if (!settings.mixerViews?.length) saveView('Gaming');
+      setToggles(chans.filter((x) => x.kind === 'bus').map((x) => [a, x.info.param, false])); setToggles([[b, 'Mute', true]]); await sleep(250);
+      togglePicked(b); togglePicked(c);
+    },
+    chanmenu: async () => { clearPicked(); openChannelMenu([chans[1]], chans[1].mixerEl); },
+    newapp: async () => { settings.setupGuide = 'done'; settings.knownApps = []; newApp = null; await pollTray(); if (newAppCard.hidden) throw new Error('No new-app card'); },
+    viewsdlg: () => openViews(), history: () => { setToggles([[chans[2], 'Mute', !chans[2].data.mute]]); openMixHistory(); },
+    coach: () => { openMixCoach(); startMixCoach(); },
     more: () => bar('More actions')?.click(), apps: () => bar('App volumes')?.click(), mix: () => bar('Your mix')?.click(),
     outputs: () => bar('Switch between saved output')?.click(), scenes: () => bar('Scenes')?.click(), stream: () => bar('Stream')?.click(),
     appearance: () => section('Appearance & layout'), mixing: () => section('Mixing'), controls: () => section('Controls & remote'), system: () => section('System & backup'),
@@ -131,8 +144,8 @@ async function open(view) {
 }
 
 const SIZES = [
-  { w: 760, h: 520, views: ['mixer', 'tray', 'saved', 'mini', 'about', 'more', 'apps', 'mix', 'outputs', 'scenes', 'stream', 'appearance', 'mixing', 'controls', 'system'] },
-  { w: 1280, h: 800, views: ['mixer', 'tray', 'mini', 'about', 'more', 'scenes', 'appearance'] },
+  { w: 760, h: 520, views: ['mixer', 'tray', 'saved', 'mini', 'about', 'more', 'apps', 'mix', 'outputs', 'scenes', 'stream', 'appearance', 'mixing', 'controls', 'system', 'chanmenu', 'viewsdlg', 'history', 'coach', 'help', 'newapp'] },
+  { w: 1280, h: 800, views: ['mixer', 'tray', 'mini', 'about', 'more', 'scenes', 'appearance', 'chanmenu', 'help', 'newapp'] },
 ];
 
 let socket;
@@ -205,6 +218,9 @@ try {
       await run(`showOsd(${JSON.stringify({ theme, notice })}), new Promise(ok => setTimeout(ok, 60))`);
       for (const p of await run(`(${scan})(true)`)) problems.push(`${theme} · overlay (${n}) · ${p}`);
     }
+    await go('gamemix.html', 920, 250, `typeof showGameMix === 'function'`);
+    await run(`showGameMix({ theme: ${JSON.stringify(theme)}, ...{ chosen: 3, channels: Array.from({ length: 10 }, (_, i) => ({ kind: i < 7 ? 'strip' : 'bus', i, name: i % 2 ? 'Voice chat and calls' : 'Game', own: true, gain: i ? -6.5 : -60, mute: i === 4, color: ['slate', 'amber', 'coral', 'rose', 'violet', 'blue', 'cyan', 'green'][i % 8], icon: 'game' })) } }), new Promise(ok => setTimeout(ok, 200))`);
+    for (const p of await run(`(${scan})(true)`)) problems.push(`${theme} · in-game mixer · ${p}`);
   }
   await saved({ theme: 'graphite', panelLayout: 'rows' });
   assert.deepEqual(errors, [], 'No uncaught browser exceptions');

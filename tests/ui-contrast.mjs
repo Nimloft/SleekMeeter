@@ -322,6 +322,9 @@ try {
       await run(`showOsd(${JSON.stringify({ theme, notice, speakers: n === 'level' ? ['You', 'Sam'] : [] })}), new Promise(ok => setTimeout(ok, 80))`);
       await measure(theme, 'overlay ' + n, 'body');
     }
+    await load('gamemix.html', `typeof showGameMix === 'function'`);
+    await run(`showGameMix({ theme: ${JSON.stringify(theme)}, ...{ chosen: 3, channels: Array.from({ length: 10 }, (_, i) => ({ kind: i < 7 ? 'strip' : 'bus', i, name: i % 2 ? 'Voice chat and calls' : 'Game', own: true, gain: i ? -6.5 : -60, mute: i === 4, color: ['slate', 'amber', 'coral', 'rose', 'violet', 'blue', 'cyan', 'green'][i % 8], icon: 'game' })) } }), new Promise(ok => setTimeout(ok, 80))`);
+    await measure(theme, 'in-game mixer', 'body');
     await run(`localStorage.setItem('sleekmeeter-preview-settings', JSON.stringify(Object.assign(JSON.parse(localStorage.getItem('sleekmeeter-preview-settings')||'{}'), { theme: 'graphite' }))), 1`);
     if (report) {
       const list = faint[theme].sort((a, b) => a[0] - b[0]);
@@ -333,7 +336,7 @@ try {
   const unique = [...new Set(problems)];
   if (report) console.log(`\n${unique.length} problems:\n  ${unique.join('\n  ')}`);
   else assert.deepEqual(unique, [], `Hard to see:\n  ${unique.join('\n  ')}`);
-  console.log(`PASS: ${themes.length} themes, ${VIEWS.length + 4} views (${dialogs.length} dialogs, ${sections.length} Settings sections, the tray panel and overlay): ${measured} pieces of text and ${switched} switches can be seen.`);
+  console.log(`PASS: ${themes.length} themes, ${VIEWS.length + 5} views (${dialogs.length} dialogs, ${sections.length} Settings sections, the tray panel, overlay and in-game mixer): ${measured} pieces of text and ${switched} switches can be seen.`);
 } finally {
   if (socket?.readyState === WebSocket.OPEN) socket.send(JSON.stringify({ id: 999999, method: 'Browser.close' }));
   socket?.close(); await endEdge(edge, `${output}/profile`); server.close();

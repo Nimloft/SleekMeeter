@@ -1,4 +1,4 @@
-/* Sleekmeeter mixer UI, part 17 of 17: Themes, the title bar, and starting the app.
+/* Sleekmeeter mixer UI, part 20 of 20: Themes, the title bar, and starting the app.
    The parts load in order from index.html as plain scripts sharing one global scope (see
    src/app/README.md), so anything declared at the top of one part is visible in the others. */
 "use strict";
@@ -293,6 +293,8 @@ async function init() {
   buildChannels(settings.edition || 2);
   applyTray();
   pinBtn.setAttribute("aria-pressed", String(!!settings.alwaysOnTop));
+  paintHeaderButtons();
+  paintViewButton();
   if (PANEL) {
     // Pinned, fixed panel: mini rows only. Looks and hidden channels come from the mixer's settings.
     document.body.classList.add("is-mini", "is-panel");
@@ -389,6 +391,7 @@ async function init() {
     engine.onSoundFx((fx) => { if (fx) { settings.soundFx = fx; refreshSoundFxFields(); } }).catch(() => {});
     // A shortcut, MIDI, Stream Deck key, the phone or a scene switched auto upmix or moved it.
     engine.onAutoUpmix((au) => { if (au) { settings.autoUpmix = au; paintBusModes(); repaintAutoUpmix?.(); } }).catch(() => {});
+    engine.onMixerView(onMixerView).catch(() => {});
     engine.onFileDrop(onFilesDropped).catch(() => {});
     engine.onMidiLearned(onMidiLearned).catch(() => {});
   }

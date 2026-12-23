@@ -7,9 +7,9 @@ import { readFileSync } from 'node:fs';
 import { availableParallelism } from 'node:os';
 
 const only = process.argv.slice(2);
-const start = readFileSync('src/app/17-start.js', 'utf8');
+const start = readFileSync('src/app/20-start.js', 'utf8');
 const themes = [...start.slice(start.indexOf('const THEMES'), start.indexOf('\n];')).matchAll(/^\s*\["([a-z]+)"/gm)].map((m) => m[1]);
-if (themes.length < 5) throw new Error('THEMES not found in src/app/17-start.js');
+if (themes.length < 5) throw new Error('THEMES not found in src/app/20-start.js');
 const languages = [...readFileSync('src/index.html', 'utf8').matchAll(/src="lang\/([\w-]+)\.js"/g)].map((m) => m[1]);
 const groups = (list, size) => Array.from({ length: Math.ceil(list.length / size) }, (_, i) => list.slice(i * size, (i + 1) * size));
 let port = 9400;
@@ -20,7 +20,7 @@ const jobs = [
   ...split('ui-contrast.mjs', themes, 1, 'CONTRAST_PORT'),
   ...split('ui-languages.mjs', languages, 1, 'LANGUAGES_PORT'),
   ...split('ui-themes.mjs', themes, 5, 'THEMES_PORT'),
-  ...['tests/ui-smoke.mjs', 'tests/sound-tools.mjs', 'tests/lock.mjs', 'tests/new-tools.mjs', 'tests/automation.mjs', 'tests/streamdeck-ui.mjs', 'tests/settings-tools.mjs', 'scripts/i18n-check.mjs --strict', 'streamdeck/tests/plugin.test.cjs', 'streamdeck/tests/studio.test.cjs',
+  ...['tests/ui-smoke.mjs', 'tests/sound-tools.mjs', 'tests/lock.mjs', 'tests/new-tools.mjs', 'tests/mixer-tools.mjs', 'tests/automation.mjs', 'tests/streamdeck-ui.mjs', 'tests/settings-tools.mjs', 'scripts/i18n-check.mjs --strict', 'streamdeck/tests/plugin.test.cjs', 'streamdeck/tests/studio.test.cjs',
     'streamdeck/tests/media-worker.test.cjs', 'tests/migration-ui.test.cjs'].map(plain),
 ].filter((j) => !only.length || only.some((o) => j.name.includes(o)));
 

@@ -1062,7 +1062,6 @@ body.is-mixwin .mx-track { flex: 1; height: auto; min-height: 80px; }
 .profile-list .tog.auto-pf { width: 56px; height: 40px; flex: none; }
 .profile-list .tog.auto-pf[aria-pressed="true"] { background: var(--amber); color: var(--on-ink); }
 .field-note { margin: 12px 0 0; font-size: var(--s-1); color: var(--muted); }
-#outputsBtn[data-live="1"]::after { content: ""; display: inline-block; width: 6px; height: 6px; margin-left: 7px; border-radius: 50%; vertical-align: 1px; background: var(--amber); box-shadow: 0 0 calc(6px * var(--glow)) var(--amber); }
 
 /* ---------- volume per app ---------- */
 .dlg.apps-dlg { width: min(780px, calc(100vw - 32px)); }
@@ -1737,3 +1736,127 @@ body.short-3 .strip .fader { min-height: 34px; }
 .tour-item { display: flex; flex-direction: column; gap: 3px; padding: 10px 12px; text-align: left; font: inherit; color: var(--ink-2); background: var(--key); border: 1px solid var(--line); border-radius: 8px; cursor: pointer; }
 .tour-item strong { color: var(--ink); }
 .tour-item:hover, .tour-item.seen { border-color: var(--acc); }
+
+/* ---------- outputs: what feeds them (17-channels.js) ---------- */
+.feeds {
+  grid-column: 1 / -1; height: 25px; min-width: 0; padding: 0 3px; border: 0; border-radius: 6px; cursor: pointer;
+  display: flex; align-items: center; justify-content: center; gap: 2px; overflow: hidden; color: var(--ink-2); background: none;
+}
+.feeds:not(:disabled):hover { background: var(--key); }
+.feeds[aria-pressed="true"] { background: var(--key-hi); box-shadow: inset 0 0 0 1px var(--busc); }
+.feeds:disabled { cursor: default; }
+.feed { display: grid; place-items: center; width: 17px; height: 17px; flex: none; color: color-mix(in srgb, var(--acc) 75%, var(--ink)); }
+/* Themes whose channels are painted, or whose colors are close to them: the icons in the text color. */
+body:is([data-theme="lacquer"], [data-theme="glass"], [data-theme="nordic"], [data-theme="riso"], [data-theme="bricks"], [data-theme="clay"]) .feed { color: var(--ink); }
+body:is([data-theme="lacquer"], [data-theme="nordic"]) .feed { color: #fff; }
+.feed.quiet { opacity: .38; }
+.feeds-more { color: var(--ink); font-size: 11px; font-weight: 700; padding-left: 2px; }
+.feeds-none { font-size: 11px; color: var(--ink-2); white-space: nowrap; }
+.modes[data-feeds="mode"] .tog:not(.bus-mode) { display: none; }
+.modes[data-feeds="tight"] { grid-template-columns: 24px repeat(2, minmax(0, 1fr)); }
+.modes[data-feeds="tight"] .feeds { grid-column: auto; }
+.modes[data-feeds="tight"] .feeds-more { padding: 0; }
+/* One output picked: its inputs stay lit, the rest of the mixer steps back. */
+body.feed-focus #desk .strip:not(.feed-lit) { opacity: .28; }
+body.feed-focus #desk .strip { transition: opacity .15s; }
+
+/* ---------- channels: why there's no sound, and picking several ---------- */
+.strip-routes { position: relative; }
+.why {
+  position: absolute; left: 0; right: 0; top: calc(100% + 9px); z-index: 3; display: flex; flex-direction: column; align-items: center; gap: 1px;
+  padding: 5px 6px 6px; border: 0; border-radius: 8px; cursor: pointer; font: inherit; font-size: 11px; line-height: 14px; text-align: center;
+  color: var(--ink); background: var(--flyout); box-shadow: 0 0 0 1px var(--amber), var(--pop-shadow); overflow-wrap: anywhere;
+}
+.why-fix { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 700; text-decoration: underline; text-underline-offset: 2px; }
+.why:hover { background: color-mix(in srgb, var(--amber) 14%, var(--flyout)); }
+/* A short window: only the fix, so the fader under it can still be reached. */
+@media (max-height: 640px) { .why > span { display: none; } .why { top: calc(100% + 4px); padding: 2px 4px; } }
+.strip.picked { outline: 2px solid var(--amber); outline-offset: -2px; }
+.pick-bar {
+  position: fixed; left: 50%; transform: translateX(-50%); z-index: 19; display: flex; align-items: center; gap: 6px;
+  max-width: calc(100% - 24px); padding: 4px 5px 4px 14px; border-radius: 12px; background: var(--flyout); color: var(--ink); box-shadow: 0 0 0 1px var(--amber), var(--pop-shadow);
+}
+.pick-bar > span { margin-right: 6px; font-weight: 600; white-space: nowrap; }
+.pick-bar .btn { height: 28px; padding: 0 10px; }
+.is-mini .pick-bar { display: none; }
+.chan-menu { max-height: calc(100vh - 8px); overflow-y: auto; }
+.chan-menu button { padding-block: 5px; }
+.chan-menu button[aria-checked="true"]::before, .view-menu button[aria-checked="true"]::before { color: var(--amber); }
+.chan-menu .has-more { padding-right: 28px; }
+.chan-menu .has-more::after { content: "›"; position: absolute; right: 12px; }
+.menu-colours { display: grid; grid-template-columns: repeat(8, 22px); gap: 5px; padding: 5px 12px; }
+.menu .menu-colours .swatch { display: block; width: 22px; height: 22px; padding: 0; background: var(--acc); }
+
+/* ---------- whose mix, and which view (18-mixes.js) ---------- */
+.group[data-color] { --mixc: var(--acc); }
+.mix-for { flex: 1 1 0; width: 0; min-width: 0; margin: 0; }
+.mix-tabs { flex: 1 1 0; min-width: 0; display: flex; gap: 3px; overflow: hidden; }
+.mix-for:not(.as-list) .mix-pick { display: none; }
+.mix-for.as-list .mix-tabs { visibility: hidden; position: absolute; }
+.mix-pick { display: inline-flex; align-items: center; gap: 6px; min-width: 0; }
+.mix-pick select { min-width: 0; max-width: 190px; text-overflow: ellipsis; }
+.mix-tab {
+  flex: 0 1 auto; min-width: 54px; height: 24px; padding: 0 9px; border: 0; border-radius: 6px; cursor: pointer; background: none; color: var(--ink-2);
+  font: inherit; font-size: var(--s-1); font-weight: 600; white-space: nowrap; max-width: 130px; overflow: hidden; text-overflow: ellipsis;
+}
+.mix-tab:hover { background: var(--key); color: var(--ink); }
+.mix-tab[aria-pressed="true"] { background: var(--key-hi); color: var(--ink); box-shadow: inset 0 -2px var(--acc, var(--amber)); }
+body.mixing-output .mix-for select { box-shadow: 0 0 0 1px var(--mixc, var(--amber)); color: var(--ink); }
+body.mixing-output #inputs .strip { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--mixc, var(--amber)) 60%, transparent), var(--mod-shadow); }
+.view-wrap { margin-right: auto; min-width: 0; }
+.view-btn {
+  display: inline-flex; align-items: center; gap: 6px; max-width: 150px; height: 24px; padding: 0 8px; border: 0; border-radius: 6px; cursor: pointer;
+  background: none; color: var(--ink-2); font: inherit; font-size: var(--s-1); font-weight: 600;
+}
+.view-btn svg { flex: none; }
+.view-btn span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.view-btn:hover, .view-btn[aria-expanded="true"] { background: var(--key); color: var(--ink); }
+.view-list li select { width: 130px; height: 40px; }
+.view-list .load { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dlg.views-dlg { width: min(620px, calc(100vw - 32px)); }
+
+/* ---------- the header ---------- */
+body:not(.is-mini, .is-panel) .bar [data-tucked] { display: none !important; }
+.bar .outputs-btn { display: block; max-width: 132px; overflow: hidden; text-overflow: ellipsis; }
+.bar .ab-btn { box-shadow: 0 0 0 1px var(--amber); }
+.header-buttons { margin: 4px 0; padding: 8px 12px 10px; border: 1px solid var(--line); border-radius: 8px; }
+.header-buttons legend { padding: 0 4px; font-weight: 600; }
+#headerButtons { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 4px 12px; }
+#headerButtons .check { white-space: nowrap; }
+
+/* ---------- mix history and Balance my mix ---------- */
+.dlg.mix-history, .dlg.mix-coach { width: min(520px, calc(100vw - 32px)); }
+.mix-steps { list-style: none; margin: 0 0 14px; padding: 0; max-height: 300px; overflow: auto; display: grid; gap: 2px; }
+.mix-steps .load {
+  display: flex; justify-content: space-between; gap: 12px; width: 100%; min-height: 32px; padding: 6px 10px; border: 0; border-radius: 6px; cursor: pointer;
+  background: none; color: var(--ink); font: inherit; text-align: left; overflow-wrap: anywhere;
+}
+.mix-steps .load:hover { background: var(--key); }
+.mix-steps .load[aria-current] { background: var(--key-hi); box-shadow: inset 3px 0 var(--amber); }
+.mix-steps .undone .load > span { opacity: .6; text-decoration: line-through; }
+.mix-steps time { flex: none; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.mc-bar { height: 8px; margin: 0 0 12px; border-radius: 4px; overflow: hidden; background: var(--rail); }
+.mc-bar i { display: block; height: 100%; background: var(--amber); transform: scaleX(0); transform-origin: left; }
+.mc-list { list-style: none; margin: 0 0 14px; padding: 0; display: grid; gap: 4px; }
+.mc-list li { display: flex; align-items: center; gap: 10px; min-height: 32px; }
+.mc-name { flex: 1; min-width: 0; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mc-list select { flex: none; width: 140px; }
+.mc-heard { width: 90px; color: var(--ink-2); font-size: var(--s-1); }
+.mc-heard:empty { display: none; }
+.mc-heard.on { color: var(--ink); font-weight: 700; }
+.mc-change { font-variant-numeric: tabular-nums; }
+
+/* ---------- a new app: where should it play? ---------- */
+.new-app {
+  position: fixed; right: 16px; bottom: 16px; z-index: 37; width: min(340px, calc(100vw - 32px)); padding: 14px; border-radius: 12px;
+  background: var(--flyout); color: var(--ink); box-shadow: 0 0 0 1px var(--line), var(--pop-shadow);
+}
+.new-app-head { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
+.new-app-head p { margin: 0; }
+.new-app .app-av { width: 30px; height: 30px; flex: none; border-radius: 7px; display: grid; place-items: center; font-weight: 700; background: var(--key); }
+.new-app .app-av img { width: 26px; height: 26px; display: block; }
+.new-app .btn { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+.new-app-foot { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px 14px; margin-top: 12px; }
+body:has(#appTray:not([hidden])) .new-app { bottom: 58px; }
+.is-mini .new-app { display: none; }
+@media (forced-colors: active) { .strip.picked { outline-color: Highlight; } }

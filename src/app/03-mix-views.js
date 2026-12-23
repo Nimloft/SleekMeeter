@@ -1,4 +1,4 @@
-/* Sleekmeeter mixer UI, part 3 of 17: Output mix, live monitor, Potato output select, Game / Chat balance and the offline overlay.
+/* Sleekmeeter mixer UI, part 3 of 20: Output mix, live monitor, Potato output select, Game / Chat balance and the offline overlay.
    The parts load in order from index.html as plain scripts sharing one global scope (see
    src/app/README.md), so anything declared at the top of one part is visible in the others. */
 "use strict";
@@ -293,6 +293,7 @@ engine.onMixMonitorEnded((message) => { monitoring = false; monitorStatus.textCo
 
 /* ---------- Potato output select: the faders set one output's mix ---------- */
 const mixFor = $("#mixFor");
+let mixSel = null; // the output whose mix the faders set, -1 for every output, null without Potato
 function applyMixFor(st) {
   const on = st.edition === 3 && (st.buses || []).length > 0;
   $("#mixForWrap").hidden = !on || PANEL;
@@ -309,7 +310,7 @@ function applyMixFor(st) {
   if (!on) mixViewDlg.dataset.built = "";
   else if ((MIXWIN || mixViewDlg.open) && mixSig() !== mixViewDlg.dataset.built) buildMixView();
   paintMixView();
-  if (!on) { document.body.classList.remove("mixing-output"); return; }
+  if (!on) { document.body.classList.remove("mixing-output"); mixSel = null; if (!SIDE) paintMixTabs(); return; }
   const buses = chans.filter((c) => c.kind === "bus");
   const want = ["", ...buses.map((b) => String(b.i))].join("|") + "#" + buses.map(displayName).join("|");
   if (mixFor.dataset.built !== want) {
@@ -321,12 +322,10 @@ function applyMixFor(st) {
   const sel = st.buses.findIndex((b) => b.sel);
   if (document.activeElement !== mixFor) mixFor.value = sel < 0 ? "" : String(sel);
   document.body.classList.toggle("mixing-output", sel >= 0);
+  mixSel = sel;
 }
 mixFor.addEventListener("change", () => {
-  const pick = mixFor.value === "" ? -1 : +mixFor.value;
-  // Voicemeeter lets several be selected through its API; Sleekmeeter keeps it to one.
-  chans.filter((c) => c.kind === "bus").forEach((b) => sendFloat(`Bus[${b.i}].Sel`, b.i === pick ? 1 : 0));
-  toast(pick < 0 ? "Faders set every output again" : `Input faders now set ${mixFor.selectedOptions[0].textContent}'s mix`);
+  pickMix(mixFor.value === "" ? -1 : +mixFor.value);
 });
 
 /* ---------- Game / Chat balance ---------- */

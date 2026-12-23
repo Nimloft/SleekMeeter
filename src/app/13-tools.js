@@ -1,4 +1,4 @@
-/* Sleekmeeter mixer UI, part 13 of 17: Check my setup, Windows sound output, the crackle doctor, mic coach, backups, Quick Actions and Audio Event History.
+/* Sleekmeeter mixer UI, part 13 of 20: Check my setup, Windows sound output, the crackle doctor, mic coach, backups, Quick Actions and Audio Event History.
    The parts load in order from index.html as plain scripts sharing one global scope (see
    src/app/README.md), so anything declared at the top of one part is visible in the others. */
 "use strict";
@@ -703,6 +703,11 @@ function quickActions() {
     ["Mic coach", "Tools", "microphone pops plosives sibilance esses boomy distance clipping noise", () => openCoach()],
     ["Audio Event History", "Tools", "timeline log fallback device plugin quarantine", openAudioEvents],
     ["OBS audio tracks", "Tools", "stream vod recording duplicate desktop capture", openObsAudio],
+    ["Balance my mix", "Tools", "automatic levels suggest faders loud quiet voices game music", openMixCoach],
+    ["Mix history", "Tools", "undo changes back earlier compare a b", openMixHistory],
+    ["Compare two mixes", "Tools", "a/b ab compare switch", () => (mixCompare ? flipCompare() : startCompare())],
+    ["Mixer views", "Tools", "layout channels hide show order gaming streaming", openViews],
+    ["In-game mixer", "Tools", "overlay game hold shortcut wheel gamepad", () => tourSetting("#gameMixTry")],
     ["Game / Chat balance", "Tools", "chatmix discord headset", openBalance],
     ["Equalizer", "Tools", "eq parametric bands autoeq peace headphones bass treble preset", () => openEq()],
     ["Mic Chain", "Tools", "microphone tune-up wizard calibration room tone gate gain compressor denoiser", openChain],
@@ -735,6 +740,7 @@ function quickActions() {
   if (connected && layout.edition >= 2) actions.push(["Line up speakers", "Tools", "delay latency sync bluetooth tv echo measure", () => openDelay()]);
   if (connected) for (const [action, name] of ACTIONS) if (action.startsWith("media") && action !== "mediaplay" && action !== "mediapause") actions.push([name, "Tools", "spotify song media track", () => engine.actionRun(action, "").catch(fail)]);
   if (RP().on) actions.push(["Listen back to a replay", "Stream", "instant replay trim clip save", openReplay]);
+  for (const v of mixerViews()) actions.push([`Show the ${v.name} view`, "Tools", `mixer view ${v.name}`, () => showView(v.name), `View:${v.name}`]);
   for (const m of macros()) actions.push([`Run ${m.name}`, "Macro", m.name, () => engine.macroRun(m.name).catch(fail), `Macro:${m.name}`]);
   if (connected) {
     actions.push(["Listen to a mix", "Tools", "monitor stream headphones audition", openMonitor]);

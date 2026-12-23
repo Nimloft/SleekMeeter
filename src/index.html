@@ -63,12 +63,13 @@
     <div class="bar-group full-only" role="group" aria-label="Mixer tools">
     <button class="btn full-only" id="appsBtn" type="button" title="App volumes, saved assignments and audio flow">Apps</button>
     <button class="btn full-only" id="mixViewBtn" type="button" hidden title="Every input's level on every output at once, like Voicemeeter's Streamer View">Mix</button>
-    <button class="btn full-only" id="outputsBtn" type="button" title="Switch between saved output devices">Outputs</button>
+    <button class="btn full-only outputs-btn" id="outputsBtn" type="button" title="Switch between saved output devices">Outputs</button>
     <button class="btn full-only" id="scenesBtn" type="button">Scenes</button>
     </div>
     <button class="btn icon full-only" id="undoMixer" type="button" disabled title="Undo mixer change (Ctrl+Z)" aria-label="Undo mixer change">
       <svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 4 3 8l4 4M3 8h9a4 4 0 0 1 0 8H8"/></svg>
     </button>
+    <button class="btn full-only ab-btn" id="abBtn" type="button" hidden title="Click to switch between your two mixes. Right-click for the mix history">Mix A</button>
     <button class="btn icon full-only" id="redoMixer" type="button" disabled title="Redo mixer change (Ctrl+Y)" aria-label="Redo mixer change">
       <svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 4l4 4-4 4M17 8H8a4 4 0 0 0 0 8h4"/></svg>
     </button>
@@ -129,8 +130,11 @@
       </button>
       <div class="menu" id="moreMenu" role="menu" hidden>
         <button role="menuitem" type="button" data-action="quick">Quick Actions… <kbd>Ctrl+K</kbd></button>
+        <div id="moreTucked" role="presentation"></div>
         <hr role="separator">
         <div class="menu-label" role="presentation">Microphone & mix</div>
+        <button role="menuitem" type="button" data-action="mixhistory">Mix history and compare…</button>
+        <button role="menuitem" type="button" data-action="mixcoach">Balance my mix…</button>
         <button role="menuitem" type="button" data-action="eq">Equalizer…</button>
         <button role="menuitem" type="button" data-action="voice">Voice and effects…</button>
         <button role="menuitem" type="button" data-action="chain">Mic Chain…</button>
@@ -154,6 +158,7 @@
         <button role="menuitem" type="button" data-action="restart">Restart audio engine</button>
         <hr role="separator">
         <div class="menu-label" role="presentation">Mixer layout</div>
+        <button role="menuitem" type="button" data-action="views">Mixer views…</button>
         <button role="menuitem" type="button" data-action="subs">Show / hide all device names</button>
         <button role="menuitemcheckbox" aria-checked="false" type="button" data-action="simple">Focused mixer</button>
         <button role="menuitem" type="button" data-action="resetorder">Reset channel order</button>
@@ -180,7 +185,10 @@
       <div class="group-head">
         <h2 id="inputsTitle">Inputs</h2>
         <button class="btn" id="balanceMixer" type="button" hidden>Game / Chat</button>
-        <label class="mix-for" id="mixForWrap" hidden title="Potato: choose an output and the input faders set what that output gets, like Voicemeeter's own output select"><span>Faders set</span><select id="mixFor"></select></label>
+        <div class="mix-for" id="mixForWrap" hidden>
+          <div class="mix-tabs" id="mixTabs" role="group" aria-label="Whose mix the input faders set"></div>
+          <label class="mix-pick" title="Potato: choose an output and the input faders set what that output gets, like Voicemeeter's own output select"><span>Faders set</span><select id="mixFor"></select></label>
+        </div>
         <button class="linkish" type="button" data-reveal="strip" hidden></button>
       </div>
       <div class="balance-scale balance-pin" id="balancePin" hidden>
@@ -192,11 +200,26 @@
     <section class="group outputs" aria-labelledby="outputsTitle">
       <div class="group-head">
         <h2 id="outputsTitle">Outputs</h2>
+        <div class="view-wrap" id="viewWrap"><button class="view-btn" id="viewBtn" type="button" aria-haspopup="menu" aria-expanded="false" title="Mixer views: which channels show, and in what order"><svg viewBox="0 0 20 20" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M4 4v12M10 4v12M16 4v12"/><path d="M2.5 12h3M8.5 7h3M14.5 11h3" stroke-width="2.6"/></svg><span id="viewName">Everything</span></button></div>
         <button class="linkish" type="button" data-reveal="bus" hidden></button>
       </div>
       <div class="strips" id="outputs"></div>
     </section>
   </main>
+
+  <div class="menu mute-menu view-menu" id="viewMenu" role="menu" aria-label="Mixer views" hidden></div>
+  <div class="pick-bar" id="pickBar" role="toolbar" aria-label="Selected channels" hidden>
+    <span id="pickCount" role="status"></span>
+    <button class="btn" id="pickMute" type="button">Mute</button>
+    <button class="btn" id="pickUnmute" type="button">Unmute</button>
+    <button class="btn" id="pickMore" type="button" aria-haspopup="menu">More…</button>
+    <button class="btn" id="pickDone" type="button">Clear</button>
+  </div>
+  <div class="new-app" id="newAppCard" role="dialog" aria-label="New app" hidden>
+    <div class="new-app-head"><span class="app-av" id="newAppIcon" aria-hidden="true"></span><p id="newAppText"></p></div>
+    <div class="btn-row" id="newAppChannels"></div>
+    <div class="new-app-foot"><button class="linkish" id="newAppLeave" type="button">Leave it where it is</button><button class="linkish" id="newAppNever" type="button">Don't ask about new apps</button></div>
+  </div>
 
   <section class="app-tray full-only" id="appTray" hidden aria-label="Apps">
     <span class="tray-title">Apps</span>
@@ -374,6 +397,56 @@
       <button class="btn" id="addRule" type="button">Add rule</button>
       <p class="hint" id="rulesEmpty" hidden>Save a scene or an output profile, or make a macro, then you can switch to it automatically.</p>
     </section>
+  </dialog>
+
+  <dialog class="dlg views-dlg" id="viewsDlg" aria-labelledby="viewsTitle">
+    <form method="dialog" class="dlg-head">
+      <h2 id="viewsTitle">Mixer views</h2>
+      <button class="btn icon" value="close" aria-label="Close">
+        <svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"><path d="M5 5l10 10M15 5L5 15" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+      </button>
+    </form>
+    <p class="hint">A view is which channels the mixer shows, and in what order. Hide and drag channels until it looks right, then save it. It changes nothing you hear.</p>
+    <ul class="scene-list view-list" id="viewList"></ul>
+    <form class="scene-save" id="viewSave">
+      <input type="text" id="viewNameInput" maxlength="24" placeholder="Name, for example Gaming" aria-label="View name" autocomplete="off">
+      <button class="btn primary">Save this view</button>
+    </form>
+    <p class="field-note">Rules in Scenes and your shortcuts can switch views too.</p>
+  </dialog>
+
+  <dialog class="dlg mix-history" id="mixHistoryDlg" aria-labelledby="mixHistoryTitle">
+    <form method="dialog" class="dlg-head">
+      <h2 id="mixHistoryTitle">Mix history</h2>
+      <button class="btn icon" value="close" aria-label="Close">
+        <svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"><path d="M5 5l10 10M15 5L5 15" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+      </button>
+    </form>
+    <p class="hint">What you changed in this window since it opened, newest first. Click a line to go back to just after it.</p>
+    <ol class="mix-steps" id="mixHistoryList" reversed></ol>
+    <h3 class="sub-h">Compare two mixes</h3>
+    <p class="hint">Keep this mix as A, change what you like for B, then switch between the two while you listen.</p>
+    <div class="btn-row"><button class="btn" id="compareStart" type="button">Start comparing</button><button class="btn primary" id="compareFlip" type="button" hidden></button><button class="btn" id="compareEnd" type="button" hidden></button></div>
+  </dialog>
+
+  <dialog class="dlg mix-coach" id="mixCoachDlg" aria-labelledby="mixCoachTitle">
+    <form method="dialog" class="dlg-head">
+      <h2 id="mixCoachTitle">Balance my mix</h2>
+      <button class="btn icon" value="close" aria-label="Close">
+        <svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"><path d="M5 5l10 10M15 5L5 15" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+      </button>
+    </form>
+    <p class="hint" id="mixCoachStatus" role="status"></p>
+    <div class="mc-bar" id="mixCoachBar" hidden><i id="mixCoachFill"></i></div>
+    <ul class="mc-list" id="mixCoachList"></ul>
+    <div class="btn-row">
+      <button class="btn primary" id="mixCoachStart" type="button">Start listening</button>
+      <button class="btn" id="mixCoachStop" type="button" hidden>Stop now</button>
+      <button class="btn primary" id="mixCoachTry" type="button" hidden>Try these levels</button>
+      <button class="btn" id="mixCoachAgain" type="button" hidden>Listen again</button>
+      <button class="btn primary" id="mixCoachKeep" type="button" hidden>Keep them</button>
+      <button class="btn" id="mixCoachBack" type="button" hidden>Put it back</button>
+    </div>
   </dialog>
 
   <dialog class="dlg share-dlg" id="shareDlg" aria-labelledby="shareTitle">
@@ -1804,12 +1877,15 @@
         <label class="check"><input type="checkbox" id="setFocused"><span>Focused mixer: show faders, meters, Mute and the routes that are on, and keep everything else in each channel's settings</span></label>
         <label class="check"><input type="checkbox" id="setSurroundMeters"><span>Show every channel in the meters of virtual inputs and outputs (L, R, C, LFE, SL, SR, BL, BR), to check 5.1 and 7.1 sound at a glance. Their meters get a little wider; mini mode and the tray panel keep left and right</span></label>
         <label class="check"><input type="checkbox" id="setRouteNames"><span>Show output names on the routing buttons (like Headphones instead of A1)</span></label>
+        <label class="check"><input type="checkbox" id="setWhySilent"><span>Say on a channel why it can't be heard (not sent anywhere, fader all the way down…), with a button that fixes it</span></label>
+        <label class="check"><input type="checkbox" id="setAskNewApps"><span>Ask which channel a new app should play through, the first time it makes sound</span></label>
         <label class="check"><input type="checkbox" id="setHideFxTags"><span>Hide the tags under each channel's name that show what changes its sound (Comp, Clean-up, Limit −6…). Click a tag to open where it's set</span></label>
         <label class="check"><input type="checkbox" id="setHideSoloMono"><span>Hide the Solo and Mono buttons under each input and the Mono and EQ buttons on each output, for a cleaner mixer. They're still in each channel's settings (click its icon), and a button that's switched on keeps showing</span></label>
         <div id="extraBusesRow" hidden>
           <label class="check"><input type="checkbox" id="setExtraBuses"><span>Show the A4 and A5 buttons on each input (Potato only). Leave this off to keep the mixer tidy; a button always shows if that input already sends there</span></label>
         </div>
         <div class="field wide"><label for="setBalanceButton">Game / Chat button</label><select id="setBalanceButton"><option value="always">Always show it</option><option value="setup">Only once Game / Chat is set up</option><option value="never">Hide it (still in ⋯ and Quick Actions)</option></select></div>
+        <fieldset class="header-buttons"><legend>Buttons at the top</legend><p class="hint">The ones you untick move to the ⋯ menu.</p><div id="headerButtons"></div></fieldset>
         <label class="check"><input type="checkbox" id="setLockArrangement"><span>Lock channel arrangement to prevent accidental reordering. Faders and buttons still work</span></label>
         <label class="check"><input type="checkbox" id="setWindowFixed"><span>Keep the window in place: it can't be dragged or resized, and it goes back if Windows moves it, for example when a monitor wakes up</span></label>
         <p class="hint">To stop accidental clicks too, use the padlock at the top of the mixer. While it's locked, Stream Deck keys, shortcuts and the phone page still work.</p>
@@ -1847,6 +1923,13 @@
         </div>
         <p class="hint field-hint" id="holdHint" hidden>After you let go of a push-to-talk shortcut, so the end of a word isn't cut off.</p>
         <p class="problems" id="hotkeyProblems" role="alert" hidden></p>
+      </section>
+      <section data-settings-category="controls" data-settings-keywords="in-game overlay game mixer hold wheel gamepad volume fullscreen borderless">
+        <h3>In-game mixer</h3>
+        <p class="hint">Hold a shortcut and a small mixer shows over your game. The mouse wheel changes the level, left and right click choose the channel and the middle button mutes. The arrow keys and a gamepad's D-pad and A work too. Let go and it's gone.</p>
+        <p class="hint">It shows over games in borderless or windowed mode, not in exclusive fullscreen.</p>
+        <p class="hint" id="gameMixKeys" hidden></p>
+        <div class="btn-row"><button class="btn" id="gameMixAdd" type="button">Add the shortcut</button><button class="btn" id="gameMixTry" type="button">Show it for a few seconds</button></div>
       </section>
       <section data-settings-category="controls" id="macrosSection" data-settings-keywords="macro steps sequence chain several actions">
         <h3>Macros</h3>
@@ -2193,6 +2276,9 @@
   <script src="app/14-extras.js"></script>
   <script src="app/15-eq.js"></script>
   <script src="app/16-voice.js"></script>
-  <script src="app/17-start.js"></script>
+  <script src="app/17-channels.js"></script>
+  <script src="app/18-mixes.js"></script>
+  <script src="app/19-guides.js"></script>
+  <script src="app/20-start.js"></script>
 </body>
 </html>

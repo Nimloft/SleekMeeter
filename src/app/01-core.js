@@ -1,4 +1,4 @@
-/* Sleekmeeter mixer UI, part 1 of 17: Shared helpers, settings, the channel model, faders, meters and incoming state.
+/* Sleekmeeter mixer UI, part 1 of 20: Shared helpers, settings, the channel model, faders, meters and incoming state.
    The parts load in order from index.html as plain scripts sharing one global scope (see
    src/app/README.md), so anything declared at the top of one part is visible in the others. */
 "use strict";
@@ -385,7 +385,7 @@ function paintFxTags(ch) {
   }
   return tags.length > 0;
 }
-// Show the tags that fit, then "+2" for the rest (its tooltip names them).
+// Show the tags when they all fit, else one "7 effects" tag (its tooltip names them).
 function fitFxLine(ch) {
   const line = ch.fxLine;
   if (!line || !line.offsetParent) return;
@@ -395,13 +395,12 @@ function fitFxLine(ch) {
   if (line.scrollWidth <= line.clientWidth + 1) return;
   const more = Object.assign(document.createElement("button"), { type: "button", className: "fx-tag fx-more" });
   more.addEventListener("click", () => openDrawer(ch, "sound"));
+  // One long tag is cut short rather than counted: "1 effects" would say less than its name.
+  if (tags.length < 2) return;
+  for (const t of tags) t.hidden = true;
+  more.textContent = `${tags.length} effects`;
+  more.title = tags.map((t) => `${t.textContent}: ${t.title}`).join(" · ");
   line.append(more);
-  for (let i = tags.length - 1; i > 0; i--) {
-    tags[i].hidden = true;
-    more.textContent = `+${tags.length - i}`;
-    if (line.scrollWidth <= line.clientWidth + 1) break;
-  }
-  more.title = tags.filter((t) => t.hidden).map((t) => `${t.textContent}: ${t.title}`).join(" · ");
 }
 let fxFitTimer = 0;
 window.addEventListener("resize", () => {
@@ -439,14 +438,25 @@ const gainScope = (ch) => ch.kind === "strip" ? (lastState?.buses || []).findInd
 function recordMixerChange(changes) {
   const changed = changes.filter((c) => c.before !== c.after);
   if (!changed.length) return;
+  changed.at = Date.now();
+  // Scrolling a fader is one step, not one for every notch.
+  const last = mixerUndo.at(-1), one = changed[0], was = last?.[0];
+  if (changed.length === last?.length && one.param === "Gain" && changed.at - last.at < 900 && !mixerRedo.length
+    && changed.every((c, i) => c.param === "Gain" && last[i].param === "Gain" && last[i].ch === c.ch && last[i].scope === c.scope && last[i].after === c.before)
+    && Math.sign(one.after - one.before) === Math.sign(was.after - was.before)) {
+    changed.forEach((c, i) => { last[i].after = c.after; });
+    last.at = changed.at;
+    return paintUndo();
+  }
   mixerUndo.push(changed);
-  if (mixerUndo.length > 40) mixerUndo.shift();
+  if (mixerUndo.length > 100) mixerUndo.shift();
   mixerRedo.length = 0;
   paintUndo();
 }
 function paintUndo() {
   $("#undoMixer").disabled = !mixerUndo.length;
   $("#redoMixer").disabled = !mixerRedo.length;
+  paintMixHistory?.();
   // The equalizer and Voice and effects have their own pair, for what's done in them.
   for (const b of document.querySelectorAll("[data-step]")) b.disabled = !(b.dataset.step === "redo" ? mixerRedo : mixerUndo).at(-1)?.[0].values;
 }
@@ -484,6 +494,8 @@ async function stepValues(values, redo) {
   return true;
 }
 function gainMembers(ch) {
+  // Channels picked with Ctrl+click move together (17-channels.js), whatever groups they're in.
+  if (isPicked(ch)) return pickedChannels().filter((c) => gainScope(c) === gainScope(ch));
   if (gainScope(ch) >= 0) return [ch];
   const group = faderGroups().find((g) => Array.isArray(g.members) && g.members.includes(ch.prefix));
   const members = group ? chans.filter((c) => group.members.includes(c.prefix)) : [ch];
@@ -630,20 +642,24 @@ function writeMixerToggle(ch, param, on) {
   sendFloat(`${ch.prefix}.${param}`, on ? 1 : 0);
 }
 // One step back or forward. Redo is undo with before and after swapped.
-async function stepMixer(redo) {
-  if (gainGesture) return;
+// Returns whether it worked; "quiet" says nothing (jumping several steps in the mix history).
+async function stepMixer(redo, quiet = false) {
+  if (gainGesture) return false;
+  const say = (text) => { if (!quiet) toast(text); };
   const step = (redo ? mixerRedo : mixerUndo).pop();
-  if (!step) return;
+  if (!step) return false;
+  const other = redo ? mixerUndo : mixerRedo;
   if (step[0].scene) {
     // A whole scene: Sleekmeeter kept the mix from before it (sceneundo.rs).
     const { scene, name } = step[0];
     paintUndo();
     let back;
-    try { back = await engine.sceneUndo(scene); } catch (e) { return fail(e); }
-    (redo ? mixerUndo : mixerRedo).push([{ ...step[0], scene: back.id }]);
+    try { back = await engine.sceneUndo(scene); } catch (e) { fail(e); return false; }
+    other.push(Object.assign([{ ...step[0], scene: back.id }], { at: step.at }));
     paintUndo();
     if (back.scene) setScene(back.scene); else $("#sceneNow").hidden = true;
-    return toast(redo ? `Loaded “${name}” again` : `Your mix is back as it was before “${name}”`);
+    say(redo ? `Loaded “${name}” again` : `Your mix is back as it was before “${name}”`);
+    return true;
   }
   if (step[0].values) {
     paintUndo();
@@ -651,18 +667,21 @@ async function stepMixer(redo) {
       if (!(await stepValues(step[0].values, redo))) {
         if (redo) mixerRedo.length = 0;
         paintUndo();
-        return toast("The mixer has changed since that action");
+        toast("The mixer has changed since that action");
+        return false;
       }
-    } catch (e) { return fail(e); }
-    (redo ? mixerUndo : mixerRedo).push(step);
+    } catch (e) { fail(e); return false; }
+    other.push(step);
     paintUndo();
     eqStepped(); voiceStepped();
-    return toast(redo ? "Mixer change redone" : "Mixer change undone");
+    say(redo ? "Mixer change redone" : "Mixer change undone");
+    return true;
   }
   const changes = redo ? step.map((c) => ({ ...c, before: c.after, after: c.before, wasPartMuted: false })) : step;
   const stillMatches = ({ ch, param, after, scope, slider }) => {
     if (!chans.includes(ch)) return false;
     if (param === "Gain" && scope !== gainScope(ch)) return false;
+    if (param === "soundFx") return JSON.stringify(soundFxOf(ch)) === after;
     if (slider) return Math.abs((drawerParams(ch)[param] ?? NaN) - after) < 0.06;
     const current = param === "Gain" ? ch.gain : ch.toggles.find((t) => t.param === param)?.btn.getAttribute("aria-pressed") === "true";
     return current === after;
@@ -672,10 +691,11 @@ async function stepMixer(redo) {
     if (redo) mixerRedo.length = 0;
     paintUndo();
     toast("The mixer has changed since that action");
-    return;
+    return false;
   }
   for (const { ch, param, before, wasPartMuted, slider } of changes) {
-    if (slider) sendFloat(`${ch.prefix}.${param}`, before);
+    if (param === "soundFx") writeSoundFx(ch, JSON.parse(before));
+    else if (slider) sendFloat(`${ch.prefix}.${param}`, before);
     else if (param === "Gain") {
       if (fadesOn()) writeGlide(ch, before);
       else writeGain(ch, before);
@@ -684,9 +704,10 @@ async function stepMixer(redo) {
       partMuteOutput(ch, param, true);
     } else writeMixerToggle(ch, param, before);
   }
-  (redo ? mixerUndo : mixerRedo).push(step);
+  other.push(step);
   paintUndo();
-  toast(redo ? "Mixer change redone" : "Mixer change undone");
+  say(redo ? "Mixer change redone" : "Mixer change undone");
+  return true;
 }
 // "Loaded “Gaming”" with Undo. The step arrives once the old mix has been kept, a moment later.
 async function undoScene(name) {
@@ -717,6 +738,7 @@ function makeToggle(btn, ch, param) {
   ch.toggles.push({ btn, param });
   btn.addEventListener("click", () => {
     const on = btn.getAttribute("aria-pressed") !== "true";
+    if (isPicked(ch) && togglePicked(param, on)) return;
     if (param === "Mute" && ch.kind === "strip" && on && scopedMute(ch)) return;
     const returnFocus = !on && settings.simpleMode && ROUTE.test(param) && document.activeElement === btn
       && ch.routeExpand && !ch.routeExpand.parentElement.classList.contains("expanded");
@@ -950,6 +972,7 @@ function makeName(btn, input, ch) {
     input.value = original;
     btn.hidden = true; input.hidden = false; input.focus(); input.select();
   };
+  ch.rename = open;
   const close = (commit) => {
     if (input.hidden) return;
     input.hidden = true; btn.hidden = false;
@@ -1123,6 +1146,7 @@ function buildMixerStrip(ch) {
     // The bus mode, under Mono and EQ, when it isn't Normal (or auto upmix switches it), so what
     // Voicemeeter plays is visible without its window. Click: the Sound tab, where it's set.
     const mode = Object.assign(document.createElement("button"), { type: "button", className: "tog bus-mode", hidden: true });
+    buildFeeds(ch, $(".modes", el));
     mode.addEventListener("click", () => openDrawer(ch, "sound"));
     $(".modes", el).appendChild(mode);
     ch.modeBtn = mode;
@@ -1262,6 +1286,7 @@ function applyState(st) {
   scheduleRouteTrace();
   paintSoloClear();
   applyMixFor(st);
+  paintChannelHelp(); // after applyMixFor, which reads whose mix the faders set
   if (balanceDlg.open || !$("#balancePin").hidden) {
     if (!balanceDlg.open && !balanceBusy && balanceQueued === null && !balanceSession) populateBalance();
     paintBalance();
@@ -1441,6 +1466,7 @@ function applyLevels(lv) {
   });
   wakeMeters();
   if (mcMeter) paintMultichannel(lv);
+  if (mixCoach) mixCoachLevels(lv);
   if (settingsDlg.open) paintDuckLevel(false, lv);
   if (recDlg.open) paintRecLevel(lv);
   checkClip(lv);
@@ -1557,7 +1583,7 @@ function wakeMeters() {
 // next frame is asked for only once it's nearly due: every frame asked for makes the browser do
 // its whole frame work (style, layers) even when nothing is drawn, 240 times a second on a
 // 240 Hz screen.
-// While Sleekmeeter isn't the window in front (body.is-idle, 17-start.js), for example on a second
+// While Sleekmeeter isn't the window in front (body.is-idle, 20-start.js), for example on a second
 // screen during a game, about 30 draws a second: one per levels update, at half the GPU and CPU.
 const DRAW_EVERY_MS = 16, IDLE_DRAW_EVERY_MS = 33;
 const drawEvery = () => (dialogCovers || document.body.classList.contains("is-idle") ? IDLE_DRAW_EVERY_MS : DRAW_EVERY_MS);

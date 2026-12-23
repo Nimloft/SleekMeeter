@@ -693,8 +693,10 @@ pub fn load_scene(app: &AppHandle, xml: PathBuf, done: Option<Value>) -> Result<
         .map(|n| n.to_string_lossy().into_owned())
         .unwrap_or_default();
     let before = crate::sceneundo::Before::new(app, &name, &last_scene());
-    *LAST_SCENE.locked() = name;
-    load(app, xml, done, Some(before))
+    *LAST_SCENE.locked() = name.clone();
+    load(app, xml, done, Some(before))?;
+    crate::views::for_scene(app, &name);
+    Ok(())
 }
 
 /// Load a setup kept by sceneundo.rs. `last` is the scene that counts as loaded again.

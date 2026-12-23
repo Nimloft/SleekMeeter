@@ -7,12 +7,17 @@ Everything Sleekmeeter does and where to find it. For a quick overview, see the 
 - [Using the mixer](#using-the-mixer)
   - [Where every setting is](#where-every-setting-is)
   - [Themes](#themes)
+  - [What feeds what, and why a channel is silent](#what-feeds-what-and-why-a-channel-is-silent)
   - [Rearranging channels](#rearranging-channels)
+  - [Mixer views](#mixer-views)
   - [Keeping the window in place, and locking the mixer](#keeping-the-window-in-place-and-locking-the-mixer)
   - [Equalizer (Banana and Potato)](#equalizer-banana-and-potato)
   - [Voice and effects (Potato)](#voice-and-effects-potato)
   - [Listening EQ, Steadier volume and Volume limit](#listening-eq-steadier-volume-and-volume-limit)
   - [A different mix on each output (Potato)](#a-different-mix-on-each-output-potato)
+  - [Balance my mix](#balance-my-mix)
+  - [Mix history, and comparing two mixes](#mix-history-and-comparing-two-mixes)
+  - [In-game mixer](#in-game-mixer)
   - [Surround sound: every channel, and auto upmix](#surround-sound-every-channel-and-auto-upmix)
   - [Line up speakers (Banana and Potato)](#line-up-speakers-banana-and-potato)
   - [Smooth fades](#smooth-fades)
@@ -72,15 +77,19 @@ Everything Sleekmeeter does and where to find it. For a quick overview, see the 
 | Click **A1–A3 / B1–B2** on an input | Route it to that output |
 | Double-click a name (or F2) | Rename the strip or bus in Voicemeeter |
 | Click a strip's icon | Open its Routing, Sound, Apps or Appearance settings |
+| Right-click a channel | Rename, color, solo, copy its settings to another channel, hide it and more |
+| **Ctrl+click** channels | Pick several, then change them together (**Esc** lets go) |
 | **Scenes** | Save or recall your whole Voicemeeter setup |
 | **Stream** menu | Go-live check, Be right back, Recorder (Banana and Potato), Soundboard, and Music off stream and Save a replay once they're set up |
-| **Undo** button (or **Ctrl+Z**) | Undo a recent fader, mute, routing or channel slider change |
-| **Redo** button (or **Ctrl+Y**, **Ctrl+Shift+Z**) | Bring back the change you just undid |
-| Pin button | Keep Sleekmeeter on top of other windows |
+| **Undo** button (or **Ctrl+Z**) | Undo a recent fader, mute, routing or channel slider change. Right-click it for the mix history |
+| **Ctrl+Y** or **Ctrl+Shift+Z** (or **⋯ → Redo**) | Bring back the change you just undid |
+| **⋯ → Keep on top** | Keep Sleekmeeter on top of other windows |
 | Mini mode button | Switch to a small window with one row per channel |
 | Gear button | Searchable Settings, with categories for appearance, mixing, microphones, streaming, connected apps (OBS, Twitch, YouTube, Discord, webhooks), remote controls and system options |
 | **⋯** menu | Grouped audio tools and appearance options, including Focused mixer |
 | **Ctrl+K** | Open Quick Actions and search for a channel, scene, output profile, tool or setting, or type what to do: **music -10**, **mute mic**, **unmute**, **solo**, **unsolo** |
+
+**Settings → Appearance & layout → Mixer layout → Buttons at the top** chooses which buttons the header shows. The ones you untick move to the **⋯** menu, and one that's switched on, such as **Keep on top**, shows anyway so you can switch it off.
 
 Use **Pin** beside an action in the Stream menu to put its button on the toolbar too. Live, recording, and BRB indicators give you shortcuts to their controls. Click the Voicemeeter status indicator to open **Check my setup**. **Settings → Streaming → Streamer mode** controls whether the Stream menu and pins appear.
 
@@ -147,11 +156,11 @@ The header and **⋯** menu hold the tools you open rather than set:
 
 | Where | What's there |
 | --- | --- |
-| Header | **Apps** (Volumes, Saved assignments, Audio Flow), **Mix** (Potato), **Outputs** (output profiles and fallbacks), **Scenes** (and **Switch automatically** rules), Undo, **Clear all solos** (only while an input is soloed), **Stream** menu, Keep on top, Mini mode |
-| **⋯ → Microphone & mix** | Equalizer, Voice and effects, Mic Chain, Mic coach, Hear yourself, Game / Chat balance, Line up speakers, Sleep timer |
+| Header | **Apps** (Volumes, Saved assignments, Audio Flow), **Mix** (Potato), **Outputs** (output profiles and fallbacks), **Scenes** (and **Switch automatically** rules), Undo, **Clear all solos** (only while an input is soloed), **Stream** menu, Lock, Mini mode. You choose which of them show |
+| **⋯ → Microphone & mix** | Mix history and compare, Balance my mix, Equalizer, Voice and effects, Mic Chain, Mic coach, Hear yourself, Game / Chat balance, Line up speakers, Sleep timer |
 | **⋯ → Set up** | Setup guide, Setup templates, VBAN network audio |
 | **⋯ → Audio troubleshooting** | Crackle doctor, Driver check, Audio Event History, Level history (its on/off switch is at the top of its window), Spectrum analyzer, Restart audio engine |
-| **⋯ → Mixer layout** | Show or hide all device names, Focused mixer, Reset channel order, Keep the window in place (also in Settings → Mixer layout) |
+| **⋯ → Mixer layout** | Mixer views, Show or hide all device names, Focused mixer, Reset channel order, Keep the window in place (also in Settings → Mixer layout) |
 | **⋯ → Voicemeeter** | Show Voicemeeter's window, Voicemeeter options |
 
 ### Themes
@@ -202,6 +211,16 @@ Halo was retired in 0.24 because it was too close to Holo, and Overclock and Out
 
 Meters show post-fader levels on the same scale as the fader, so you can see signal and fader position together. Everything stays in sync with Voicemeeter itself, MIDI controllers and other remote apps.
 
+### What feeds what, and why a channel is silent
+
+Every output shows the icons of the inputs sent to it. Muted ones are dimmed. Point at them for the names, or click them to light those inputs up in the mixer; click anywhere to stop.
+
+When an input can't be heard, it says why: it's **not sent anywhere**, its **fader is all the way down**, the output it goes to is muted or turned down, or **another input is soloed**. The button under the message puts it right. To switch the messages off, untick them in **Settings → Appearance & layout → Mixer layout**.
+
+**Several channels at once:** hold **Ctrl** and click channels to pick them. Moving one of their faders moves them all by the same dB, and mute, solo and the send buttons act on all of them. **More…** in the bar at the top has more. **Esc** lets go of them.
+
+**Copy settings to** in a channel's right-click menu puts its level, sends and sound on another channel. It's one step to undo.
+
 ### Rearranging channels
 
 Drag the top of any channel (its icon and name area) left or right to move it, so you can put Desktop at the end and Aux before it, or keep the channels you use most together. Inputs and outputs are ordered separately, and mini mode follows the same order. **⋯ → Reset channel order** puts everything back as Voicemeeter has it. Turn on **Settings → Appearance & layout → Channel arrangement → Lock channel arrangement** to prevent accidental reordering; faders and buttons keep working.
@@ -211,6 +230,12 @@ Click a channel's name to hide or show the device line under it (for example "CA
 With Voicemeeter's VAIO extension switched on for a hardware input, that input is also a virtual input. Its device line then starts with **VAIO** in the channel's colour, so you can see it without opening Voicemeeter. An input with no device that only works through VAIO shows **VAIO Virtual input**. A hardware output with VAIO switched on shows it after its name, for example **A3 VAIO**.
 
 While a channel's settings panel is open on the right, the mixer leaves room beside it: scroll sideways to reach every channel, the last outputs too, and click another channel's icon to switch the panel to it.
+
+### Mixer views
+
+A view is which channels the mixer shows, and in what order. It changes nothing you hear. Hide and drag channels until the mixer looks right, then click the button beside **Outputs** in the mixer (it shows the current view's name) and choose **Make a view…**. The same button switches views, and **Everything** shows every channel.
+
+Under **⋯ → Mixer views…** you can pick a scene that shows a view when it loads. Automatic rules have **Mixer view while it lasts**, and shortcuts, MIDI and macros have **Show a mixer view**.
 
 ### Keeping the window in place, and locking the mixer
 
@@ -272,9 +297,27 @@ They run inside Voicemeeter's audio with no added delay, on Standard, Banana and
 
 ### A different mix on each output (Potato)
 
-Voicemeeter Potato can give every input its own level on each output (its "gain layers"), so your stream can hear less game than your headphones do, the way VB-Audio's Streamer View works. **Mix** in the header shows every input's level on every output at once, like Streamer View, with each output's on/off button under its slider. The button next to its close button pops it out into a window of its own, for example to keep it on a second screen; it reopens where you left it. You can also open an input's settings (click its icon) and use **Level on each output**, or choose an output in **Faders set** above the inputs: the input faders then set that output's mix, and **All outputs** goes back to normal. Moving an input's main fader, muting it, ducking, scenes and Be right back all keep the differences between outputs. Scenes save and restore these per-output levels too (Voicemeeter's own scene file doesn't keep them), and on a Stream Deck the **Output mix** dial, **Faders set** key and **Level step** key (with an output picked) do the same from hardware. Inputs on Banana and Potato also have Voicemeeter's **limiter** under Dynamics in their settings.
+Voicemeeter Potato can give every input its own level on each output (its "gain layers"), so your stream can hear less game than your headphones do, the way VB-Audio's Streamer View works. **Mix** in the header shows every input's level on every output at once, like Streamer View, with each output's on/off button under its slider. The button next to its close button pops it out into a window of its own, for example to keep it on a second screen; it reopens where you left it. You can also open an input's settings (click its icon) and use **Level on each output**, or click an output's name in the tabs above the inputs: the input faders then set that output's mix, the inputs take on its color, and **Everything** goes back to normal. Only outputs that get an input have a tab, and if the tabs don't fit they become a list. Moving an input's main fader, muting it, ducking, scenes and Be right back all keep the differences between outputs. Scenes save and restore these per-output levels too (Voicemeeter's own scene file doesn't keep them), and on a Stream Deck the **Output mix** dial, **Faders set** key and **Level step** key (with an output picked) do the same from hardware. Inputs on Banana and Potato also have Voicemeeter's **limiter** under Dynamics in their settings.
 
 On Banana and Standard, **Mix** opens **Your mix and your stream** instead: ways to keep an input or your music off stream, turn the whole stream down, and balance game against chat, which together cover most of what a separate mix is for.
+
+### Balance my mix
+
+**⋯ → Balance my mix…** listens to your inputs for up to a minute while you play, talk and have music on. It then suggests fader levels that keep voices clear: games a little below voices, and music below both. Check what each channel is first (**Voices**, **Game**, **Music**, **Other sound** or **Leave alone**); Sleekmeeter guesses from the names. **Stop now** works after 10 seconds.
+
+Nothing changes until you press **Try these levels**. Then **Keep them** or **Put it back**. Channels that were silent stay as they are.
+
+### Mix history, and comparing two mixes
+
+**⋯ → Mix history and compare…**, or a right-click on **Undo**, lists what you changed in this window since it opened, up to 100 steps. Click a line to go back to just after it, or a later one to go forward again.
+
+**Start comparing** keeps the current mix as **A**. Change what you like, then click **Mix B** at the top to switch between the two while you listen. When you've decided, keep the one you prefer.
+
+### In-game mixer
+
+Hold a shortcut and a small mixer shows over your game, with the channels you see in the mixer (up to 10). Set it up under **Settings → Controls & remote → In-game mixer**; **Add the shortcut** uses **Ctrl+Alt+G**.
+
+While you hold it, the mouse wheel changes the level, left and right click choose the channel and the middle button mutes. The arrow keys work too, and so do a gamepad's D-pad and **A**. Let go and it's gone. While it's showing, the game doesn't get the mouse wheel or clicks. It shows over games in borderless or windowed mode, not in exclusive fullscreen.
 
 ### Surround sound: every channel, and auto upmix
 
@@ -404,6 +447,8 @@ Switching between headphones and speakers usually means picking the device on ea
 In **Settings → Controls & remote → Shortcuts**, set an action to **Push to talk (hold)** or **Push to mute (hold)**. These act only while you hold the keys. With push to talk, the mic starts out muted, opens when you press the keys and closes shortly after you let go; **Mic stays open** sets that delay so the end of a word isn't cut off. Push to mute does the opposite, and a channel you had already muted stays muted. If you remove a push-to-talk shortcut, unmute the mic yourself once.
 
 ### App volumes
+
+**New apps:** the first time an app makes sound, a card asks which channel it should play through, with the likeliest one first. **Leave it where it is** changes nothing, and Sleekmeeter doesn't ask about that app again. Untick it in **Settings → Appearance & layout → Mixer layout** to never be asked.
 
 **Apps → Volumes** lists programs with Windows audio sessions. A green dot means the app is playing right now. Double-click a slider to put it back to 100%.
 

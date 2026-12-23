@@ -187,6 +187,18 @@ pub fn spawn(app: AppHandle) {
     });
 }
 
+/// The gamepad buttons down right now, for the in-game mixer (gamemix.rs).
+#[derive(Default)]
+pub struct PadReader(imp::Pads);
+
+impl PadReader {
+    pub fn held(&mut self) -> BTreeSet<&'static str> {
+        let mut held = Chord::new();
+        self.0.read(&mut held);
+        held
+    }
+}
+
 #[cfg(windows)]
 mod imp {
     use super::{Chord, PAD};

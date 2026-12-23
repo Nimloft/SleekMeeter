@@ -1,4 +1,4 @@
-/* Sleekmeeter mixer UI, part 8 of 17: Per-app volume and routing, the apps tray, saved assignments, signal paths and guided tests.
+/* Sleekmeeter mixer UI, part 8 of 20: Per-app volume and routing, the apps tray, saved assignments, signal paths and guided tests.
    The parts load in order from index.html as plain scripts sharing one global scope (see
    src/app/README.md), so anything declared at the top of one part is visible in the others. */
 "use strict";
@@ -1269,19 +1269,22 @@ async function pollTray(fresh = true) {
     paintStripApps();
     paintTray();
     paintAppAssignments();
+    checkNewApps();
   } catch (_) { /* Windows audio unavailable; the tray just stays as it was */ } finally { trayBusy = false; }
 }
+// Something needs to know what's playing: the tray, a saved assignment, or asking about new apps.
+const trayWanted = () => settings.appTray || asksNewApps() || Object.keys(settings.appRoutes || {}).length > 0;
 function startTray() {
   if (SIDE || trayTimer) return;
   pollTray();
   // Sleekmeeter says when an app opens sound or a device comes or goes (apps-changed), so the
   // timer only catches apps starting and stopping playback: every 3 s with the tray shown.
-  trayTimer = setInterval(() => { if (settings.appTray || Object.keys(settings.appRoutes || {}).length) pollTray(false); }, settings.appTray ? 3000 : 10000);
+  trayTimer = setInterval(() => { if (trayWanted()) pollTray(false); }, settings.appTray ? 3000 : 10000);
   if (!trayListening) {
     trayListening = true;
     engine.onAppsChanged(() => {
       invalidateAppSessions();
-      if (settings.appTray || Object.keys(settings.appRoutes || {}).length) pollTray();
+      if (trayWanted()) pollTray();
       if (appsDlg.open) refreshApps();
     }).catch(() => {});
     window.addEventListener("focus", () => { if (settings.appTray) pollTray(); });

@@ -1,0 +1,78 @@
+/* The in-game mixer: draws what gamemix.rs sends. The window takes no clicks or keys itself. */
+(function () {
+  "use strict";
+  const $ = (id) => document.getElementById(id);
+  // Same taper as the mixer faders.
+  const TAPER = [[-60, 0], [-40, 0.17], [-20, 0.44], [-10, 0.64], [0, 0.84], [12, 1]];
+  function dbToPos(db) {
+    if (!(db > -60)) return 0;
+    if (db >= 12) return 1;
+    for (let i = 1; i < TAPER.length; i++) {
+      const [d1, p1] = TAPER[i], [d0, p0] = TAPER[i - 1];
+      if (db <= d1) return p0 + ((db - d0) / (d1 - d0)) * (p1 - p0);
+    }
+    return 1;
+  }
+  const fmt = (db) => (db <= -60 ? "−∞" : (db > 0.04 ? "+" : db < -0.04 ? "−" : "") + Math.abs(db).toFixed(1)) + " dB";
+  let language = null, langFiles = null, built = "", tiles = [];
+  // The language chosen in Settings, with any lang folder corrections.
+  function useLanguage(code) {
+    const i18n = window.SleekI18n;
+    if (!i18n || code === language) return;
+    language = code;
+    if (!langFiles && window.__TAURI__) {
+      langFiles = window.__TAURI__.core.invoke("lang_files")
+        .then((files) => { for (const [c, w] of Object.entries(files || {})) i18n.extend(c, w); i18n.use(language || ""); })
+        .catch(() => {});
+    }
+    i18n.use(code || "");
+  }
+  const el = (cls, tag = "div") => Object.assign(document.createElement(tag), { className: cls });
+  function show({ theme = "graphite", language: lang = "", channels = [], chosen = 0 }) {
+    document.body.dataset.theme = theme;
+    useLanguage(lang);
+    const key = JSON.stringify(channels.map((c) => [c.kind, c.i, c.name, c.own, c.icon, c.color]));
+    if (key !== built) {
+      built = key;
+      const firstOut = channels.findIndex((c) => c.kind === "bus");
+      tiles = channels.map((c, n) => {
+        const box = el("ch"), icon = el("icon"), name = el("name"), track = el("track"), fill = el("fill"), meter = el("meter"), value = el("value");
+        if (n === firstOut && n) box.classList.add("first-out");
+        box.dataset.color = c.color || "slate";
+        icon.innerHTML = window.SleekIcons.svg(c.icon || (c.kind === "bus" ? "speaker" : "wave"), 20);
+        name.toggleAttribute("data-no-i18n", !!c.own);
+        name.textContent = c.name || "";
+        track.append(fill, meter);
+        box.append(icon, name, track, value);
+        return { c, box, fill, meter, value };
+      });
+      $("channels").replaceChildren(...tiles.map((t) => t.box));
+    }
+    channels.forEach((c, n) => {
+      const t = tiles[n], text = c.mute ? "Muted" : fmt(+c.gain || 0);
+      t.box.classList.toggle("on", n === chosen);
+      t.box.classList.toggle("muted", !!c.mute);
+      t.fill.style.transform = `scaleY(${dbToPos(+c.gain || 0).toFixed(3)})`;
+      if (t.value.textContent !== text) t.value.textContent = text;
+    });
+    $("panel").hidden = !channels.length;
+  }
+  function levels(lv) {
+    for (const t of tiles) {
+      const pair = (t.c.kind === "strip" ? lv.inputs : lv.outputs)?.[t.c.i];
+      t.meter.style.transform = `scaleY(${(pair ? dbToPos(Math.max(pair[0], pair[1])) : 0).toFixed(3)})`;
+    }
+  }
+  window.showGameMix = show;
+  window.gameMixLevels = levels;
+  if (window.__TAURI__) {
+    window.__TAURI__.event.listen("gamemix", (e) => show(e.payload)).catch(() => {});
+    window.__TAURI__.event.listen("vm-levels", (e) => levels(e.payload)).catch(() => {});
+  } else {
+    show({ chosen: 1, channels: [
+      { kind: "strip", i: 0, name: "Mic", icon: "mic", color: "amber", gain: 0 }, { kind: "strip", i: 5, name: "Game", icon: "game", color: "violet", gain: -6 },
+      { kind: "strip", i: 6, name: "Discord", icon: "chat", color: "blue", gain: -3, own: true }, { kind: "strip", i: 7, name: "Music", icon: "music", color: "green", gain: -14, mute: true },
+      { kind: "bus", i: 0, name: "Headphones", icon: "headphones", color: "cyan", gain: -4.5 }] });
+    levels({ inputs: { 0: [-22, -20], 5: [-14, -12], 6: [-30, -28] }, outputs: [[-12, -10]] });
+  }
+})();

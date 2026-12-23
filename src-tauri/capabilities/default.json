@@ -6,7 +6,8 @@
     "main",
     "osd",
     "flyout",
-    "mixwin"
+    "mixwin",
+    "gamemix"
   ],
   "permissions": [
     "core:default",

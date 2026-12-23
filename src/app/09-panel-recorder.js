@@ -1,4 +1,4 @@
-/* Sleekmeeter mixer UI, part 9 of 17: About and logs, fades and ducking, the recorder, toasts and the tray volume panel.
+/* Sleekmeeter mixer UI, part 9 of 20: About and logs, fades and ducking, the recorder, toasts and the tray volume panel.
    The parts load in order from index.html as plain scripts sharing one global scope (see
    src/app/README.md), so anything declared at the top of one part is visible in the others. */
 "use strict";

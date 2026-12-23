@@ -1,7 +1,22 @@
 # Changelog
 
 ## 0.25.0-beta.1
-The first test version of 0.25. Voicemeeter's own equalizer is now in Sleekmeeter, with presets and AutoEq imports, and so are Potato's voice effect, full compressor and gate settings, reverb and delay. Macros run several actions in a row, OBS can be controlled from Sleekmeeter, the phone page does nearly everything the mixer does, and your headphones can have their own EQ that switches on by itself.
+The first test version of 0.25. Voicemeeter's own equalizer is now in Sleekmeeter, with presets and AutoEq imports, and so are Potato's voice effect, full compressor and gate settings, reverb and delay. The mixer explains itself: it shows what each output gets and why a channel is silent, and helps you balance your mix. Macros run several actions in a row, OBS can be controlled from Sleekmeeter, the phone page does nearly everything the mixer does, and your headphones can have their own EQ that switches on by itself.
+
+**A mixer that explains itself**
+- **What each output gets:** the icons of the inputs sent to an output show on it. Click them to light those inputs up.
+- **Why is it silent?** A channel you can't hear says so (not sent anywhere, fader all the way down, output muted, another input soloed), with a button that fixes it.
+- **Right-click a channel** to rename it, change its color, solo it, copy its settings to another channel, hide it and more.
+- **Several channels at once:** **Ctrl+click** picks them, then one fader, mute or send button moves them all.
+- **Tabs for each output's mix** (Potato) replace the **Faders set** box, and the inputs take on the color of the output you're mixing.
+- **Balance my mix** (**⋯** menu) listens for a minute while you play and suggests fader levels that keep voices clear. Try them, then keep them or put yours back.
+- **In-game mixer:** hold a shortcut and a small mixer shows over your game. The mouse wheel changes levels, so you don't have to leave the game. A gamepad works too.
+- **New apps:** the first time an app makes sound, Sleekmeeter asks which channel it should play through.
+- **Mixer views** save which channels show and in what order. Switch with a click, a shortcut, a scene or an automatic rule.
+- **Mix history** (right-click **Undo**) lists what you changed and goes back to any point. **Compare two mixes** switches between A and B while you listen.
+- **Choose the buttons at the top** in **Settings → Appearance & layout**. The rest move to the **⋯** menu, where **Redo** and **Keep on top** now start out.
+- **Outputs** shows the name of the output profile in use, instead of a dot.
+- **Effects that don't fit** on a channel show as one tag, such as **7 effects**.
 
 **Equalizer (Banana and Potato)**
 - **⋯ → Equalizer…** opens Voicemeeter's six-band parametric EQ for any output, and on Potato for the hardware inputs too. Drag the dots on the curve, scroll on one to change its width, or type exact numbers. You can also open it from a channel's **Sound** tab or by right-clicking an output's **EQ** button.

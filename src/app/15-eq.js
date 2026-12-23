@@ -1,4 +1,4 @@
-/* Sleekmeeter mixer UI, part 15 of 17: The equalizer: Voicemeeter's parametric EQ on outputs (Banana and Potato) and Potato's hardware inputs, EQ presets and imports.
+/* Sleekmeeter mixer UI, part 15 of 20: The equalizer: Voicemeeter's parametric EQ on outputs (Banana and Potato) and Potato's hardware inputs, EQ presets and imports.
    The parts load in order from index.html as plain scripts sharing one global scope (see
    src/app/README.md), so anything declared at the top of one part is visible in the others. */
 "use strict";

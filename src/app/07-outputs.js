@@ -1,4 +1,4 @@
-/* Sleekmeeter mixer UI, part 7 of 17: Output profiles and output fallbacks.
+/* Sleekmeeter mixer UI, part 7 of 20: Output profiles and output fallbacks.
    The parts load in order from index.html as plain scripts sharing one global scope (see
    src/app/README.md), so anything declared at the top of one part is visible in the others. */
 "use strict";
@@ -170,7 +170,11 @@ function profileSummary(p) {
 function applyOutputs(st) {
   activeProfile = st.outputProfile || null;
   outputsBtn.dataset.live = activeProfile ? "1" : "";
-  outputsBtn.title = activeProfile ? `Outputs: ${activeProfile}` : "Switch between saved output devices";
+  // The button says which saved outputs are on: a dot on it didn't tell anyone what it meant.
+  outputsBtn.title = activeProfile ? `Outputs: ${activeProfile}. Switch between saved output devices` : "Switch between saved output devices";
+  outputsBtn.toggleAttribute("data-no-i18n", !!activeProfile);
+  const label = activeProfile || "Outputs";
+  if (outputsBtn.textContent !== label) outputsBtn.textContent = label;
   if (outputsDlg.open) { markProfiles(); paintOutputDevices(); }
 }
 function markProfiles() {

@@ -1,4 +1,4 @@
-/* Sleekmeeter mixer UI, part 2 of 17: The channel drawer: a channel's settings, sound and devices.
+/* Sleekmeeter mixer UI, part 2 of 20: The channel drawer: a channel's settings, sound and devices.
    The parts load in order from index.html as plain scripts sharing one global scope (see
    src/app/README.md), so anything declared at the top of one part is visible in the others. */
 "use strict";
@@ -502,6 +502,12 @@ const SOUND_EQ_HINT = {
   esses: "Tames harsh s sounds on a mic.", speech: "Both: less popping and softer s sounds on a mic.",
 };
 const soundFxOf = (ch) => (settings.soundFx || {})[ch.prefix] || {};
+function writeSoundFx(ch, next) {
+  settings.soundFx = { ...(settings.soundFx || {}), [ch.prefix]: next };
+  if (soundFxOff(next)) delete settings.soundFx[ch.prefix];
+  saveSettings();
+  if (drawerCh === ch) refreshSoundFxFields();
+}
 function soundFxSection(ch) {
   const sec = section(ch.kind === "bus" ? "Listening EQ and volume" : "EQ preset and volume");
   const field = (id, label, list, key) => {

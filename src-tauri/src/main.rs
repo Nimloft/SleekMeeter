@@ -45,6 +45,7 @@ mod endpoints;
 mod fades;
 mod files;
 mod gain;
+mod gamemix;
 mod golive;
 mod gpuload;
 mod health;
@@ -98,6 +99,7 @@ mod vban;
 mod vm;
 mod vmbutton;
 mod vmguard;
+mod views;
 mod voice;
 #[cfg_attr(not(windows), path = "vst_off.rs")]
 mod vst;
@@ -1205,6 +1207,7 @@ fn apply_hotkeys(app: &AppHandle, list: &Value) -> Vec<String> {
     let gs = app.global_shortcut();
     // A key held down while the shortcuts are re-registered would never report its release.
     hold::release_all(app);
+    gamemix::close();
     let _ = gs.unregister_all();
     let mut map = Vec::new();
     let all = list.as_array().cloned().unwrap_or_default();
@@ -1246,6 +1249,22 @@ fn run_hotkey(app: &AppHandle, shortcut: &Shortcut, pressed: bool) {
 fn run_shortcut(app: &AppHandle, action: &Value, pressed: bool) {
     let target = action["target"].as_str().unwrap_or("").to_string();
     let kind = action["action"].as_str().unwrap_or("");
+    if kind == "gamemixer" {
+        if pressed {
+            gamemix::press(app);
+        } else {
+            gamemix::close();
+        }
+        return;
+    }
+    // The arrows change the in-game mixer while it's open: a volume shortcut on the same keys
+    // (Ctrl+Alt+Up, with Ctrl+Alt already down to hold it open) would change something else too.
+    if pressed && gamemix::is_open() {
+        let last = action["keys"].as_str().unwrap_or("").rsplit('+').next().unwrap_or("").to_string();
+        if matches!(last.as_str(), "Up" | "Down" | "Left" | "Right") {
+            return;
+        }
+    }
     // Push to talk / push to mute act on both the press and the release.
     if kind == "ptt" || kind == "ptm" {
         let id = action["keys"].as_str().unwrap_or("").to_string();
@@ -1547,15 +1566,11 @@ fn changed_channels(prev: &Value, next: &Value) -> Vec<(&'static str, usize)> {
     out
 }
 
-fn show_osd(app: &AppHandle, snap: &Value, kind: &str, i: usize) {
-    let ch = if kind == "strip" {
-        &snap["strips"][i]
-    } else {
-        &snap["buses"][i]
-    };
-    let look = app.state::<Settings>().0.locked()["appearance"][format!("{kind}-{i}")].clone();
-    let edition = snap["edition"].as_i64().unwrap_or(2) as i32;
-    let l = Layout::for_edition(edition);
+/// What a channel is called on the overlays, and whether that's the user's own (a label typed in
+/// Voicemeeter, a Windows device name), which isn't translated.
+fn channel_name(snap: &Value, kind: &str, i: usize) -> (String, bool) {
+    let ch = &snap[if kind == "strip" { "strips" } else { "buses" }][i];
+    let l = Layout::for_edition(snap["edition"].as_i64().unwrap_or(2) as i32);
     let fallback = if kind == "strip" {
         if i < l.hw_strips {
             format!("Hardware input {}", i + 1)
@@ -1579,11 +1594,26 @@ fn show_osd(app: &AppHandle, snap: &Value, kind: &str, i: usize) {
     } else {
         fallback
     };
+    (name, !label.is_empty() || !device.is_empty())
+}
+
+fn show_osd(app: &AppHandle, snap: &Value, kind: &str, i: usize) {
+    // The in-game mixer shows the same thing, in the same place.
+    if gamemix::is_open() {
+        return;
+    }
+    let ch = if kind == "strip" {
+        &snap["strips"][i]
+    } else {
+        &snap["buses"][i]
+    };
+    let look = app.state::<Settings>().0.locked()["appearance"][format!("{kind}-{i}")].clone();
+    let edition = snap["edition"].as_i64().unwrap_or(2) as i32;
+    let (name, own) = channel_name(snap, kind, i);
 
     let mut payload = json!({
         "name": name,
-        // a label typed in Voicemeeter or a Windows device name: the overlay doesn't translate it
-        "own": !label.is_empty() || !device.is_empty(),
+        "own": own,
         "gain": ch["gain"],
         "mute": ch["mute"],
         "color": look["color"],
@@ -1756,8 +1786,9 @@ fn spawn_poller(app: AppHandle, api: Arc<Api>) {
                         || settling
                         || fades::wants_fast(&app)
                         || mic_tune::auditioning()
-                        || mix_shown;
-                    if main_shown || flyout_shown || remote::meters_wanted() {
+                        || mix_shown
+                        || gamemix::is_open();
+                    if main_shown || flyout_shown || remote::meters_wanted() || gamemix::is_open() {
                         let mut levels = api.levels(&layout);
                         remote::set_levels(&levels);
                         if keep_history(&app) {
@@ -1772,6 +1803,9 @@ fn spawn_poller(app: AppHandle, api: Arc<Api>) {
                         }
                         if mix_shown {
                             let _ = app.emit_to(MIXWIN, "vm-levels", &levels);
+                        }
+                        if gamemix::is_open() {
+                            let _ = app.emit_to(gamemix::LABEL, "vm-levels", &levels);
                         }
                         laps.mark("Meters");
                     } else if levels_log.due() && keep_history(&app) {
@@ -2224,6 +2258,7 @@ fn spawn_window_janitor(app: AppHandle) {
         loop {
             std::thread::sleep(FREE_CHECK_EVERY);
             reconcile_osd(&app);
+            gamemix::reconcile(&app);
             if window_is_fixed(&app) {
                 hold_window(&app);
             }
@@ -3779,6 +3814,12 @@ fn reset_layout(app: AppHandle) -> Result<(), String> {
 
 /* ---------------- automatic scene switching ---------------- */
 
+/// Settings → Shortcuts: show the in-game mixer for a few seconds.
+#[tauri::command]
+fn game_mixer_try(app: AppHandle) {
+    gamemix::try_it(&app);
+}
+
 #[tauri::command]
 fn running_apps() -> Vec<String> {
     apps::suggestions()
@@ -3812,6 +3853,8 @@ struct Rule {
     restore: String,
     outputs: String,
     theme: String,
+    /// The mixer view to show (views.rs).
+    view: String,
     /// Keep mic clean-up off the GPU (CPU noise removal) while the app runs.
     mic_cpu: bool,
     /// Which rule is in charge when several are on: 1 before the others, -1 after them.
@@ -3831,6 +3874,9 @@ fn enter_rule(app: &AppHandle, r: &Rule, saved_outputs: &mut Option<Option<Strin
             *saved_outputs = Some(outputs::current(&settings, &snap));
         }
         outputs::switch_with_osd(app, &r.outputs, &format!("{} started", r.label));
+    }
+    if !r.view.is_empty() {
+        views::rule_began(app, &r.view);
     }
     *AUTO_THEME.locked() = r.theme.clone();
     let _ = app.emit("theme-auto", json!({ "theme": r.theme }));
@@ -3859,6 +3905,7 @@ fn leave_rules(
     if let Some(Some(name)) = saved_outputs.take() {
         outputs::switch_with_osd(app, &name, &format!("{because} closed"));
     }
+    views::rules_ended(app);
     AUTO_THEME.locked().clear();
     let _ = app.emit("theme-auto", json!({ "theme": "" }));
     micfx::set_rule_gpu_off("");
@@ -3940,6 +3987,7 @@ fn spawn_scene_rules(app: AppHandle) {
                         restore: text("restore"),
                         outputs: text("outputs"),
                         theme: text("theme"),
+                        view: text("view"),
                         mic_cpu: r["micCpu"] == true,
                         priority: match r["priority"].as_str() {
                             Some("high") => 1,
@@ -3950,6 +3998,7 @@ fn spawn_scene_rules(app: AppHandle) {
                     let does_something = !(rule.scene.is_empty()
                         && rule.outputs.is_empty()
                         && rule.theme.is_empty()
+                        && rule.view.is_empty()
                         && rule.run.is_empty()
                         && rule.end.is_empty()
                         && !rule.mic_cpu);
@@ -4733,6 +4782,7 @@ fn main() {
             window_fit,
             open_release,
             open_setup_page,
+            game_mixer_try,
             running_apps,
             brb_toggle,
             obs_status,

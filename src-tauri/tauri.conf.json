@@ -37,6 +37,23 @@
         "focus": false,
         "focusable": false,
         "shadow": false
+      },
+      {
+        "label": "gamemix",
+        "create": false,
+        "title": "Sleekmeeter in-game mixer",
+        "url": "gamemix.html",
+        "width": 920,
+        "height": 250,
+        "visible": false,
+        "decorations": false,
+        "transparent": true,
+        "alwaysOnTop": true,
+        "skipTaskbar": true,
+        "resizable": false,
+        "focus": false,
+        "focusable": false,
+        "shadow": false
       }
     ],
     "security": {

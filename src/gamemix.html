@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Sleekmeeter in-game mixer</title>
+  <style>
+    @font-face { font-family: "Saira SC"; src: url("fonts/SairaSemiCondensed-SemiBold.woff") format("woff"); font-weight: 600; font-display: block; }
+    @font-face { font-family: "Saira SC"; src: url("fonts/SairaSemiCondensed-Bold.woff") format("woff"); font-weight: 700; font-display: block; }
+    /* Matches the mixer's theme (data-theme on body); Graphite is the default */
+    :root {
+      --mod-a: #202027; --mod-b: #18181d; --edge: rgba(255,255,255,.07); --line: #2a2a31; --ink: #eeedf2; --muted: #7f7e89;
+      --well: #070709; --red: #ff5a5a; --glow: 1;
+      --c-slate: #a3a2ad; --c-amber: #f2b443; --c-coral: #f58a5c; --c-rose: #f46b9c;
+      --c-violet: #a58cff; --c-blue: #6ea0ff; --c-cyan: #46c6ec; --c-green: #49d17d;
+      color-scheme: dark;
+    }
+    body { --key: #25252c; }
+    body[data-theme="glass"] { --mod-a: #4a2fa8f0; --mod-b: #1a1446f5; --edge: #ffffffb0; --line: #ffffff40; --ink: #ffffff; --muted: #d9d4ff; --well: #00000040; --red: #ff4f7a; --key: #ffffff26; --c-amber: #ffb36b; --c-violet: #b18bff; --c-green: #3dffb0; --c-cyan: #7cf3ff; --c-rose: #ff7ad9; }
+    body[data-theme="transit"] { --mod-a: #ffffff; --mod-b: #ffffff; --edge: transparent; --line: #d0cdc5; --ink: #1b1b1b; --muted: #6b6a66; --well: #e6e4de; --red: #d62d20; --key: #efeee9; --glow: 0; color-scheme: light; --c-amber: #f2a900; --c-coral: #e8502e; --c-blue: #0a7ad1; --c-green: #00985f; --c-violet: #8e4fc2; }
+    body[data-theme="neon"] { --mod-a: #0d0a1c; --mod-b: #0a0716; --edge: transparent; --line: #ff2e97; --ink: #f4eeff; --muted: #8573b8; --well: #05030b; --red: #ff3860; --key: #130f26; --glow: 1.5; }
+    body[data-theme="terminal"] { --mod-a: #04120a; --mod-b: #04120a; --edge: transparent; --line: #0f4a22; --ink: #8dffa8; --muted: #38924f; --well: #010603; --red: #ff5f56; --key: #04120a; --glow: .7; }
+    body[data-theme="bubblegum"] { --mod-a: #ffffff; --mod-b: #fff4f9; --edge: #fff; --line: #ffc2de; --ink: #5a1d41; --muted: #a2567b; --well: #ffd3e6; --red: #bd235b; --key: #ffe0ee; --glow: .5; color-scheme: light; }
+    body[data-theme="block"] { --mod-a: #fff; --mod-b: #fff; --edge: transparent; --line: #111; --ink: #111; --muted: #5a5646; --well: #eee7d2; --red: #b82340; --key: #fff4c9; --glow: 0; color-scheme: light; }
+    body[data-theme="arcade"] { --mod-a: #2a1260; --mod-b: #2a1260; --edge: transparent; --line: #ffffff; --ink: #ffffff; --muted: #9a85d8; --well: #0a0420; --red: #ff3b3b; --key: #170a35; --glow: .4; }
+    body[data-theme="oled"] { --mod-a: #000; --mod-b: #000; --edge: transparent; --line: #1f1f24; --well: #000; --glow: .6; --key: #000; }
+    body[data-theme="riso"] { --mod-a: #f8f4eb; --mod-b: #f8f4eb; --edge: #0078bf; --line: #0078bf; --ink: #0b4f86; --muted: #4c6c8a; --well: #0078bf14; --red: #e8364f; --key: #f8f4eb; --glow: 0; --c-slate: #6c7a89; --c-amber: #f5a800; --c-coral: #ff6c2f; --c-rose: #ff48b0; --c-violet: #765ba7; --c-blue: #0078bf; --c-cyan: #00a0b8; --c-green: #00a95c; color-scheme: light; }
+    body[data-theme="aero"] { --mod-a: #ffffff; --mod-b: #e6f6ff; --edge: #ffffff; --line: #6fb3dd88; --ink: #0b3a5a; --muted: #4a7a99; --well: #0a4a7a17; --red: #d9302a; --key: #f5fbff; --glow: .3; --c-slate: #6f8aa3; --c-amber: #ff9a1a; --c-coral: #ff6f4f; --c-rose: #f0559a; --c-violet: #7b6cf6; --c-blue: #1aa7e8; --c-cyan: #0fb3ad; --c-green: #2fbf4f; color-scheme: light; }
+    body[data-theme="graphite"] { --mod-a: #1d1e23; --mod-b: #18191d; --edge: #ffffff0f; --line: #ffffff14; --ink: #ececf1; --muted: #868895; --well: #0e0f12; --red: #ff5c6c; --key: #24252b; --glow: .15; --c-slate: #a4a9b8; --c-amber: #ffb455; --c-coral: #ff8a65; --c-rose: #ff7a8a; --c-violet: #a98bff; --c-blue: #7b93ff; --c-cyan: #4fd1e8; --c-green: #3ddc97; }
+    body[data-theme="abyss"] { --mod-a: #0c2133f5; --mod-b: #040b14f7; --edge: #7fe9ff26; --line: #7fe9ff17; --ink: #e3f6ff; --muted: #6f8ea3; --well: #01060c; --red: #ff5f7e; --key: #0b1d2e; --glow: 1; --c-slate: #9db6c8; --c-amber: #ffcf6e; --c-coral: #ff8a6e; --c-rose: #ff7fc8; --c-violet: #a68bff; --c-blue: #5fa8ff; --c-cyan: #3ff2d6; --c-green: #8bff9e; }
+    body[data-theme="nordic"] { --mod-a: #71807a; --mod-b: #4b5853; --edge: #ffffff2e; --line: #5d6a65; --ink: #f5f2ec; --muted: #cdd6d1; --well: #3c4743; --red: #e58a5e; --key: #5d6a65; --glow: .3; --c-slate: #a6b3ae; --c-amber: #e8b35c; --c-coral: #e58a5e; --c-rose: #e48aa0; --c-violet: #b3a1dc; --c-blue: #8fb1d9; --c-cyan: #8ccaca; --c-green: #a9cc9a; }
+    body[data-theme="holo"] { --mod-a: #17161f; --mod-b: #111118; --edge: #ffffff12; --line: #ffffff14; --ink: #f4f2ff; --muted: #8f8ba8; --well: #08080d; --red: #ff5f93; --key: #ffffff0d; --glow: .4; --c-slate: #b3b8d6; --c-amber: #ffd27a; --c-coral: #ff9f8a; --c-rose: #ff8fcf; --c-violet: #b99bff; --c-blue: #8fb0ff; --c-cyan: #7df3ff; --c-green: #8dffc4; }
+    body[data-theme="snowfall"] { --mod-a: #1d2b4b; --mod-b: #16213b; --edge: #ffffff14; --line: #ffffff17; --ink: #f4f7ff; --muted: #93a3c4; --well: #0a1226; --red: #e0435a; --key: #ffffff10; --glow: .4; --c-slate: #9aa8c4; --c-amber: #f2c14e; --c-coral: #ff8a6e; --c-rose: #ff7a9a; --c-violet: #a98bff; --c-blue: #7cb4ff; --c-cyan: #6fd6e8; --c-green: #5cc98a; }
+    body[data-theme="sakura"] { --mod-a: #fffdfc; --mod-b: #fff6f5; --edge: #ffffff; --line: #ecd5db; --ink: #3a2430; --muted: #9a7c88; --well: #f3e1e5; --red: #c8323a; --key: #f8ebee; --glow: .2; --c-slate: #9a8a96; --c-amber: #e0a03a; --c-coral: #e8785a; --c-rose: #e8749a; --c-violet: #9a72c8; --c-blue: #6f8fd0; --c-cyan: #4fb0b8; --c-green: #74b06a; color-scheme: light; }
+    body[data-theme="bricks"] { --mod-a: #ffffff; --mod-b: #f1f4f8; --edge: #ffffff; --line: #c9dbee; --ink: #1d2430; --muted: #4f6078; --well: #00000030; --red: #d61f26; --key: #ffffff; --glow: 0; --c-slate: #8a97a8; --c-amber: #f7b500; --c-coral: #ff5a36; --c-rose: #ff5fa2; --c-violet: #7b3fd1; --c-blue: #0a6cd6; --c-cyan: #00a3e0; --c-green: #1fa44a; color-scheme: light; }
+    body[data-theme="clay"] { --mod-a: #fbf3e8; --mod-b: #f3e6d4; --edge: #ffffff; --line: #e2d2bc; --ink: #3a2a20; --muted: #806a5a; --well: #00000014; --red: #d8462e; --key: #f7ecdc; --glow: 0; --c-slate: #a39a91; --c-amber: #eab64a; --c-coral: #e2725b; --c-rose: #e88aa0; --c-violet: #a58ad6; --c-blue: #74a3dc; --c-cyan: #4fb0a8; --c-green: #86b86e; color-scheme: light; }
+    body[data-theme="glitch"] { --mod-a: #0e0c14; --mod-b: #08070d; --edge: #ffffff14; --line: #ffffff17; --ink: #f2f2f2; --muted: #8a8a96; --well: #030205; --red: #ff2b5e; --key: #16141e; --glow: .6; --c-slate: #9aa0b4; --c-amber: #e8ff00; --c-coral: #ff6a3d; --c-rose: #ff2bd6; --c-violet: #a35bff; --c-blue: #3d7bff; --c-cyan: #00f0ff; --c-green: #3dff8a; }
+    body[data-theme="lacquer"] { --mod-a: #18181c; --mod-b: #0e0e11; --edge: #ffffff14; --line: #ffffff17; --ink: #f4f4f6; --muted: #93939d; --well: #000; --red: #ff4a4a; --key: #1d1d22; --glow: .5; --c-slate: #4a505c; --c-amber: #9a6a0c; --c-coral: #b8400e; --c-rose: #b3001b; --c-violet: #4b1f8f; --c-blue: #1d3f9e; --c-cyan: #006a78; --c-green: #0f6b3a; }
+    body[data-theme="ceramic"] { --mod-a: #fbfbf9; --mod-b: #ebe9e4; --edge: #ffffff; --line: #dedcd6; --ink: #23262b; --muted: #62666e; --well: #00000010; --red: #c23e32; --key: #ffffff; --glow: 0; --c-slate: #6b7280; --c-amber: #c9962a; --c-coral: #c8643c; --c-rose: #c45a78; --c-violet: #6a55a8; --c-blue: #2448a8; --c-cyan: #2f8a9a; --c-green: #5f9a84; color-scheme: light; }
+    [data-color="slate"] { --acc: var(--c-slate); } [data-color="amber"] { --acc: var(--c-amber); }
+    [data-color="coral"] { --acc: var(--c-coral); } [data-color="rose"] { --acc: var(--c-rose); }
+    [data-color="violet"] { --acc: var(--c-violet); } [data-color="blue"] { --acc: var(--c-blue); }
+    [data-color="cyan"] { --acc: var(--c-cyan); } [data-color="green"] { --acc: var(--c-green); }
+    [data-color="lemon"] { --acc: #ffe46c; } [data-color="lime"] { --acc: #b8e866; }
+    [data-color="mint"] { --acc: #9af3cd; } [data-color="teal"] { --acc: #28c1b2; }
+    [data-color="indigo"] { --acc: #8e94ff; } [data-color="magenta"] { --acc: #ed71f7; }
+    [data-color="ruby"] { --acc: #fa616c; } [data-color="copper"] { --acc: #cb996f; }
+    html, body { margin: 0; height: 100%; background: transparent; overflow: hidden; }
+    body { --acc: var(--c-slate); font-family: "Saira SC", "Segoe UI", system-ui, sans-serif; color: var(--ink); font-variant-numeric: tabular-nums; -webkit-font-smoothing: antialiased; user-select: none; letter-spacing: .01em; }
+    [hidden] { display: none !important; }
+    .wrap { position: absolute; inset: 6px; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; }
+    .panel {
+      box-sizing: border-box; max-width: 100%; padding: 10px 12px 9px; border-radius: 16px;
+      background: linear-gradient(180deg, var(--mod-a), var(--mod-b)); box-shadow: inset 0 1px 0 var(--edge), 0 0 0 1px var(--line);
+      animation: pop .16s cubic-bezier(.2, .9, .3, 1);
+    }
+    @keyframes pop { from { transform: translateY(8px); opacity: 0; } }
+    .channels { display: flex; gap: 6px; justify-content: center; }
+    .ch {
+      box-sizing: border-box; width: 82px; min-width: 0; padding: 7px 6px 6px; border-radius: 10px;
+      display: grid; grid-template-rows: 24px 18px 88px 20px; gap: 5px; justify-items: center;
+    }
+    .ch.on { background: color-mix(in srgb, var(--acc) 16%, var(--key)); box-shadow: inset 0 0 0 2px var(--acc); }
+    .ch.first-out { margin-left: 13px; position: relative; }
+    .ch.first-out::before { content: ""; position: absolute; left: -10px; top: 8px; bottom: 8px; width: 1px; background: var(--line); }
+    .icon { width: 24px; height: 24px; display: grid; place-items: center; color: color-mix(in srgb, var(--acc) 65%, var(--ink)); }
+    .name { width: 100%; text-align: center; font-size: 14px; line-height: 18px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .track { position: relative; width: 16px; height: 88px; border-radius: 8px; background: var(--well); box-shadow: inset 0 0 0 1px var(--line); overflow: hidden; }
+    .fill { position: absolute; inset: 0; transform-origin: bottom; background: color-mix(in srgb, var(--acc) 45%, var(--well)); }
+    .meter { position: absolute; left: 5px; right: 5px; top: 0; bottom: 0; transform: scaleY(0); transform-origin: bottom; background: var(--acc); }
+    .value { font-size: 15px; line-height: 20px; font-weight: 700; white-space: nowrap; }
+    .muted .value { color: var(--red); }
+    .muted :is(.fill, .meter) { background: var(--muted); opacity: .5; }
+    .hint { margin: 7px 0 0; text-align: center; font-size: 13px; line-height: 17px; font-weight: 600; color: color-mix(in srgb, var(--ink) 80%, var(--mod-b)); }
+    body:is([data-theme="terminal"], [data-theme="block"], [data-theme="arcade"], [data-theme="glitch"], [data-theme="riso"]) :is(.panel, .ch, .track) { border-radius: 0; }
+    body[data-theme="terminal"] { font-family: Consolas, monospace; }
+    body[data-theme="nordic"] .muted .value { color: #ffd9c7; }
+    @media (prefers-reduced-motion: reduce) { .panel { animation: none; } }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="panel" id="panel" hidden>
+      <div class="channels" id="channels"></div>
+      <p class="hint">Wheel: level · Left and right click: channel · Middle click: mute</p>
+    </div>
+  </div>
+  <script src="icons.js"></script>
+  <script src="i18n.js"></script>
+  <script src="lang/de.js"></script>
+  <script src="lang/fr.js"></script>
+  <script src="lang/es.js"></script>
+  <script src="lang/pt-BR.js"></script>
+  <script src="lang/ja.js"></script>
+  <script src="gamemix.js"></script>
+</body>
+</html>
