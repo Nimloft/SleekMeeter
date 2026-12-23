@@ -727,9 +727,13 @@ function quickActions() {
     ["Restart audio engine", "Tools", "fix audio reset voicemeeter engine", () => engine.setFloat("Command.Restart", 1).then(() => toast("Restarting audio engine")).catch(fail)],
     ["Soundboard", "Stream", "sounds airhorn clips", () => $("#soundsBtn").click()],
     ["OBS controls", "Stream", "obs scene switch start stop streaming recording", openObsControls],
+    ["After-stream reports", "Stream", "report summary loudness clipping last streams", () => openReports()],
+    ["Sleep timer", "Tools", "bedtime night fade out mute music minutes", () => openSleep()],
     ["Go-live check", "Stream", "obs live mic stream test", () => $("#goLiveBtn").click()],
     [settings.simpleMode ? "Restore full mixer" : "Turn on Focused mixer", "Tools", "simple mode layout routing", () => setSimple(!settings.simpleMode), "Tools:Focused mixer"],
   ];
+  if (connected && layout.edition >= 2) actions.push(["Line up speakers", "Tools", "delay latency sync bluetooth tv echo measure", () => openDelay()]);
+  if (connected) for (const [action, name] of ACTIONS) if (action.startsWith("media") && action !== "mediaplay" && action !== "mediapause") actions.push([name, "Tools", "spotify song media track", () => engine.actionRun(action, "").catch(fail)]);
   if (RP().on) actions.push(["Listen back to a replay", "Stream", "instant replay trim clip save", openReplay]);
   for (const m of macros()) actions.push([`Run ${m.name}`, "Macro", m.name, () => engine.macroRun(m.name).catch(fail), `Macro:${m.name}`]);
   if (connected) {
@@ -758,6 +762,7 @@ const settingsTools = {
   chain: () => openChain(), coach: () => openCoach(), hear: () => openHear(),
   apps: () => openAppVolumes(), flow: () => openAppVolumes("flow"), outputs: () => $("#outputsBtn").click(),
   fallbacks: () => openOutputFallback(), scenes: () => $("#scenesBtn").click(), balance: () => openBalance(),
+  sleep: () => openSleep(), delay: () => openDelay(), reports: () => openReports(),
   pairmix: () => openPairMix(), monitor: () => openMonitor(),
   setup: () => openSetup(), templates: () => openTemplates(), vban: () => openVban(), options: () => openOptions(),
   health: () => openHealth(), crackle: () => openCrackle(), drivers: () => openDrivers(), events: () => openAudioEvents(), spectrum: () => openSpectrum(),
@@ -765,8 +770,8 @@ const settingsTools = {
 };
 // Tools that need Voicemeeter running, or Potato, are left out until they'd work.
 function paintSettingsTools() {
-  for (const b of document.querySelectorAll('#settingsContent [data-tool="pairmix"], #settingsContent [data-tool="monitor"], #settingsContent [data-tool="eq"], #settingsContent [data-tool="voice"]')) {
-    const ok = connected && (b.dataset.tool === "monitor" || layout.edition >= (b.dataset.tool === "eq" ? 2 : 3));
+  for (const b of document.querySelectorAll('#settingsContent [data-tool="pairmix"], #settingsContent [data-tool="monitor"], #settingsContent [data-tool="eq"], #settingsContent [data-tool="voice"], #settingsContent [data-tool="delay"]')) {
+    const ok = connected && (b.dataset.tool === "monitor" || layout.edition >= (["eq", "delay"].includes(b.dataset.tool) ? 2 : 3));
     (b.closest(".tool-row") || b).hidden = !ok;
   }
 }

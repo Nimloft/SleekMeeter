@@ -1,12 +1,14 @@
 //! The song that's playing, for the OBS overlay: what Windows shows in its own media controls
 //! (Spotify, browsers, most players). Only read while an overlay asks and the setting is on.
+//! Also play, pause, next and previous for them, as shortcuts, macros and the phone use it.
 
 use crate::LockExt;
 use serde_json::{json, Value};
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
-static SONG: Mutex<Option<(Instant, Value)>> = Mutex::new(None);
+/// When it was asked, whether browsers counted, and the answer.
+static SONG: Mutex<Option<(Instant, bool, Value)>> = Mutex::new(None);
 
 /// Web browsers play videos too, and their titles aren't always for the stream.
 fn is_browser(app: &str) -> bool {
@@ -31,8 +33,8 @@ fn is_browser(app: &str) -> bool {
 /// `{ title, artist }`, or null when nothing plays. Asks Windows at most once a second.
 pub fn song(browsers: bool) -> Value {
     let mut s = SONG.locked();
-    if let Some((at, v)) = s.as_ref() {
-        if at.elapsed() < Duration::from_secs(1) {
+    if let Some((at, with, v)) = s.as_ref() {
+        if *with == browsers && at.elapsed() < Duration::from_secs(1) {
             return v.clone();
         }
     }
@@ -43,13 +45,43 @@ pub fn song(browsers: bool) -> Value {
         })
         .filter(|v| v["title"] != "")
         .unwrap_or(Value::Null);
-    *s = Some((Instant::now(), v.clone()));
+    *s = Some((Instant::now(), browsers, v.clone()));
     v
+}
+
+/// The players Sleekmeeter paused last, so "play" starts those again and not some other one.
+static PAUSED: Mutex<Vec<String>> = Mutex::new(Vec::new());
+
+/// "toggle", "play", "pause", "next" or "previous". Pausing pauses everything that plays.
+/// Windows answers on a thread of its own: this is also called from the one that draws windows.
+pub fn control(what: &str) -> Result<(), String> {
+    let what = what.to_string();
+    let (tx, rx) = std::sync::mpsc::channel();
+    std::thread::spawn(move || {
+        let _ = tx.send(imp::control(&what, &PAUSED));
+    });
+    rx.recv_timeout(Duration::from_secs(3))
+        .unwrap_or_else(|_| Err("The music player didn't answer".into()))
+}
+
+/// Which of the players (app id, playing now) to start: the ones paused from here if they're
+/// still open, or else the first, which is the one Windows shows.
+fn to_start(players: &[(String, bool)], paused: &[String]) -> Vec<usize> {
+    let ours: Vec<usize> = (0..players.len())
+        .filter(|i| paused.contains(&players[*i].0))
+        .collect();
+    if ours.is_empty() && !players.is_empty() {
+        vec![0]
+    } else {
+        ours
+    }
 }
 
 #[cfg(windows)]
 mod imp {
-    use super::is_browser;
+    use super::{is_browser, to_start};
+    use crate::LockExt;
+    use std::sync::Mutex;
     use windows::Media::Control::{
         GlobalSystemMediaTransportControlsSessionManager as Manager,
         GlobalSystemMediaTransportControlsSessionPlaybackStatus as Status,
@@ -73,12 +105,75 @@ mod imp {
         };
         go().ok().flatten()
     }
+
+    pub fn control(what: &str, paused: &Mutex<Vec<String>>) -> Result<(), String> {
+        let go = || -> windows::core::Result<Option<bool>> {
+            let manager = Manager::RequestAsync()?.get()?;
+            let sessions = manager.GetSessions()?;
+            let mut open = Vec::new();
+            for i in 0..sessions.Size()? {
+                let s = sessions.GetAt(i)?;
+                let on = s.GetPlaybackInfo()?.PlaybackStatus()? == Status::Playing;
+                open.push((s.SourceAppUserModelId()?.to_string(), on, s));
+            }
+            // The one Windows' own media keys work first.
+            if let Ok(id) = manager.GetCurrentSession().and_then(|s| s.SourceAppUserModelId()) {
+                let id = id.to_string();
+                open.sort_by_key(|(app, _, _)| *app != id);
+            }
+            if open.is_empty() {
+                return Ok(None);
+            }
+            let playing = open.iter().any(|(_, on, _)| *on);
+            let mut ok = false;
+            match what {
+                "next" | "previous" => {
+                    let s = &open.iter().find(|(_, on, _)| *on).unwrap_or(&open[0]).2;
+                    ok = if what == "next" {
+                        s.TrySkipNextAsync()?.get()?
+                    } else {
+                        s.TrySkipPreviousAsync()?.get()?
+                    };
+                }
+                "pause" | "toggle" if playing => {
+                    let mut stopped = Vec::new();
+                    for (app, _, s) in open.iter().filter(|(_, on, _)| *on) {
+                        if s.TryPauseAsync()?.get()? {
+                            ok = true;
+                            stopped.push(app.clone());
+                        }
+                    }
+                    *paused.locked() = stopped;
+                }
+                "pause" => ok = true, // nothing plays: that's what was asked for
+                "play" if playing => ok = true,
+                _ => {
+                    let list: Vec<(String, bool)> =
+                        open.iter().map(|(a, on, _)| (a.clone(), *on)).collect();
+                    let ours = std::mem::take(&mut *paused.locked());
+                    for i in to_start(&list, &ours) {
+                        ok |= open[i].2.TryPlayAsync()?.get()?;
+                    }
+                }
+            }
+            Ok(Some(ok))
+        };
+        match go() {
+            Ok(Some(true)) => Ok(()),
+            Ok(Some(false)) => Err("The music player doesn't allow that right now".into()),
+            Ok(None) => Err("No music player is open".into()),
+            Err(e) => Err(e.message()),
+        }
+    }
 }
 
 #[cfg(not(windows))]
 mod imp {
     pub fn playing(_browsers: bool) -> Option<(String, String)> {
         None
+    }
+    pub fn control(_what: &str, _paused: &std::sync::Mutex<Vec<String>>) -> Result<(), String> {
+        Err("Only available on Windows".into())
     }
 }
 
@@ -93,6 +188,16 @@ mod tests {
         }
         assert!(!is_browser("Spotify.exe"));
         assert!(!is_browser("SpotifyAB.SpotifyMusic_zpdnekdrzrea0!Spotify"));
+    }
+
+    #[test]
+    fn play_starts_what_was_paused_from_here() {
+        let open = [("Chrome".to_string(), false), ("Spotify.exe".to_string(), false)];
+        assert_eq!(to_start(&open, &["Spotify.exe".into()]), [1]);
+        // Nothing paused from here, or it was closed since: the one Windows shows.
+        assert_eq!(to_start(&open, &[]), [0]);
+        assert_eq!(to_start(&open, &["vlc.exe".into()]), [0]);
+        assert!(to_start(&[], &[]).is_empty());
     }
 
     /// Asks Windows for real: must not crash or hang, whatever is playing.

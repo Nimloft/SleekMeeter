@@ -51,6 +51,11 @@
  *   driverCheck() -> same shape as crackleCheck, plus {ours} (Voicemeeter's own driver) and action "downloadVoicemeeter"   Driver check
  *   openWindowsPage(page)   page: playback | recording | power | bluetooth | network | devices
  *   btStatus() -> {users: [{device, app}]} / onBtCallMode(cb) cb(same): Bluetooth headsets an app switched to call quality
+ *   sceneUndo(id) -> {id, scene} / onSceneUndo(cb) cb({id, scene})   take a scene load back; the new id takes that back again
+ *   onVmCrash(cb) cb({started: bool} | {back: true})   Voicemeeter crashed; it was started again, or it's back
+ *   sleepTimer(minutes?) -> {on, left, minutes, fading} / onSleepTimer(cb)   0 stops it, nothing only asks
+ *   streamReports() -> [{at, secs, lufs, target, clip, silent, muted, talk, voice, micGone}] / onStreamReport(cb)   after-stream reports, newest first
+ *   speakerDelay(mic) -> [{bus, state: ok|unheard|muted|none, now, delay}] / speakerDelayStop() / onSpeakerDelay(cb) cb({step, of})   how late each output is
  *   coachTone() -> {secs, speechSecs, enough, message, bands: [[hz, voice, speech]]}   Tone match, after coachStart(target, true)
  *   trayLabels([show, panel, quit])   the tray menu in the window's language
  *   coachStart(target) / coachStop() / coachStatus() -> {running, target, secs, speechSecs, enough, level, noise, message, tips: [{id, title, detail, fix}]}   Mic coach
@@ -131,14 +136,15 @@
     brb: { mute: [], lower: [], amount: 30, play: "", playDb: -8, overlay: true },
     obs: { on: false, host: "127.0.0.1", port: 4455, password: "", rules: [], liveDo: "", liveScene: "", offDo: "", offScene: "" },
     clipWarn: { on: false, target: "Strip[0]" },
-    soundboard: { device: "", volume: 100, sounds: [] },
+    soundboard: { device: "", volume: 100, match: false, sounds: [] },
     twitch: { on: false, channel: "", who: "mods", cooldown: 3, commands: [], rewards: [], events: [] },
     youtube: { on: false, channel: "", key: "" },
     autoLevel: { on: false, target: -18, skip: [] },
     overlaySong: { on: false, browsers: false },
-    remote: { on: false, port: 8787, key: "", scope: "network" },
+    remote: { on: false, port: 8787, key: "", scope: "network", guest: { on: false, key: "", sounds: true, media: true, channel: "" } },
     history: { on: false },
-    streamBus: "",
+    streamBus: "", streamReport: true, micGone: true, vmCrash: "restart", uiScale: 100,
+    sleepTimer: { minutes: 30, bus: "", fadeSecs: 60, pause: true },
     mutedTalk: { on: false, target: "Strip[0]", threshold: -35, ptt: false },
     streamWatch: { on: false, silentSecs: 15, clip: true, onlyLive: true },
     goLive: { onLive: true },
@@ -196,6 +202,16 @@
     scenePreview(name) { return this.invoke("scene_preview", { name }); }
     deleteScene(name) { return this.invoke("scene_delete", { name }); }
     renameScene(from, to) { return this.invoke("scene_rename", { from, to }); }
+    sceneUndo(id) { return this.invoke("scene_undo", { id }); }
+    onSceneUndo(cb) { return this.listen("scene-undo", (e) => cb(e.payload)); }
+    onVmCrash(cb) { return this.listen("vm-crash", (e) => cb(e.payload)); }
+    sleepTimer(minutes = null) { return this.invoke("sleep_timer", { minutes }); }
+    onSleepTimer(cb) { return this.listen("sleep-timer", (e) => cb(e.payload)); }
+    streamReports() { return this.invoke("stream_reports"); }
+    onStreamReport(cb) { return this.listen("stream-report", (e) => cb(e.payload)); }
+    speakerDelay(mic) { return this.invoke("speaker_delay_measure", { mic }); }
+    speakerDelayStop() { return this.invoke("speaker_delay_stop"); }
+    onSpeakerDelay(cb) { return this.listen("speaker-delay", (e) => cb(e.payload)); }
     getSettings() { return this.invoke("settings_get"); }
     saveSettings(value) { return this.invoke("settings_set", { value }); }
     windowMini(mini, rows, width, height) { return this.invoke("window_mini", { mini, rows, width, height }); }
@@ -702,8 +718,61 @@
       this.sceneMixes.set(name, { channels, scope, partial: !!scope, mics: !scope || scope.micProcessing ? Object.fromEntries(Object.entries(this.sceneMics(!!scope)).filter(([k]) => !scope || scope.channels.includes(k))) : {} });
       return Promise.resolve();
     }
+    // What a scene load replaced, by number (sceneundo.rs).
+    keepMix(scene) {
+      this._kept ||= new Map();
+      const id = (this._keptId = (this._keptId || 0) + 1), { strips, buses } = this.state;
+      this._kept.set(id, structuredClone({ strips, buses, micLive: this._micLive || {}, scene }));
+      return id;
+    }
+    sceneUndo(id) {
+      const was = this._kept?.get(id);
+      if (!was) return Promise.reject(new Error("The mix from before that scene is gone"));
+      const again = this.keepMix(this._scene || "");
+      for (const list of ["strips", "buses"]) this.state[list].forEach((ch, i) => Object.assign(ch, was[list][i]));
+      this._micLive = was.micLive;
+      this._scene = was.scene;
+      this.emit();
+      return Promise.resolve({ id: again, scene: was.scene });
+    }
+    onSceneUndo(cb) { this._sceneUndo = cb; return Promise.resolve(); }
+    onVmCrash(cb) { this._vmCrash = cb; return Promise.resolve(); }
+    sleepTimer(minutes = null) {
+      if (minutes === 0) this._sleep = null;
+      else if (minutes) this._sleep = { minutes, until: Date.now() + minutes * 60000 };
+      const s = this._sleep, st = s ? { on: true, minutes: s.minutes, fading: false, left: Math.max(0, Math.round((s.until - Date.now()) / 1000)) } : { on: false };
+      if (minutes !== null) this._onSleep?.(st);
+      return Promise.resolve(st);
+    }
+    onSleepTimer(cb) { this._onSleep = cb; return Promise.resolve(); }
+    streamReports() {
+      const day = 86400000, at = Date.UTC(2026, 11, 20, 19, 30);
+      return Promise.resolve(this.reports || [
+        { at, secs: 9240, lufs: -18.2, target: -14, clip: 6, silent: 0, muted: 41, talk: 3100, voice: 1.4, micGone: 1 },
+        { at: at - 3 * day, secs: 5400, lufs: -14.3, target: -14, clip: 0, silent: 0, muted: 0, talk: 2000, voice: 6.2, micGone: 0 }]);
+    }
+    onStreamReport(cb) { this._report = cb; return Promise.resolve(); }
+    async speakerDelay() {
+      const outs = this.state.buses.slice(0, COUNTS[this.state.edition]?.[2] || 3);
+      this._delayStop = false;
+      for (let step = 1; step <= 6; step++) {
+        this._onDelay?.({ step, of: 6 });
+        await new Promise((ok) => setTimeout(ok, 120));
+        if (this._delayStop) throw new Error("Stopped");
+      }
+      const now = await this.getFloats(outs.map((_, i) => `Option.delay[${i}]`));
+      const both = !outs[0].mute && !outs[1]?.mute;
+      return outs.map((b, bus) => {
+        const state = b.mute ? "muted" : bus === 2 ? "unheard" : bus > 2 ? "none" : "ok";
+        return { bus, state, now: now[bus] || 0, delay: state === "ok" && both ? (bus ? 0 : 142) : null };
+      });
+    }
+    speakerDelayStop() { this._delayStop = true; return Promise.resolve(); }
+    onSpeakerDelay(cb) { this._onDelay = cb; return Promise.resolve(); }
     loadScene(name) {
       const { channels, mics, partial } = this.sceneMixes.get(name) || {};
+      this._sceneUndo?.({ id: this.keepMix(this._scene || ""), scene: name });
+      this._scene = name;
       if (channels) {
         for (const [list, prefix] of [["strips", "Strip"], ["buses", "Bus"]]) {
           this.state[list].forEach((ch, i) => {
@@ -1043,7 +1112,8 @@
       // The preview pretends this PC is on a network Windows calls Public.
       const pcOnly = !!r && (r.scope === "pc" || r.scope === "private");
       return Promise.resolve(r && r.on && r.key
-        ? { running: true, message: "On", pcOnly, publicNetwork: true, urls: [`http://${pcOnly ? "localhost" : "192.168.1.23"}:${r.port}/?k=${r.key}`] }
+        ? { running: true, message: "On", pcOnly, publicNetwork: true, urls: [`http://${pcOnly ? "localhost" : "192.168.1.23"}:${r.port}/?k=${r.key}`],
+          guestUrl: r.guest?.on && r.guest.key ? `http://${pcOnly ? "localhost" : "192.168.1.23"}:${r.port}/?k=${r.guest.key}` : null }
         : { running: false, message: r && r.on ? "Make a key first" : "Off", urls: [] });
     }
     historyGet(minutes) {

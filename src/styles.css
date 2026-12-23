@@ -1239,6 +1239,10 @@ body:has(#appTray:not([hidden])) .toast { bottom: 58px; }
 
 /* ---------- setup check ---------- */
 .dlg.health-dlg, .dlg.mic-dlg { width: min(540px, calc(100vw - 32px)); }
+#sleepDlg .field.wide, #delayDlg .field.wide, #reportDlg .field.wide { grid-template-columns: 110px 1fr; width: 100%; margin: 12px 0; }
+#sleepDlg .field.wide > input { width: 100%; box-sizing: border-box; }
+#sleepDlg .check { margin: 14px 0; }
+#delayStatus:empty, #sleepStatus:empty { display: none; }
 #crackleCapturedReport pre { max-height: 12rem; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; }
 .dlg.quick-dlg, .dlg.events-dlg { width: min(630px, calc(100vw - 32px)); }
 .tool-search { width: 100%; padding: 9px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--field); color: var(--ink); }

@@ -175,6 +175,10 @@ pub fn defaults() -> Value {
         },
         // Restart Voicemeeter's audio engine when a device it uses comes back.
         "autoRestart": true,
+        // Warn when your mic is unplugged or switches itself off (devwatch.rs).
+        "micGone": true,
+        // Voicemeeter crashed: "restart" it, "ask" (only say so) or "off" (vmguard.rs).
+        "vmCrash": "restart",
         // Warn when an app opens a Bluetooth headset's mic, switching it to call quality (btwatch.rs).
         "btWarn": true,
         // Put Windows' sound output back on Voicemeeter when plugging in a device moves it.
@@ -221,6 +225,13 @@ pub fn defaults() -> Value {
                  "liveDo": "", "liveScene": "", "offDo": "", "offScene": "" },
         // Warn when this channel's level goes over 0 dB.
         "clipWarn": { "on": false, "target": "Strip[0]" },
+        // After a stream, say how it sounded (report.rs).
+        "streamReport": true,
+        // Size of the mixer window's contents in percent (main.rs, ui_scale).
+        "uiScale": 100,
+        // Sleep timer (sleeptimer.rs): the output it fades ("" = every hardware output), over the last
+        // `fadeSecs`, and whether it pauses the music too.
+        "sleepTimer": { "minutes": 30, "bus": "", "fadeSecs": 60, "pause": true },
         // Soundboard: sounds [{ "name", "path", "volume" 0-200, "start", "end", "fadeIn", "fadeOut"
         // (seconds), "loop", "again" ("" plays over itself, "stop", "restart") }] play to `device` ("" = a Voicemeeter virtual input).
         "soundboard": { "device": "", "volume": 100, "sounds": [] },
@@ -232,7 +243,10 @@ pub fn defaults() -> Value {
         // The same commands and events from YouTube chat (`key`: your own API key).
         "youtube": { "on": false, "channel": "", "key": "" },
         // Control from a phone on the same network. `key` is the secret in the address.
-        "remote": { "on": false, "port": 8787, "key": "", "scope": "network" },
+        "remote": { "on": false, "port": 8787, "key": "", "scope": "network",
+                    // A second address that only plays sounds, works the music and sets one channel's
+                    // level ("" = none).
+                    "guest": { "on": false, "key": "", "sounds": true, "media": true, "channel": "" } },
         // Record how loud each channel is, for the level history.
         "history": { "on": false },
         // The output your stream gets, like "Bus[4]". "" = B2 (B on Voicemeeter Standard).

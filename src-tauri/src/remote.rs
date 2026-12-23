@@ -75,7 +75,16 @@ const ALLOWED: &[&str] = &[
     "obsstream",
     "obsrecord",
     "obsreplay",
+    "mediatoggle",
+    "mediaplay",
+    "mediapause",
+    "medianext",
+    "mediaprev",
+    "sleeptimer",
 ];
+/// What someone with the guest address may do, if it's switched on for them.
+const GUEST_SOUNDS: &[&str] = &["sound", "soundstop", "soundstopone"];
+const GUEST_MEDIA: &[&str] = &["mediatoggle", "mediaplay", "mediapause", "medianext", "mediaprev"];
 
 static STATUS: Mutex<Value> = Mutex::new(Value::Null);
 static LEVELS: Mutex<Value> = Mutex::new(Value::Null);
@@ -153,6 +162,36 @@ struct Cfg {
     /// Who can connect: "pc" (this PC only), "private" (the network, but only this PC while
     /// Windows calls the network Public), or "network".
     scope: String,
+    guest: Option<Guest>,
+}
+
+/// The second address, for someone who should only play sounds or work the music.
+#[derive(PartialEq, Clone)]
+struct Guest {
+    key: String,
+    sounds: bool,
+    media: bool,
+    /// One channel they can turn up, down and mute ("" = none).
+    channel: String,
+}
+
+impl Guest {
+    fn from_json(g: &Value, main_key: &str) -> Option<Guest> {
+        let key = g["key"].as_str().unwrap_or("");
+        // Never the same as the full one, and never a short one.
+        (g["on"] == true && key.len() >= 8 && key != main_key).then(|| Guest {
+            key: key.to_string(),
+            sounds: g["sounds"].as_bool().unwrap_or(true),
+            media: g["media"].as_bool().unwrap_or(true),
+            channel: g["channel"].as_str().filter(|c| is_channel(c)).unwrap_or("").to_string(),
+        })
+    }
+
+    fn may(&self, action: &str, target: &str) -> bool {
+        (self.sounds && GUEST_SOUNDS.contains(&action))
+            || (self.media && GUEST_MEDIA.contains(&action))
+            || (action == "mute" && !self.channel.is_empty() && target == self.channel)
+    }
 }
 
 fn cfg(app: &AppHandle) -> Cfg {
@@ -171,6 +210,7 @@ fn cfg(app: &AppHandle) -> Cfg {
             Some("private") => "private".into(),
             _ => "network".into(),
         },
+        guest: Guest::from_json(&r["guest"], r["key"].as_str().unwrap_or("")),
     };
     c
 }
@@ -473,6 +513,9 @@ fn state_json(app: &AppHandle) -> Value {
         "obs": { "on": obs_on, "connected": o["connected"] == true, "live": o["live"] == true,
                  "recording": o["recording"] == true, "replay": o["replay"], "scene": o["scene"],
                  "scenes": o["scenes"] },
+        // The player Windows shows in its media controls, and the sleep timer.
+        "media": { "song": crate::media::song(true) },
+        "sleep": crate::sleeptimer::status(),
         "connected": snap["connected"].as_bool().unwrap_or(false),
         "recording": snap["recorder"]["recording"].as_bool().unwrap_or(false),
         "duck": duck,
@@ -507,6 +550,61 @@ fn state_json(app: &AppHandle) -> Value {
         "outputs": profiles,
         "outputNow": snap["outputProfile"],
     })
+}
+
+/// What the guest's page gets: their own buttons and nothing else about the mixer.
+fn guest_json(app: &AppHandle, g: &Guest) -> Value {
+    let all = state_json(app);
+    let own: Vec<Value> = ["strips", "buses"]
+        .iter()
+        .flat_map(|l| all[*l].as_array().into_iter().flatten())
+        .filter(|c| c["key"] == g.channel.as_str())
+        .map(|c| json!({ "key": c["key"], "name": c["name"], "gain": c["gain"], "mute": c["mute"] }))
+        .collect();
+    json!({
+        "guest": true,
+        "language": all["language"],
+        "connected": all["connected"],
+        "strips": own,
+        "buses": [],
+        "sounds": if g.sounds { all["sounds"].clone() } else { json!([]) },
+        "soundsPlaying": if g.sounds { all["soundsPlaying"].clone() } else { json!([]) },
+        // Not what a browser plays: that's nobody else's business.
+        "media": g.media.then(|| json!({ "song": crate::media::song(false) })),
+    })
+}
+
+fn guest_request(app: &AppHandle, g: &Guest, req: &Request) -> Result<Value, String> {
+    let body: Value = serde_json::from_str(&req.body).unwrap_or(Value::Null);
+    match (req.method.as_str(), req.path.as_str()) {
+        ("GET", "/api/state") => Ok(guest_json(app, g)),
+        ("GET", "/api/manifest") => Ok(web_manifest(&g.key)),
+        ("POST", "/api/gain") if !g.channel.is_empty() && body["key"] == g.channel.as_str() => {
+            set_gain(app, &body)
+        }
+        ("POST", "/api/action") => {
+            let action = body["action"].as_str().unwrap_or("");
+            let target = body["target"].as_str().unwrap_or("");
+            if g.may(action, target) {
+                actions::perform(app, action, target).map(|_| json!({}))
+            } else {
+                Err("That isn't available with this address".into())
+            }
+        }
+        _ => Err("That isn't available with this address".into()),
+    }
+}
+
+fn set_gain(app: &AppHandle, body: &Value) -> Result<Value, String> {
+    let key = body["key"].as_str().unwrap_or("");
+    let db = body["db"].as_f64().unwrap_or(0.0).clamp(-60.0, 12.0) as f32;
+    match (is_channel(key), app.state::<Vm>().api.clone()) {
+        (true, Some(api)) => {
+            fades::set_float(app, &api, &format!("{key}.Gain"), db).map(|_| json!({}))
+        }
+        (false, _) => Err("Not a channel".to_string()),
+        (_, None) => Err("Voicemeeter isn't running".to_string()),
+    }
 }
 
 fn is_channel(k: &str) -> bool {
@@ -595,6 +693,9 @@ fn handle(app: &AppHandle, c: &Cfg, stream: &mut TcpStream) {
     if !req.path.starts_with("/api/") {
         return respond(stream, "404 Not Found", "text/plain", "Not found");
     }
+    if let Some(g) = c.guest.as_ref().filter(|g| same(&req.key, &g.key)) {
+        return answer(stream, guest_request(app, g, &req));
+    }
     if !same(&req.key, &c.key) {
         std::thread::sleep(Duration::from_millis(400)); // slows down guessing
         return respond(
@@ -619,17 +720,7 @@ fn handle(app: &AppHandle, c: &Cfg, stream: &mut TcpStream) {
         ("POST", "/api/appvolume") => app_change(&body).and_then(|(exe, volume, mute)| {
             crate::appvol::set(&exe, volume, mute).map(|_| json!({}))
         }),
-        ("POST", "/api/gain") => {
-            let key = body["key"].as_str().unwrap_or("");
-            let db = body["db"].as_f64().unwrap_or(0.0).clamp(-60.0, 12.0) as f32;
-            match (is_channel(key), app.state::<Vm>().api.clone()) {
-                (true, Some(api)) => {
-                    fades::set_float(app, &api, &format!("{key}.Gain"), db).map(|_| json!({}))
-                }
-                (false, _) => Err("Not a channel".to_string()),
-                (_, None) => Err("Voicemeeter isn't running".to_string()),
-            }
-        }
+        ("POST", "/api/gain") => set_gain(app, &body),
         ("POST", "/api/layer") => match (layer_change(&body), app.state::<Vm>().api.clone()) {
             (Ok((name, db)), Some(api)) => api.set_float(&name, db).map(|_| json!({})),
             (Err(e), _) => Err(e),
@@ -664,6 +755,10 @@ fn handle(app: &AppHandle, c: &Cfg, stream: &mut TcpStream) {
         }
         _ => Err("Not found".to_string()),
     };
+    answer(stream, result)
+}
+
+fn answer(stream: &mut TcpStream, result: Result<Value, String>) {
     match result {
         Ok(v) => respond(stream, "200 OK", "application/json", &v.to_string()),
         Err(e) => respond(
@@ -699,6 +794,7 @@ fn serve(app: &AppHandle, c: &Cfg) -> Result<(), String> {
         "pcOnly": pc_only,
         "publicNetwork": public,
         "urls": [format!("http://{host}:{}/?k={}", c.port, c.key)],
+        "guestUrl": c.guest.as_ref().map(|g| format!("http://{host}:{}/?k={}", c.port, g.key)),
     }));
     log_info!("Sleekmeeter Remote listening on port {}", c.port);
     // accept() waits without using any CPU. A watcher checks the settings once a second and the
@@ -826,6 +922,26 @@ mod tests {
         ] {
             assert!(!local_peer(bad.parse().unwrap()), "{bad}");
         }
+    }
+
+    #[test]
+    fn a_guest_only_gets_what_was_switched_on() {
+        let guest = |v: Value| Guest::from_json(&v, "mainkey-123");
+        let g = guest(json!({ "on": true, "key": "guestkey-1", "sounds": true, "media": false, "channel": "Strip[4]" })).unwrap();
+        assert!(g.may("sound", "Airhorn") && g.may("soundstop", ""));
+        assert!(!g.may("mediatoggle", ""));
+        assert!(g.may("mute", "Strip[4]") && !g.may("mute", "Strip[0]"));
+        for a in ["scene", "macro", "obsstream", "restart", "level", "route", "sleeptimer", ""] {
+            assert!(!g.may(a, "Strip[4]"), "{a}");
+        }
+        // No channel chosen: an empty target isn't one either.
+        let g = guest(json!({ "on": true, "key": "guestkey-1", "channel": "Command.Shutdown" })).unwrap();
+        assert!(!g.may("mute", "") && !g.may("mute", "Command.Shutdown"));
+        // Off, no key of its own, or the same key as the full address: there is no guest.
+        assert!(guest(json!({ "on": false, "key": "guestkey-1" })).is_none());
+        assert!(guest(json!({ "on": true, "key": "" })).is_none());
+        assert!(guest(json!({ "on": true, "key": "mainkey-123" })).is_none());
+        assert!(guest(Value::Null).is_none());
     }
 
     #[test]

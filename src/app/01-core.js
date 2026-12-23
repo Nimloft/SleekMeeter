@@ -632,6 +632,17 @@ async function stepMixer(redo) {
   if (gainGesture) return;
   const step = (redo ? mixerRedo : mixerUndo).pop();
   if (!step) return;
+  if (step[0].scene) {
+    // A whole scene: Sleekmeeter kept the mix from before it (sceneundo.rs).
+    const { scene, name } = step[0];
+    paintUndo();
+    let back;
+    try { back = await engine.sceneUndo(scene); } catch (e) { return fail(e); }
+    (redo ? mixerUndo : mixerRedo).push([{ ...step[0], scene: back.id }]);
+    paintUndo();
+    if (back.scene) setScene(back.scene); else $("#sceneNow").hidden = true;
+    return toast(redo ? `Loaded “${name}” again` : `Your mix is back as it was before “${name}”`);
+  }
   if (step[0].values) {
     paintUndo();
     try {
@@ -675,6 +686,16 @@ async function stepMixer(redo) {
   paintUndo();
   toast(redo ? "Mixer change redone" : "Mixer change undone");
 }
+// "Loaded “Gaming”" with Undo. The step arrives once the old mix has been kept, a moment later.
+async function undoScene(name) {
+  for (let i = 0; i < 30; i++) {
+    if (mixerUndo.at(-1)?.[0].scene && mixerUndo.at(-1)[0].name === name) return stepMixer(false);
+    if (mixerUndo.some((s) => s[0].scene && s[0].name === name)) break;
+    await new Promise((ok) => setTimeout(ok, 100));
+  }
+  toast("The mixer has changed since that action");
+}
+const sceneUndoButton = (name) => ({ label: "Undo", run: () => undoScene(name) });
 $("#undoMixer").addEventListener("click", () => stepMixer(false));
 $("#redoMixer").addEventListener("click", () => stepMixer(true));
 document.addEventListener("click", (e) => { const b = e.target.closest("[data-step]"); if (b) stepMixer(b.dataset.step === "redo"); });

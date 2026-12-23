@@ -458,6 +458,7 @@ $("#soundDevice").addEventListener("change", (e) => { SB().device = e.target.val
 $("#soundsBtn").addEventListener("click", () => {
   soundEdit = false;
   $("#soundEdit").setAttribute("aria-pressed", "false");
+  $("#soundMatch").checked = !!SB().match;
   renderSounds(); soundRange._sync(); fillSoundDevices();
   soundsDlg.showModal();
   pollPlaying();
@@ -506,6 +507,7 @@ $("#soundAddPack").addEventListener("click", async () => {
     toast(`Added “${name}”: plays one of ${r.count} sounds at random`);
   } catch (e) { fail(e); }
 });
+$("#soundMatch").addEventListener("change", (e) => { SB().match = e.target.checked; saveSettings(); });
 $("#soundStop").addEventListener("click", () => engine.soundStop().catch(fail));
 $("#soundEdit").addEventListener("click", (e) => {
   soundEdit = !soundEdit;
@@ -521,9 +523,10 @@ const TW_ACTIONS = [["brb", "Be right back on or off"], ["scene", "Load a scene"
   ["mute", "Mute or unmute"], ["muteon", "Mute"], ["muteoff", "Unmute"], ["level", "Set the level"], ["solo", "Solo on or off"], ["output", "Switch to an output profile"], ["outputnext", "Next output profile"],
   ["duck", "Talk-over ducking on or off"], ["record", "Start or stop recording"],
   ["replay", "Save an instant replay"], ["musicguard", "Music off stream on or off"],
+  ["mediatoggle", "Music: play or pause"], ["medianext", "Music: next track"], ["mediaprev", "Music: previous track"],
   ["micfx", "Mic clean-up on or off"], ["autoupmix", "Auto upmix on or off"], ["busmode", "Switch an output's bus mode"],
   ["eq", "Equalizer on or off"], ["eqpreset", "Load an EQ preset"], ["voicefx", "Voice effect on or off"], ["macrobutton", "Press a Macro Button"]];
-const TW_NO_TARGET = new Set(["brb", "brbon", "brboff", "soundstop", "outputnext", "duck", "record", "replay", "musicguard"]);
+const TW_NO_TARGET = new Set(["brb", "brbon", "brboff", "soundstop", "outputnext", "duck", "record", "replay", "musicguard", "mediatoggle", "medianext", "mediaprev"]);
 const YT = () => (settings.youtube = Object.assign({}, DEFAULT_SETTINGS.youtube, settings.youtube));
 const chatOn = () => !!(TW().on || YT().on);
 let twitchState = null;
@@ -997,6 +1000,7 @@ function scheduleLoud() {
   const wait = loudDlg.open ? 250 : document.hidden ? 3000 : 1000;
   loudTimer = setTimeout(async () => { await pollLoud(); scheduleLoud(); }, wait);
 }
+$("#reportsOpen").addEventListener("click", () => openReports());
 $("#loudBadge").addEventListener("click", async () => {
   if (!loudDlg.open) loudDlg.showModal();
   await pollLoud();
@@ -1228,8 +1232,7 @@ function qrMatrix(text) {
   flip(best); format(best);
   return cells;
 }
-function showQr(text) {
-  const host = $("#remoteQr");
+function showQr(text, host = $("#remoteQr")) {
   if (host.dataset.for === (text || "")) return;
   host.dataset.for = text || "";
   const m = text ? qrMatrix(text) : null;
@@ -1245,6 +1248,38 @@ function showQr(text) {
   const note = Object.assign(document.createElement("p"), { className: "hint", textContent: "Scan this with your phone's camera. To keep it as an app, open your phone's share or browser menu there and choose “Add to Home Screen”." });
   host.append(svg, note);
 }
+const GUEST = () => {
+  // RM() makes a new object every time: read and write the same one.
+  const r = RM();
+  return (r.guest = Object.assign({}, DEFAULT_SETTINGS.remote.guest, r.guest));
+};
+function syncGuest() {
+  const g = GUEST();
+  $("#guestOn").checked = !!g.on;
+  $("#guestOpts").hidden = !g.on;
+  $("#guestSounds").checked = g.sounds !== false;
+  $("#guestMedia").checked = g.media !== false;
+  const sel = $("#guestChannel");
+  sel.textContent = "";
+  sel.appendChild(new Option("No channel", ""));
+  for (const ch of chans) sel.appendChild(new Option(displayName(ch), ch.prefix));
+  sel.value = g.channel || "";
+  if (sel.selectedIndex < 0) sel.value = "";
+}
+$("#guestOn").addEventListener("change", async (e) => {
+  GUEST().on = e.target.checked;
+  if (GUEST().on && !GUEST().key) GUEST().key = newKey();
+  syncGuest();
+  await remoteSaved();
+});
+$("#guestSounds").addEventListener("change", async (e) => { GUEST().sounds = e.target.checked; await remoteSaved(); });
+$("#guestMedia").addEventListener("change", async (e) => { GUEST().media = e.target.checked; await remoteSaved(); });
+$("#guestChannel").addEventListener("change", async (e) => { GUEST().channel = e.target.value; await remoteSaved(); });
+$("#guestNewKey").addEventListener("click", async () => { GUEST().key = newKey(); await remoteSaved(); toast("Made a new key"); });
+$("#guestCopy").addEventListener("click", async () => {
+  try { await navigator.clipboard.writeText($("#guestUrlText").textContent); toast("Address copied"); }
+  catch (e) { toast("Select the address and press Ctrl+C"); }
+});
 async function refreshRemote() {
   let st = { running: false, message: "", urls: [] };
   try { st = await engine.remoteStatus(); } catch (e) { /* keep the blank state */ }
@@ -1258,6 +1293,10 @@ async function refreshRemote() {
   } catch { /* no address yet */ }
   showRemoteLink("remoteUrl", url);
   showQr(url && !st.pcOnly ? url.href : "");
+  let guest;
+  try { if (on && new URL(st.guestUrl).protocol === "http:") guest = new URL(st.guestUrl); } catch { /* none */ }
+  showRemoteLink("guestUrl", guest);
+  showQr(guest && !st.pcOnly ? guest.href : "", $("#guestQr"));
   if (url) {
     url.hostname = "localhost";
     url.pathname = "/overlay";
@@ -1285,6 +1324,7 @@ function syncRemote() {
   $("#remotePort").value = r.port || 8787;
   $("#remoteScope").value = r.scope || "network";
   syncSong();
+  syncGuest();
   refreshRemote();
   clearInterval(remoteTimer);
   remoteTimer = setInterval(() => {

@@ -151,6 +151,9 @@ const TOUR = [
   ["Chat commands and stream events", "Let subs, raids and Super Chats play a sound or run a macro.", () => tourSetting("#twitchFold"), 1],
   ["Phone page", "The whole mixer on your phone. Scan the code to open it.", () => tourSetting("#remoteOn"), 1],
   ["Similar loudness for every app", "Loud apps are turned down, so a new game doesn't blast your ears.", () => openAppVolumes(), 1],
+  ["Line up speakers", "Your mic hears which output is late, and Sleekmeeter sets the delays.", () => openDelay(), 2],
+  ["After-stream report", "How your stream sounded, and what to change next time.", () => openReports(), 1],
+  ["Sleep timer", "Fades your sound out and pauses the music when you've dozed off.", () => openSleep(), 1],
   ["Mouse and gamepad shortcuts", "Side buttons and Xbox gamepads now work as shortcuts too.", () => tourSetting("#hotkeyList"), 1],
   ["A mixer that stays put", "Keep the window in place, and lock it against accidental clicks with the padlock.", () => tourSetting("#setWindowFixed"), 1],
 ];

@@ -23,6 +23,15 @@ fn vm_window() -> Option<windows_sys::Win32::Foundation::HWND> {
     }
 }
 
+/// The running Voicemeeter's process, found through its window (hidden or not).
+#[cfg(windows)]
+pub fn voicemeeter_pid() -> Option<u32> {
+    use windows_sys::Win32::UI::WindowsAndMessaging::GetWindowThreadProcessId;
+    let mut pid = 0u32;
+    unsafe { GetWindowThreadProcessId(vm_window()?, &mut pid) };
+    (pid != 0).then_some(pid)
+}
+
 /// Hide Voicemeeter's window. Returns true when the window was found.
 #[cfg(windows)]
 pub fn hide_voicemeeter() -> bool {

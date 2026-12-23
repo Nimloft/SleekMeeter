@@ -267,7 +267,7 @@ $("#sceneApply").addEventListener("click", async () => {
   const name = previewScene;
   if (!name) return;
   $("#sceneApply").disabled = true;
-  try { await engine.loadScene(name); setScene(name); toast(`Loaded “${name}”`); dlg.close(); }
+  try { await engine.loadScene(name); setScene(name); toast(`Loaded “${name}”`, sceneUndoButton(name)); dlg.close(); }
   catch (e) { fail(e); if (previewScene === name) $("#sceneApply").disabled = false; }
 });
 async function openScenePreview(name) {

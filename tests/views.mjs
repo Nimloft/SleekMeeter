@@ -40,6 +40,7 @@ export async function open(view) {
       eqDlg: () => openEq(), shareDlg: () => openShare(), patchDlg: () => openPatch(), obsDlg: () => openObsControls(),
       soundEditDlg: () => openSoundEditor({ name: 'Airhorn', path: 'C:\\Sounds\\airhorn.wav' }), replayDlg: async () => { RP().on = true; await saveNow(); return openReplay(); }, voiceDlg: () => openVoice(), chainDlg: () => openChain(), historyDlg: () => openHistory(), appsDlg: () => openAppVolumes(), recDlg: () => document.getElementById('recBtn').click(),
       whatsNewDlg: () => document.getElementById('whatsNewBtn').click(), spectrumDlg: () => openSpectrum(), vbanDlg: () => openVban(), templatesDlg: () => openTemplates(),
+      sleepDlg: () => openSleep(), reportDlg: () => openReports(), delayDlg: async () => { openDelay(); document.getElementById('delayGo').click(); await sleep(850); },
     }[arg];
     if (how) await within(how);
     await sleep(250);

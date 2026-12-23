@@ -665,8 +665,6 @@ pub fn delete_levels(xml: &Path) {
     let _ = std::fs::remove_file(xml.with_extension("micfx.json"));
 }
 
-/// Load a scene. With fades on, levels fade to the scene's first, then the scene loads.
-/// `done` is emitted as "scene-auto" when the scene is in (automatic switching).
 /// The scene loaded last (by name), so Next scene and Previous scene know where they are.
 static LAST_SCENE: std::sync::Mutex<String> = std::sync::Mutex::new(String::new());
 pub fn last_scene() -> String {
@@ -687,10 +685,90 @@ pub fn forget_scene(name: &str) {
     }
 }
 
+/// Load a scene. With fades on, levels fade to the scene's first, then the scene loads.
+/// `done` is emitted as "scene-auto" when the scene is in (automatic switching).
 pub fn load_scene(app: &AppHandle, xml: PathBuf, done: Option<Value>) -> Result<(), String> {
-    if let Some(name) = xml.file_stem().and_then(|n| n.to_str()) {
-        *LAST_SCENE.locked() = name.to_string();
+    let name = xml
+        .file_stem()
+        .map(|n| n.to_string_lossy().into_owned())
+        .unwrap_or_default();
+    let before = crate::sceneundo::Before::new(app, &name, &last_scene());
+    *LAST_SCENE.locked() = name;
+    load(app, xml, done, Some(before))
+}
+
+/// Load a setup kept by sceneundo.rs. `last` is the scene that counts as loaded again.
+pub fn load_kept(app: &AppHandle, xml: PathBuf, last: &str) -> Result<(), String> {
+    *LAST_SCENE.locked() = last.to_string();
+    load(app, xml, None, None)
+}
+
+/// A copy of the setup from before a scene: for Undo (`before`), and now and then as a backup.
+fn keep_before(app: &AppHandle, before: Option<crate::sceneundo::Before>) {
+    let xml = before.and_then(|b| b.save(app));
+    crate::backups::before_with(app, "loading a scene", xml.as_deref());
+}
+
+/// Put back the channels and controls a partial scene covers.
+pub fn apply_partial(app: &AppHandle, api: &Api, scene: &Value) -> Result<(), String> {
+    let snapshot = app.state::<Vm>().last.locked().clone();
+    let mut lines = crate::partial_scene::script(scene, &snapshot)?;
+    let keys = crate::partial_scene::validate_scope(&scene["scope"], &snapshot)?;
+    if scene["scope"]["levels"].as_bool().unwrap_or(false) {
+        app.state::<Vm>()
+            .smooth
+            .lock()
+            .unwrap()
+            .forget_channels(&keys);
+    } else if scene["scope"]["mutes"].as_bool().unwrap_or(false) {
+        let vm = app.state::<Vm>();
+        let mut smooth = vm.smooth.locked();
+        for key in &keys {
+            lines.extend(smooth.scene_mute(
+                key,
+                scene["channels"][key]["mute"].as_bool().unwrap_or(false),
+                Instant::now(),
+            ));
+        }
     }
+    api.script(&lines)?;
+    for part in crate::partial_scene::sound_values(scene, &snapshot)?.chunks(500) {
+        crate::sound::set_many(api, part)?;
+    }
+    if scene["scope"]["levels"].as_bool().unwrap_or(false) {
+        if let Some(channels) = scene["channels"].as_object() {
+            let selected: Map<String, Value> = channels
+                .iter()
+                .filter(|(k, _)| keys.contains(k))
+                .map(|(k, v)| (k.clone(), v.clone()))
+                .collect();
+            restore_layers(api, &selected);
+        }
+    }
+    if scene["scope"]["busModes"].as_bool().unwrap_or(false) {
+        crate::upmix::apply_saved(app, &scene["autoUpmix"]);
+    }
+    if scene["scope"]["micProcessing"].as_bool().unwrap_or(false) {
+        let mics = Value::Object(
+            scene["mics"]
+                .as_object()
+                .into_iter()
+                .flatten()
+                .filter(|(k, _)| keys.contains(k))
+                .map(|(k, v)| (k.clone(), v.clone()))
+                .collect(),
+        );
+        crate::micfx::partial_scene_apply(app, &mics);
+    }
+    Ok(())
+}
+
+fn load(
+    app: &AppHandle,
+    xml: PathBuf,
+    done: Option<Value>,
+    before: Option<crate::sceneundo::Before>,
+) -> Result<(), String> {
     crate::deviceeq::scene_loaded();
     let api = app
         .state::<Vm>()
@@ -703,56 +781,14 @@ pub fn load_scene(app: &AppHandle, xml: PathBuf, done: Option<Value>) -> Result<
         let scene: Value =
             serde_json::from_slice(&std::fs::read(partial).map_err(|e| e.to_string())?)
                 .map_err(|e| e.to_string())?;
+        // Checked before anything is kept or changed.
         let snapshot = app.state::<Vm>().last.locked().clone();
-        let mut lines = crate::partial_scene::script(&scene, &snapshot)?;
-        let keys = crate::partial_scene::validate_scope(&scene["scope"], &snapshot)?;
+        crate::partial_scene::script(&scene, &snapshot)?;
+        if let Some(b) = before {
+            b.save_partial(app, &scene["scope"]);
+        }
         crate::backups::before(app, "loading a partial scene");
-        if scene["scope"]["levels"].as_bool().unwrap_or(false) {
-            app.state::<Vm>()
-                .smooth
-                .lock()
-                .unwrap()
-                .forget_channels(&keys);
-        } else if scene["scope"]["mutes"].as_bool().unwrap_or(false) {
-            let vm = app.state::<Vm>();
-            let mut smooth = vm.smooth.locked();
-            for key in &keys {
-                lines.extend(smooth.scene_mute(
-                    key,
-                    scene["channels"][key]["mute"].as_bool().unwrap_or(false),
-                    Instant::now(),
-                ));
-            }
-        }
-        api.script(&lines)?;
-        for part in crate::partial_scene::sound_values(&scene, &snapshot)?.chunks(500) {
-            crate::sound::set_many(&api, part)?;
-        }
-        if scene["scope"]["levels"].as_bool().unwrap_or(false) {
-            if let Some(channels) = scene["channels"].as_object() {
-                let selected: Map<String, Value> = channels
-                    .iter()
-                    .filter(|(k, _)| keys.contains(k))
-                    .map(|(k, v)| (k.clone(), v.clone()))
-                    .collect();
-                restore_layers(&api, &selected);
-            }
-        }
-        if scene["scope"]["busModes"].as_bool().unwrap_or(false) {
-            crate::upmix::apply_saved(app, &scene["autoUpmix"]);
-        }
-        if scene["scope"]["micProcessing"].as_bool().unwrap_or(false) {
-            let mics = Value::Object(
-                scene["mics"]
-                    .as_object()
-                    .into_iter()
-                    .flatten()
-                    .filter(|(k, _)| keys.contains(k))
-                    .map(|(k, v)| (k.clone(), v.clone()))
-                    .collect(),
-            );
-            crate::micfx::partial_scene_apply(app, &mics);
-        }
+        apply_partial(app, &api, &scene)?;
         if let Some(e) = done {
             let _ = app.emit("scene-auto", e);
         }
@@ -778,7 +814,7 @@ pub fn load_scene(app: &AppHandle, xml: PathBuf, done: Option<Value>) -> Result<
             .lock()
             .unwrap()
             .forget(Instant::now(), Duration::from_millis(1500));
-        crate::backups::before(&app, "loading a scene");
+        keep_before(&app, before);
         api.set_string("Command.Load", &xml.to_string_lossy())?;
         if let Some(e) = done {
             let _ = app.emit("scene-auto", e);
@@ -804,7 +840,8 @@ pub fn load_scene(app: &AppHandle, xml: PathBuf, done: Option<Value>) -> Result<
         return Ok(());
     };
     std::thread::spawn(move || {
-        crate::backups::before(&app, "loading a scene");
+        let _loading = crate::sceneundo::LOADING.locked();
+        keep_before(&app, before);
         let ms = f.scene_ms;
         app.state::<Vm>()
             .smooth

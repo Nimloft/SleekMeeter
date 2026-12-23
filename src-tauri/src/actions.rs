@@ -401,6 +401,18 @@ pub fn perform(app: &AppHandle, kind: &str, target: &str) -> Result<(), String> 
         }
         // Start the whole-stream loudness reading again.
         "loudreset" => crate::loudness::reset(),
+        // The music player Windows shows in its media controls (media.rs).
+        "mediatoggle" | "mediaplay" | "mediapause" | "medianext" | "mediaprev" => {
+            crate::media::control(match kind {
+                "mediaplay" => "play",
+                "mediapause" => "pause",
+                "medianext" => "next",
+                "mediaprev" => "previous",
+                _ => "toggle",
+            })?;
+        }
+        // Fade out, mute and pause after some minutes, or stop waiting for that (sleeptimer.rs).
+        "sleeptimer" => crate::sleeptimer::toggle(app, target)?,
         // Talk-over ducking: turn down by more or less ("+2", "-2"), 3 to 40 dB.
         "duckamount" => {
             let delta: f64 = target

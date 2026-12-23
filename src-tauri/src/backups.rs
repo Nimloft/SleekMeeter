@@ -154,6 +154,11 @@ fn daily(app: &AppHandle) {
 
 /// A copy before something that changes a lot at once. Skipped if one was made recently.
 pub fn before(app: &AppHandle, why: &str) {
+    before_with(app, why, None);
+}
+
+/// The same, with Voicemeeter's setup if it was already read for something else.
+pub fn before_with(app: &AppHandle, why: &str, xml: Option<&[u8]>) {
     let mut last = LAST_BEFORE.locked();
     if last.is_some_and(|t| t.elapsed() < BEFORE_GAP) {
         return;
@@ -165,7 +170,15 @@ pub fn before(app: &AppHandle, why: &str) {
         .take(40)
         .collect();
     let name = format!("before {day} {time} {}.xml", clean.trim());
-    match save_as(app, &name) {
+    let saved = match xml {
+        Some(bytes) => fs::create_dir_all(dir())
+            .map_err(|e| e.to_string())
+            .and_then(|_| {
+                settings::write_atomic(&dir().join(&name), bytes).map_err(|e| e.to_string())
+            }),
+        None => save_as(app, &name),
+    };
+    match saved {
         Ok(()) => {
             *last = Some(Instant::now());
             prune("before ", KEEP_BEFORE, None);

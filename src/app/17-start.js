@@ -359,10 +359,16 @@ async function init() {
     engine.onTwitchStatus(applyTwitch).catch(() => {});
     engine.onAlert(onAlert).catch(() => {});
     engine.onGoLive(onGoLive).catch(() => {});
+    engine.onSceneUndo((e) => recordMixerChange([{ scene: e.id, name: e.scene, before: 0, after: 1 }])).catch(() => {});
+    engine.onVmCrash(onVmCrash).catch(() => {});
+    engine.sleepTimer().then(paintSleep).catch(() => {});
+    engine.onSleepTimer(paintSleep).catch(() => {});
+    engine.onStreamReport(onStreamReport).catch(() => {});
+    engine.onSpeakerDelay(onSpeakerDelay).catch(() => {});
   }
   engine.onSceneAuto((e) => {
     setScene(e.scene);
-    if (!SIDE) toast(`Loaded “${e.scene}” for ${e.app}`);
+    if (!SIDE) toast(`Loaded “${e.scene}” for ${e.app}`, sceneUndoButton(e.scene));
   }).catch(() => {});
   if (!SIDE) {
     engine.windowsOutput().then(paintWindowsOutput).catch(() => {});

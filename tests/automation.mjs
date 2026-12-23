@@ -19,6 +19,10 @@ const phone = {
   sound: { eq: { 'Bus[0]': true, 'Strip[0]': false }, ab: { 'Bus[0]': 'A' }, voice: {}, presets: ['Night'] }, discord: { ready: true, mute: false },
   loudness: { running: true, integrated: -15.2, target: -14 }, obs: { on: true, connected: true, live: true, recording: false, replay: true, scene: 'Game', scenes: ['Game', 'Break'] },
 };
+phone.media = { song: { title: 'Night Drive', artist: 'The Band' } };
+phone.sleep = { on: true, left: 700, minutes: 30, fading: false };
+// The guest address: only what was switched on (remote.rs, guest_json).
+const guestState = { guest: true, connected: true, strips: [{ key: 'Strip[4]', name: 'Music', gain: -6, mute: false }], buses: [], sounds: ['Horn'], soundsPlaying: [], media: { song: null } };
 const phoneApi = { '/api/state': phone, '/api/levels': { levels: { inputs: [[-20, -18], [-60, -60]], outputs: [[-12, -10]] } },
   '/api/apps': { apps: [{ exe: 'spotify.exe', name: 'Spotify', volume: 60, mute: false }] },
   '/api/golive': { items: [{ state: 'ok', label: 'Mic', detail: 'Working' }, { state: 'bad', label: 'Stream', detail: 'No sound' }] } };
@@ -27,7 +31,13 @@ const server = createServer((req, res) => {
   if (url === '/phone') { res.setHeader('Content-Type', 'text/html'); res.end(readFileSync('src-tauri/remote.html')); return; }
   if (url.startsWith('/api/')) {
     res.setHeader('Content-Type', 'application/json');
-    if (req.headers['x-key'] !== 'test') { res.writeHead(401).end('{}'); return; }
+    const guest = req.headers['x-key'] === 'guest';
+    if (req.headers['x-key'] !== 'test' && !guest) { res.writeHead(401).end('{}'); return; }
+    if (guest && req.method === 'GET') {
+      if (url === '/api/state') { res.end(JSON.stringify(guestState)); return; }
+      if (url !== '/api/manifest') asked.push([url, 'not for guests']);
+      res.writeHead(400).end('{}'); return;
+    }
     if (req.method === 'GET') { res.end(JSON.stringify(phoneApi[url] || {})); return; }
     let body = '';
     req.on('data', d => { body += d; }).on('end', () => { asked.push([url, JSON.parse(body)]); res.end('{}'); });
@@ -194,7 +204,7 @@ try {
       open.forEach(d => d.close());
     }
     const n = document.querySelectorAll('.tour-item').length; whatsNewDlg.close(); return [n, out];
-  })()`), [10, []]);
+  })()`), [13, []]);
 
   // The phone page.
   await send('Emulation.setDeviceMetricsOverride', { width: 375, height: 760, deviceScaleFactor: 1, mobile: true });
@@ -217,6 +227,9 @@ try {
   await tap('play', 'Horn'); assert.deepEqual(last(), { action: 'soundstopone', target: 'Horn' }, 'A sound that is playing stops');
   await tap('eq', 'Night'); assert.deepEqual(last(), { action: 'eqpreset', target: 'Bus[0]:Night' });
   await tap('live', 'Break'); assert.deepEqual(last(), { action: 'obsscene', target: 'Break' });
+  await tap('play', 'Play or pause'); assert.deepEqual(last(), { action: 'mediatoggle', target: '' });
+  await tap('play', 'Stop: 12 min left'); assert.deepEqual(last(), { action: 'sleeptimer', target: '' });
+  assert.equal(await run(`document.querySelector('#tab-play .hint').textContent`), 'Night Drive · The Band');
   const before = asked.length;
   await tap('live', 'End stream'); assert.equal(asked.length, before, 'Ending the stream asks first');
   await tap('live', 'Tap again to confirm'); assert.deepEqual(last(), { action: 'obsstream', target: 'stop' });
@@ -229,6 +242,18 @@ try {
   assert.deepEqual(await run(`SleekI18n.missing().filter(s => !/^(OBS|LIVE|Sleekmeeter <small>.*)$/.test(s))`), [], 'Everything on the phone page is translated');
   await shot('phone-german');
   delete phone.language;
+
+  // Someone with the guest address gets one page: their channel, the music and the sounds.
+  guestState.language = 'de';
+  await send('Page.navigate', { url: `http://127.0.0.1:${port}/phone?k=guest` });
+  await waitFor(`document.querySelectorAll('#tab-play button').length === 5`, 'The guest page shows the music and the sounds');
+  asked.length = 0; await sleep(2300);
+  assert.deepEqual(asked, [], 'It asks for nothing a guest may not see');
+  assert.deepEqual(await run(`({ tabs: $id('tabs').hidden, brb: $id('brb').hidden, cards: document.querySelectorAll('#tab-mix .card').length, chips: document.querySelectorAll('#tab-mix .chips').length, live: $id('tab-live').hidden, missing: SleekI18n.missing().filter(s => !/^(OBS|LIVE|Sleekmeeter <small>.*)$/.test(s)), fits: document.documentElement.scrollWidth <= innerWidth })`.replaceAll('$id(', 'document.getElementById(')),
+    { tabs: true, brb: true, cards: 1, chips: 0, live: true, missing: [], fits: true });
+  await run(`[...document.querySelectorAll('#tab-play button')].find(b => b.textContent === 'Horn').click()`); await sleep(200);
+  assert.deepEqual(asked, [['/api/action', { action: 'sound', target: 'Horn' }]]);
+  await shot('phone-guest');
 
   assert.deepEqual(errors, [], 'No uncaught browser exceptions');
   console.log('PASS: macros, renaming, rules, headphone EQ, OBS controls, replays and the phone page.');

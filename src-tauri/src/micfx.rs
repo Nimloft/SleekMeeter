@@ -448,6 +448,7 @@ fn process_in(sh: &Shared, b: &AudioBuffer) {
         let n = b.nbs.max(0) as usize;
         let chans = (b.nbi.max(0) as usize).min(128);
         unsafe { crate::coach::tap(&b.r, chans, n, sh.sample_rate.load(Ordering::Relaxed)) };
+        unsafe { crate::speakerdelay::listen(&b.r, chans, n, sh.sample_rate.load(Ordering::Relaxed)) };
     }
     run_lanes(sh, b, false);
     let n = b.nbs.max(0) as usize;
@@ -573,6 +574,7 @@ fn process_out(sh: &Shared, b: &AudioBuffer) {
     run_lanes(sh, b, true);
     send_reference(sh, b, n, chans);
     unsafe { crate::soundfx::process(&b.w, chans, n, true) };
+    unsafe { crate::speakerdelay::play(&b.w, chans, n) };
 }
 
 /// What the speakers' bus plays (before anything here changes it), for speaker echo removal.
@@ -2401,9 +2403,13 @@ pub fn spawn(app: AppHandle) {
                 || any_aec
                 || fx_in
                 || crate::replay::tracks_want_insert()
-                || crate::coach::want_insert())
+                || crate::coach::want_insert()
+                || crate::speakerdelay::want_inserts())
                 && vm_up;
-            let need_out = (any_out || any_aec || (fx_out && out_free)) && vm_up;
+            let need_out = (any_out
+                || any_aec
+                || ((fx_out || crate::speakerdelay::want_inserts()) && out_free))
+                && vm_up;
             let want_mode = (if need_in {
                 crate::vm::AUDIOCALLBACK_IN
             } else {

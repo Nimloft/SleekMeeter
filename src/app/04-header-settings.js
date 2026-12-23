@@ -88,6 +88,8 @@ const setMenu = (open, last = false) => {
   moreMenu.hidden = !open;
   moreBtn.setAttribute("aria-expanded", String(open));
   if (open) {
+    // One output has nothing to line up with.
+    $('#moreMenu [data-action="delay"]').hidden = !connected || layout.edition < 2;
     const items = menuItems();
     (last ? items[items.length - 1] : items[0])?.focus();
   }
@@ -126,6 +128,8 @@ function menuAction(a) {
   if (a === "voice") openVoice();
   if (a === "balance") openBalance();
   if (a === "hear") openHear();
+  if (a === "sleep") openSleep();
+  if (a === "delay") openDelay();
   if (a === "chain") openChain();
   if (a === "coach") openCoach();
   if (a === "crackle") openCrackle();
@@ -182,6 +186,13 @@ const streamTools = [
   });
   return { id, title, original, row, action, pin };
 });
+{
+  const row = Object.assign(document.createElement("div"), { className: "stream-item" });
+  const open = Object.assign(document.createElement("button"), { type: "button", textContent: "After-stream reports…" });
+  open.addEventListener("click", () => { setStreamMenu(false, true); openReports(); });
+  row.append(open);
+  streamMenu.append(row);
+}
 function paintStreamToolbar() {
   const pins = Array.isArray(settings.streamPins) ? settings.streamPins : [];
   const recording = mixerRecording();
@@ -294,11 +305,15 @@ async function syncDisplayOptions() {
   screen.value = settings.overlayScreen || "";
   $("#setPanelLayout").value = settings.panelLayout === "columns" ? "columns" : "rows";
   $("#setPanelScale").value = String(settings.panelScale || 100);
+  $("#uiScale").value = String(settings.uiScale || 100);
+  $("#setVmCrash").value = ["ask", "off"].includes(settings.vmCrash) ? settings.vmCrash : "restart";
   $("#setPanelOpacity").value = String(settings.panelOpacity || 100);
 }
 $("#setOverlayScreen").addEventListener("change", (e) => { settings.overlayScreen = e.target.value; saveSettings(); });
 $("#setBalanceButton").addEventListener("change", (e) => { settings.balanceButton = e.target.value; saveSettings(); paintBalanceButton(); });
 $("#setPanelLayout").addEventListener("change", (e) => { settings.panelLayout = e.target.value; paintPanelSetup(); saveSettings(); });
+$("#uiScale").addEventListener("change", (e) => setUiScale(+e.target.value));
+$("#setVmCrash").addEventListener("change", (e) => { settings.vmCrash = e.target.value; saveSettings(); });
 $("#setPanelScale").addEventListener("change", (e) => { settings.panelScale = +e.target.value; paintPanelSetup(); saveSettings(); });
 $("#setPanelOpacity").addEventListener("change", (e) => { settings.panelOpacity = +e.target.value; paintPanelSetup(); saveSettings(); });
 
@@ -365,7 +380,7 @@ $("#panelChannelChoices").addEventListener("change", (e) => {
 const CHECKS = {
   setStartWithWindows: "startWithWindows", setStartInTray: "startInTray",
   setLaunchVoicemeeter: "launchVoicemeeter", setHideVoicemeeter: "hideVoicemeeter", setLockVoicemeeter: "lockVoicemeeter", setVmButton: "vmButton", setOsdOn: "osdOn", setOverlay: "overlay",
-  setCheckUpdates: "checkUpdates", setBetaUpdates: "betaUpdates", setAutoRestart: "autoRestart", setBtWarn: "btWarn", setKeepWindowsOutput: "keepWindowsOutput", setUsagePing: "usagePing", setPanelDocked: "panelDocked", setPanelIcons: "panelIcons", setPanelMeters: "panelMeters", setPanelMute: "panelMute", setExtraBuses: "showExtraBuses",
+  setCheckUpdates: "checkUpdates", setBetaUpdates: "betaUpdates", setAutoRestart: "autoRestart", setBtWarn: "btWarn", setMicGone: "micGone", streamReport: "streamReport", setKeepWindowsOutput: "keepWindowsOutput", setUsagePing: "usagePing", setPanelDocked: "panelDocked", setPanelIcons: "panelIcons", setPanelMeters: "panelMeters", setPanelMute: "panelMute", setExtraBuses: "showExtraBuses",
   setHideSoloMono: "hideSoloMono", setHideFxTags: "hideFxTags", setStreamerMode: "streamerMode", setLockArrangement: "lockArrangement", setWindowFixed: "windowFixed",
   setRouteNames: "routeNames", setSurroundMeters: "surroundMeters",
   setPanelRestore: "panelRestore", setPanelDiscord: "panelDiscord", setPanelMicFx: "panelMicFx",
@@ -389,7 +404,7 @@ for (const [id, key] of Object.entries(CHECKS)) {
   });
 }
 function syncChecks() {
-  for (const [id, key] of Object.entries(CHECKS)) $("#" + id).checked = key === "osdOn" || key === "osdAppIcons" || key === "panelAppIcons" || key === "vmButton" ? settings[key] !== false : !!settings[key];
+  for (const [id, key] of Object.entries(CHECKS)) $("#" + id).checked = key === "osdOn" || key === "osdAppIcons" || key === "panelAppIcons" || key === "vmButton" || key === "micGone" || key === "streamReport" ? settings[key] !== false : !!settings[key];
   const tray = $("#setStartInTray");
   tray.disabled = !settings.startWithWindows;
   tray.closest(".check").classList.toggle("disabled", tray.disabled);
@@ -616,6 +631,8 @@ const ACTIONS = [["mute", "Mute or unmute"], ["ptt", "Push to talk (hold)"], ["p
   ["chatchat", "Game / Chat toward chat"], ["chatcentre", "Game / Chat restore centre"],
   ["eq", "Equalizer on or off"], ["eqpreset", "Load an EQ preset"], ["eqab", "Switch between EQ A and B"], ["voicefx", "Voice effect on or off"],
   ["macrobutton", "Press a Macro Button"],
+  ["mediatoggle", "Music: play or pause"], ["mediaplay", "Music: play"], ["mediapause", "Music: pause"], ["medianext", "Music: next track"], ["mediaprev", "Music: previous track"],
+  ["sleeptimer", "Sleep timer on or off"],
   ["discordmute", "Discord mute on or off"], ["discorddeaf", "Discord deafen on or off"], ["vban", "Send a VBAN command"]];
 // Mic clean-up targets: every mic, or one hardware input. [label, target] pairs.
 const micTargets = () => {
@@ -625,9 +642,9 @@ const micTargets = () => {
 // Bus modes and auto upmix: Banana and Potato only (Standard has no bus modes).
 const offerAction = (v, now) => v === now || (v === "voicefx" ? layout.edition === 3 : layout.edition >= 2 || !["autoupmix", "busmode", "eq", "eqpreset", "eqab"].includes(v));
 // Actions whose second box holds something other than one channel ("Bus[0]:My EQ", "12:toggle").
-const COMBINED = new Set(["busmode", "eqpreset", "macrobutton", "routeon", "routeoff", "obsstream", "obsrecord", "obsreplay", "wait", "if"]);
+const COMBINED = new Set(["busmode", "eqpreset", "macrobutton", "routeon", "routeoff", "obsstream", "obsrecord", "obsreplay", "wait", "if", "sleeptimer"]);
 // Actions that aren't about one channel.
-const NO_TARGET = new Set(["window", "duck", "record", "outputnext", "brb", "brbon", "brboff", "soundstop", "replay", "musicguard", "chatgame", "chatchat", "chatcentre", "discordmute", "discorddeaf", "endif"]);
+const NO_TARGET = new Set(["window", "duck", "record", "outputnext", "brb", "brbon", "brboff", "soundstop", "replay", "musicguard", "chatgame", "chatchat", "chatcentre", "discordmute", "discorddeaf", "endif", "mediatoggle", "mediaplay", "mediapause", "medianext", "mediaprev"]);
 // Actions whose second box is a list of names, not channels.
 const NAMED = { output: "Output profile", scene: "Scene", sound: "Sound", soundstopone: "Sound", vban: "VBAN command", macro: "Macro", obsscene: "OBS scene" };
 const NONE_YET = { output: "Save a profile first", scene: "Save a scene first", vban: "Save a VBAN command first", macro: "Make a macro first", obsscene: "Connect OBS first" };
@@ -669,6 +686,13 @@ function fillTarget(tgt, h) {
     else tgt.append(new Option("Start or stop", ""), new Option("Start", "start"), new Option("Stop", "stop"));
     if (![...tgt.options].some((o) => o.value === (h.target || ""))) h.target = tgt.options[0].value;
     tgt.value = h.target || "";
+    return;
+  }
+  if (h.action === "sleeptimer") {
+    tgt.setAttribute("aria-label", "Minutes");
+    for (const m of [5, 10, ...SLEEP_MINUTES, 120]) tgt.appendChild(new Option(`${m} minutes`, String(m)));
+    if (![...tgt.options].some((o) => o.value === h.target)) h.target = "30";
+    tgt.value = h.target;
     return;
   }
   if (h.action === "solo") {

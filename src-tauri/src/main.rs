@@ -74,14 +74,18 @@ mod power;
 mod recorder;
 mod recover;
 mod remote;
+mod report;
 mod replay;
 mod routing;
+mod sceneundo;
+mod sleeptimer;
 mod upmix;
 mod selftest;
 mod settings;
 mod share;
 mod sound;
 mod soundfx;
+mod speakerdelay;
 mod sounds;
 mod spectrum;
 mod streamdeck;
@@ -92,6 +96,7 @@ mod usage;
 mod vban;
 mod vm;
 mod vmbutton;
+mod vmguard;
 mod voice;
 #[cfg_attr(not(windows), path = "vst_off.rs")]
 mod vst;
@@ -884,16 +889,68 @@ fn scene_preview(app: AppHandle, name: String) -> Result<Value, String> {
 }
 
 #[tauri::command]
-fn scene_load(app: AppHandle, name: String) -> Result<(), String> {
+async fn scene_load(app: AppHandle, name: String) -> Result<(), String> {
     let path = scene_path(&name)?;
     if !path.exists() {
         return Err(format!("The scene “{name}” no longer exists"));
     }
     log_info!("Loading scene {name:?}");
-    fades::load_scene(&app, path, None)
-        .inspect_err(|e| log_error!("Loading scene {name:?} failed: {e}"))?;
-    hooks::fire(&app, "scene", json!({ "name": name }));
-    Ok(())
+    // Off the window's thread: the setup from before is saved first, for Undo.
+    tauri::async_runtime::spawn_blocking(move || {
+        fades::load_scene(&app, path, None)
+            .inspect_err(|e| log_error!("Loading scene {name:?} failed: {e}"))?;
+        hooks::fire(&app, "scene", json!({ "name": name }));
+        Ok(())
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+/// Go back to the setup from before a scene was loaded, or forward again (sceneundo.rs).
+#[tauri::command]
+async fn scene_undo(app: AppHandle, id: String) -> Result<Value, String> {
+    tauri::async_runtime::spawn_blocking(move || sceneundo::undo(&app, &id))
+        .await
+        .map_err(|e| e.to_string())?
+        .inspect_err(|e| log_warn!("Undoing a scene: {e}"))
+}
+
+/// The last after-stream reports, newest first.
+#[tauri::command]
+async fn stream_reports() -> Vec<Value> {
+    report::list()
+}
+
+/// Measure how late the speakers on each output are, with the mic on `mic` ("Strip[0]").
+#[tauri::command]
+async fn speaker_delay_measure(app: AppHandle, mic: String) -> Result<Vec<Value>, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let vm = app.state::<Vm>();
+        let api = vm.api.clone().ok_or("Voicemeeter isn't running")?;
+        let snap = vm.last.locked().clone();
+        if snap["connected"] != true {
+            return Err("Voicemeeter isn't running".to_string());
+        }
+        speakerdelay::measure(&app, &api, &snap, &mic)
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+fn speaker_delay_stop() {
+    speakerdelay::stop();
+}
+
+/// The sleep timer: start it with some minutes, stop it with 0, or just ask how it's doing.
+#[tauri::command]
+fn sleep_timer(app: AppHandle, minutes: Option<u64>) -> Result<Value, String> {
+    match minutes {
+        Some(0) => sleeptimer::stop(&app),
+        Some(m) => sleeptimer::start(&app, m)?,
+        None => {}
+    }
+    Ok(sleeptimer::status())
 }
 
 /// Give a scene another name. Its levels, mic and partial files move with it; if one can't, the
@@ -1031,6 +1088,7 @@ fn settings_set(app: AppHandle, value: Value) -> Result<Value, String> {
         }
     }
     let usage_changed = current["usagePing"] != value["usagePing"];
+    let sounds_changed = current["soundboard"] != value["soundboard"];
     *current = value.clone();
     drop(current);
     settings::save(&value)?;
@@ -1043,6 +1101,9 @@ fn settings_set(app: AppHandle, value: Value) -> Result<Value, String> {
     flyout_match_opacity(&app);
     if usage_changed {
         usage::nudge();
+    }
+    if sounds_changed {
+        sounds::measure_soon(&app);
     }
     Ok(json!({ "problems": problems }))
 }
@@ -1093,6 +1154,8 @@ fn window_mini(
     let w = app.get_webview_window("main").ok_or("No main window")?;
     // Mark mini mode first, so the resize below isn't remembered as the normal window size.
     app.state::<Settings>().0.locked()["mini"] = json!(mini);
+    // The page measures itself in its own pixels, which Interface size makes bigger or smaller.
+    let zoom = ui_scale(&app.state::<Settings>().0.locked());
     let saved = app.state::<NormalSize>();
     if mini {
         let scale = w.scale_factor().unwrap_or(1.0);
@@ -1107,14 +1170,14 @@ fn window_mini(
         let mut h = match height {
             Some(h) if h >= 100.0 => h,
             _ => 64.0 + 44.0 * rows.max(1) as f64,
-        };
+        } * zoom;
         // Never taller than the screen (the list scrolls if there are very many channels).
         if let Ok(Some(m)) = w.current_monitor() {
             h = h.min(m.size().to_logical::<f64>(m.scale_factor()).height * 0.94);
         }
         let width = width.unwrap_or(400.0).clamp(300.0, 900.0);
-        let _ = w.set_min_size(Some(LogicalSize::new(300.0, 120.0)));
-        w.set_size(LogicalSize::new(width, h))
+        let _ = w.set_min_size(Some(LogicalSize::new(300.0 * zoom, 120.0 * zoom)));
+        w.set_size(LogicalSize::new(width * zoom, h))
             .map_err(|e| e.to_string())?;
     } else {
         // Back to the full size: the one from before mini mode, else the remembered one.
@@ -1128,7 +1191,7 @@ fn window_mini(
             }
         };
         let size = saved.0.locked().unwrap_or(remembered);
-        let _ = w.set_min_size(Some(LogicalSize::new(760.0, 520.0)));
+        let _ = w.set_min_size(Some(min_size(&w, zoom)));
         w.set_size(size).map_err(|e| e.to_string())?;
     }
     Ok(())
@@ -1193,6 +1256,16 @@ fn run_shortcut(app: &AppHandle, action: &Value, pressed: bool) {
         return;
     }
     if !pressed {
+        return;
+    }
+    // Saving the setup for Undo takes a moment, so not on the thread that draws the windows.
+    if matches!(kind, "scene" | "scenenext" | "sceneprev") {
+        let (app, kind) = (app.clone(), kind.to_owned());
+        std::thread::spawn(move || {
+            if let Err(e) = actions::perform(&app, &kind, &target) {
+                log_warn!("Shortcut {kind}: {e}");
+            }
+        });
         return;
     }
     if matches!(kind, "chatgame" | "chatchat" | "chatcentre") {
@@ -1587,7 +1660,7 @@ fn spawn_poller(app: AppHandle, api: Arc<Api>) {
                     if connected {
                         connected = false;
                         log_info!("Voicemeeter disconnected (code {dirty})");
-                        prev = None;
+                        vmguard::disconnected(&app, prev.take());
                         arm_pending = false;
                         fades::release(&app, None);
                         publish(&app, offline_state(true));
@@ -1613,6 +1686,7 @@ fn spawn_poller(app: AppHandle, api: Arc<Api>) {
                                 Some(Instant::now() + Duration::from_secs(10));
                         }
                         vmbutton::sync(&api, edition, settings::flag_or(&s, "vmButton", true));
+                        vmguard::connected();
                         if settings::flag(&s, "lockVoicemeeter") {
                             lock_voicemeeter(&api, true);
                         }
@@ -1622,6 +1696,7 @@ fn spawn_poller(app: AppHandle, api: Arc<Api>) {
                         std::thread::spawn(move || {
                             std::thread::sleep(Duration::from_secs(3));
                             if VM_CONNECTED.load(Ordering::Relaxed) {
+                                vmguard::connected();
                                 let s = later_app.state::<Settings>().0.locked().clone();
                                 let on = settings::flag_or(&s, "vmButton", true);
                                 vmbutton::sync(&later_api, VM_EDITION.load(Ordering::Relaxed), on);
@@ -1664,6 +1739,9 @@ fn spawn_poller(app: AppHandle, api: Arc<Api>) {
                     if arm_pending && !settling {
                         arm_pending = false;
                         let hotkeys = app.state::<Settings>().0.locked()["hotkeys"].clone();
+                        if let Some(now) = &prev {
+                            vmguard::settled(&app, &api, now);
+                        }
                         hold::arm(&app, &hotkeys);
                     }
                     laps.skip();
@@ -3499,6 +3577,9 @@ async fn settings_export(app: AppHandle) -> Result<Option<Value>, String> {
     }
     if value["remote"].is_object() {
         value["remote"]["key"] = json!("");
+        if value["remote"]["guest"].is_object() {
+            value["remote"]["guest"]["key"] = json!("");
+        }
     }
     // Secrets for other services stay on this PC.
     if let Value::Object(m) = &mut value {
@@ -3643,6 +3724,13 @@ async fn settings_import(app: AppHandle) -> Result<Option<String>, String> {
         let key = cur["remote"]["key"].as_str().unwrap_or("").to_string();
         if !key.is_empty() && value["remote"].is_object() {
             value["remote"]["key"] = json!(key);
+        }
+        let guest = cur["remote"]["guest"]["key"].as_str().unwrap_or("").to_string();
+        if value["remote"]["guest"].is_object() {
+            // Without one of its own the guest address stays off.
+            value["remote"]["guest"]["on"] =
+                json!(value["remote"]["guest"]["on"] == true && !guest.is_empty());
+            value["remote"]["guest"]["key"] = json!(guest);
         }
     }
     share::restore_files(&files)?;
@@ -4039,10 +4127,60 @@ fn restore_window(w: &WebviewWindow, s: &Value) -> bool {
 
 /// What the settings say about the mixer window itself: on top, and whether its edges can be dragged.
 pub(crate) fn apply_window_flags(w: &WebviewWindow, s: &Value) {
+    apply_ui_scale(w, s);
     let _ = w.set_always_on_top(settings::flag(s, "alwaysOnTop"));
     let resizable = !settings::flag(s, "windowFixed") && !settings::flag(s, "uiLocked");
     if w.is_resizable().unwrap_or(true) != resizable {
         let _ = w.set_resizable(resizable);
+    }
+}
+
+/// Settings → Appearance → Interface size, as a factor.
+fn ui_scale(s: &Value) -> f64 {
+    s["uiScale"].as_f64().unwrap_or(100.0).clamp(70.0, 150.0) / 100.0
+}
+
+/// The smallest the full mixer may get, never more than its screen has room for.
+fn min_size(w: &WebviewWindow, zoom: f64) -> LogicalSize<f64> {
+    let (sw, sh) = w
+        .current_monitor()
+        .ok()
+        .flatten()
+        .map(|m| m.size().to_logical::<f64>(m.scale_factor()))
+        .map_or((1920.0, 1080.0), |s| (s.width, s.height));
+    LogicalSize::new((760.0 * zoom).min(sw * 0.9), (520.0 * zoom).min(sh * 0.85))
+}
+
+/// Make everything in the window bigger or smaller, only when that changed: zooming draws the
+/// whole page again.
+fn apply_ui_scale(w: &WebviewWindow, s: &Value) {
+    static NOW: Mutex<Option<(String, f64)>> = Mutex::new(None);
+    let zoom = ui_scale(s);
+    let window = w.hwnd().map(|h| format!("{h:?}")).unwrap_or_default();
+    {
+        let mut now = NOW.locked();
+        let same = now.as_ref().is_some_and(|(of, z)| *of == window && *z == zoom);
+        // A new window starts at 100 %.
+        if same || (zoom == 1.0 && now.as_ref().is_none_or(|(of, _)| *of != window)) {
+            return;
+        }
+        *now = Some((window, zoom));
+    }
+    if let Err(e) = w.set_zoom(zoom) {
+        log_warn!("Interface size: {e}");
+    }
+    if !settings::flag(s, "mini") {
+        let min = min_size(w, zoom);
+        let _ = w.set_min_size(Some(min));
+        // Windows only applies the new minimum when the window is next resized.
+        if let (Ok(size), Ok(f)) = (w.inner_size(), w.scale_factor()) {
+            let size = size.to_logical::<f64>(f);
+            if (size.width < min.width - 1.0 || size.height < min.height - 1.0)
+                && !w.is_maximized().unwrap_or(false)
+            {
+                let _ = w.set_size(LogicalSize::new(size.width.max(min.width), size.height.max(min.height)));
+            }
+        }
     }
 }
 
@@ -4186,7 +4324,7 @@ fn window_fit(
         .flatten()
         .map(|m| m.size().width as f64 / m.scale_factor() - 40.0)
         .unwrap_or(1900.0);
-    let width = width.clamp(760.0, max_w.max(760.0));
+    let width = (width * ui_scale(&window.state::<Settings>().0.locked())).clamp(760.0, max_w.max(760.0));
     window
         .set_size(LogicalSize::new(width, size.height))
         .map_err(|e| e.to_string())?;
@@ -4414,6 +4552,7 @@ fn main() {
             Err(e) => log_warn!("{e}"),
         }
     }
+    sceneundo::clear();
     let api = Api::load().map(Arc::new);
     match &api {
         None => log_warn!(
@@ -4542,6 +4681,11 @@ fn main() {
             scene_list,
             scene_save,
             scene_load,
+            scene_undo,
+            sleep_timer,
+            stream_reports,
+            speaker_delay_measure,
+            speaker_delay_stop,
             scene_preview,
             scene_delete,
             scene_rename,
@@ -4810,6 +4954,7 @@ fn main() {
                 remote::spawn(handle.clone());
                 replay::spawn(handle.clone());
                 loudness::spawn(handle.clone());
+                sounds::measure_soon(&handle);
                 midi::spawn(handle.clone());
                 buttons::spawn(handle.clone());
                 gpuload::spawn(handle.clone());
@@ -4911,6 +5056,7 @@ fn main() {
             // Ducked or fading channels go straight back to their own level.
             fades::release(_handle, api.as_deref());
             autolevel::release(_handle);
+            sleeptimer::release(_handle);
             // Give Voicemeeter's audio insert back before logging out.
             micfx::shutdown(_handle, api.as_deref());
             if let Some(a) = &api {

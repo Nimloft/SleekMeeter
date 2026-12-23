@@ -213,6 +213,10 @@ fn sanitize(v: &mut Value) {
                 for field in ["password", "key", "token", "accessToken", "refreshToken"] {
                     obj.remove(field);
                 }
+                if let Some(guest) = obj.get_mut("guest").and_then(Value::as_object_mut) {
+                    guest.insert("on".into(), json!(false));
+                    guest.remove("key");
+                }
             }
         }
         if let Some(profiles) = o.get_mut("outputProfiles").and_then(Value::as_array_mut) {

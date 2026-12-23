@@ -137,6 +137,8 @@
         <button role="menuitem" type="button" data-action="coach">Mic coach…</button>
         <button role="menuitem" type="button" data-action="hear">Hear yourself…</button>
         <button role="menuitem" type="button" data-action="balance">Game / Chat balance…</button>
+        <button role="menuitem" type="button" data-action="delay" hidden>Line up speakers…</button>
+        <button role="menuitem" type="button" data-action="sleep">Sleep timer…</button>
         <hr role="separator">
         <div class="menu-label" role="presentation">Set up</div>
         <button role="menuitem" type="button" data-action="setup">Setup guide…</button>
@@ -628,6 +630,52 @@
     <div class="btn-row"><button class="btn" id="goLiveAgain" type="button">Check again</button><button class="btn" id="goLiveSettings" type="button">Going live settings</button></div>
   </dialog>
 
+  <dialog class="dlg health-dlg" id="reportDlg" aria-labelledby="reportTitle">
+    <form method="dialog" class="dlg-head">
+      <h2 id="reportTitle">After-stream report</h2>
+      <button class="btn icon" value="close" aria-label="Close">
+        <svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"><path d="M5 5l10 10M15 5L5 15" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+      </button>
+    </form>
+    <div class="field wide" id="reportPickRow"><label for="reportPick">Stream</label><select id="reportPick"></select></div>
+    <dl class="loud-rows" id="reportRows"></dl>
+    <ul class="health-list" id="reportTips"></ul>
+    <p class="hint" id="reportNone" hidden>No reports yet. After a stream of at least a minute, one shows up here. Sleekmeeter needs the OBS link to know when you're live.</p>
+    <p class="hint">Only these totals are kept, for your last 10 streams. Nothing is recorded, and nothing leaves this PC.</p>
+  </dialog>
+
+  <dialog class="dlg health-dlg" id="sleepDlg" aria-labelledby="sleepTitle">
+    <form method="dialog" class="dlg-head">
+      <h2 id="sleepTitle">Sleep timer</h2>
+      <button class="btn icon" value="close" aria-label="Close">
+        <svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"><path d="M5 5l10 10M15 5L5 15" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+      </button>
+    </form>
+    <p class="hint">Fades your sound out, mutes it and pauses your music. Your levels stay as they are, so unmuting is all it takes the next day.</p>
+    <div class="btn-row" id="sleepPresets" role="group" aria-label="Minutes"></div>
+    <div class="field wide"><label for="sleepMinutes">Minutes</label><input type="number" id="sleepMinutes" min="1" max="600" step="1"></div>
+    <div class="field wide"><label for="sleepBus">Turn off</label><select id="sleepBus"></select></div>
+    <div class="field wide"><label for="sleepFade">Fade out over</label><select id="sleepFade"><option value="10">10 seconds</option><option value="30">30 seconds</option><option value="60">1 minute</option><option value="120">2 minutes</option><option value="300">5 minutes</option></select></div>
+    <label class="check"><input type="checkbox" id="sleepPause"><span>Pause the music player too</span></label>
+    <p class="hint obs-status" id="sleepStatus" role="status"></p>
+    <div class="btn-row"><button class="btn primary" id="sleepGo" type="button">Start</button></div>
+  </dialog>
+
+  <dialog class="dlg health-dlg" id="delayDlg" aria-labelledby="delayTitle">
+    <form method="dialog" class="dlg-head">
+      <h2 id="delayTitle">Line up speakers</h2>
+      <button class="btn icon" value="close" aria-label="Close">
+        <svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"><path d="M5 5l10 10M15 5L5 15" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+      </button>
+    </form>
+    <p class="hint">When two outputs play the same thing, one is often late: Bluetooth and TVs most of all. Sleekmeeter plays short sweeps from each output in turn, hears them with your mic, and works out the delay that makes them play together.</p>
+    <p class="hint">Put your mic where you listen, turn your speakers to a normal level and keep the room quiet. Your outputs play nothing else during the test, and your mic hears the sweeps, so don't run it in a call.</p>
+    <div class="field wide"><label for="delayMic">Listen with</label><select id="delayMic"></select></div>
+    <p class="hint obs-status" id="delayStatus" role="status"></p>
+    <ul class="health-list" id="delayList"></ul>
+    <div class="btn-row"><button class="btn primary" id="delayGo" type="button">Start the test</button><button class="btn" id="delayApply" type="button" hidden>Set these delays</button><button class="btn" id="delayBack" type="button" hidden>Put the old delays back</button></div>
+  </dialog>
+
   <dialog class="dlg loud-dlg" id="loudDlg" aria-labelledby="loudTitle">
     <form method="dialog" class="dlg-head">
       <h2 id="loudTitle">Stream loudness</h2>
@@ -795,6 +843,7 @@
     <datalist id="soundTabList"></datalist>
     <div class="field wide"><label for="soundDevice">Play to</label><select id="soundDevice"></select></div>
     <div class="field"><label for="soundVolume">Volume</label><input type="range" id="soundVolume" min="0" max="100" step="1"><output for="soundVolume"></output></div>
+    <label class="check"><input type="checkbox" id="soundMatch"><span>Match loudness: play quiet and loud sounds equally loud</span></label>
     <p class="hint">Sounds play to the device above. Pick one of Voicemeeter's virtual inputs and the sound appears in the mixer as its own channel, so you choose where it goes (stream, headphones or both) and turn it up or down with its fader. To trigger a sound from a key or from chat, add a shortcut or a Twitch command with the action <b>Play a sound</b>.</p>
   </dialog>
 
@@ -1361,6 +1410,8 @@
         <p class="hint">Controls the motion in every theme: Off stops it, Subtle keeps the calm parts, Full adds the rest. Windows reduced motion takes priority.</p>
         <div class="field wide"><label for="themeOnStart">Theme on start</label><select id="themeOnStart"><option value="">The one I chose</option><option value="random">A random theme</option><option value="picked">A random one of those I tick</option></select></div>
         <p class="hint">A random theme each time Sleekmeeter starts, never the same one twice in a row.</p>
+        <div class="field wide"><label for="uiScale">Interface size</label><select id="uiScale"><option value="80">80%</option><option value="90">90%</option><option value="100">100%</option><option value="110">110%</option><option value="125">125%</option><option value="150">150%</option></select></div>
+        <p class="hint">Makes everything in this window bigger or smaller. <kbd>Ctrl +</kbd>, <kbd>Ctrl −</kbd> and <kbd>Ctrl 0</kbd> do the same. The tray panel has its own size below.</p>
         <fieldset class="theme-pool" id="themePool" hidden><legend>Pick from</legend><div class="theme-pool-list" id="themePoolList"></div></fieldset>
       </section>
       <section data-settings-category="mixer">
@@ -1479,6 +1530,9 @@
             </div>
             <h4>Go-live check</h4>
             <label class="check"><input type="checkbox" id="goLiveOnLive"><span>Run it when I start streaming, and show anything that's wrong (needs the OBS link)</span></label>
+            <h4>After-stream report</h4>
+            <label class="check"><input type="checkbox" id="streamReport"><span>When my stream ends, tell me how it sounded: loudness, clipping, silence, talking while muted and my voice against the rest (needs the OBS link)</span></label>
+            <div class="btn-row"><button class="btn" id="reportsOpen" type="button">Show the last reports…</button></div>
             <h4>Music off stream</h4>
             <label class="check"><input type="checkbox" id="guardOn"><span>Keep my music out of the stream (and out of VODs), while I still hear it</span></label>
             <div class="fold-body" data-needs="guard">
@@ -1571,6 +1625,7 @@
         <h3>Your mic</h3>
         <div class="field wide"><label for="myMic">Microphone</label><select id="myMic"></select></div>
         <p class="hint">The channel Sleekmeeter treats as your mic: Discord's mute follows it, and webhooks and MQTT report it as “mic muted”.</p>
+        <label class="check"><input type="checkbox" id="setMicGone"><span>Warn me when my mic is unplugged or switches itself off, and tell me when it's back</span></label>
       </section>
       <section data-settings-category="microphone" data-settings-keywords="muted talking warning you're muted push-to-talk">
         <h3>Talking while muted</h3>
@@ -1714,6 +1769,7 @@
         <label class="check"><input type="checkbox" id="setHideVoicemeeter"><span>Hide Voicemeeter's own window when it starts</span></label>
         <label class="check"><input type="checkbox" id="setLockVoicemeeter"><span>Lock Voicemeeter's own window while Sleekmeeter runs, so nothing there gets changed by accident</span></label>
         <label class="check"><input type="checkbox" id="setVmButton"><span>Put a Sleekmeeter button on Voicemeeter Potato's window that opens the mixer</span></label>
+        <div class="field wide"><label for="setVmCrash">If Voicemeeter crashes</label><select id="setVmCrash"><option value="restart">Start it again and put my mix back</option><option value="ask">Tell me, and let me start it</option><option value="off">Do nothing</option></select></div>
       </section>
       <section data-settings-category="system" data-settings-keywords="language translation deutsch français español português 日本語 locale">
         <h3>Language</h3>
@@ -1845,6 +1901,17 @@
               <label class="check" id="overlaySongBrowsersRow" hidden><input type="checkbox" id="overlaySongBrowsers"><span>Also what a web browser plays. Your viewers see the titles of videos you watch</span></label>
               <div class="btn-row"><button class="btn" id="remoteNewKey" type="button">Make a new key</button></div>
               <p class="hint">A new key signs out every phone and the Stream Deck plugin until you give them the new address.</p>
+              <h4>Guest address</h4>
+              <label class="check"><input type="checkbox" id="guestOn"><span>A second address for someone else, with only what I allow</span></label>
+              <div class="fold-body" id="guestOpts" hidden>
+                <label class="check"><input type="checkbox" id="guestSounds"><span>Play sounds from the soundboard</span></label>
+                <label class="check"><input type="checkbox" id="guestMedia"><span>Play, pause and skip music</span></label>
+                <div class="field wide"><label for="guestChannel">Level and mute of</label><select id="guestChannel"></select></div>
+                <div class="remote-url" id="guestUrl" hidden><a id="guestUrlText" data-setup-page="remote" target="_blank" rel="noopener noreferrer"></a><button class="btn" id="guestCopy" type="button">Copy</button></div>
+                <div class="remote-qr" id="guestQr" hidden></div>
+                <div class="btn-row"><button class="btn" id="guestNewKey" type="button">Make a new guest key</button></div>
+                <p class="hint">Guests can't see or change anything else. A new guest key shuts out everyone who has the old address.</p>
+              </div>
             </div>
           </div>
         </details>
@@ -1959,6 +2026,8 @@
           <div class="tool-row"><button class="btn" type="button" data-tool="fallbacks">Device fallbacks…</button><span class="hint">What an output switches to when its device goes away.</span></div>
           <div class="tool-row"><button class="btn" type="button" data-tool="scenes">Scenes…</button><span class="hint">Save and load whole mixer setups, and switch them automatically.</span></div>
           <div class="tool-row"><button class="btn" type="button" data-tool="balance">Game / Chat balance…</button><span class="hint">One slider between game and voice chat, like a headset's ChatMix.</span></div>
+          <div class="tool-row"><button class="btn" type="button" data-tool="delay">Line up speakers…</button><span class="hint">Measures how late each output is with your mic, and sets their delays.</span></div>
+          <div class="tool-row"><button class="btn" type="button" data-tool="sleep">Sleep timer…</button><span class="hint">Fades your sound out, mutes it and pauses the music after a while.</span></div>
           <div class="tool-row"><button class="btn" type="button" data-tool="pairmix">Personal / Stream mix…</button><span class="hint">Set what you hear and what your stream hears separately (Potato).</span></div>
           <div class="tool-row"><button class="btn" type="button" data-tool="monitor">Listen to a mix…</button><span class="hint">Hear any output, such as your stream mix, on your headphones.</span></div>
         </div>
@@ -1981,6 +2050,7 @@
           <div class="tool-row"><button class="btn" type="button" data-tool="events">Audio Event History…</button><span class="hint">What changed and when, including "My sound just cut out".</span></div>
           <div class="tool-row"><button class="btn" type="button" data-tool="spectrum">Spectrum analyzer…</button><span class="hint">Which frequencies make up a sound: hum, rumble, boom and harsh S sounds.</span></div>
           <div class="tool-row"><button class="btn" type="button" data-tool="history">Level history</button><span class="hint">Your levels over time, to spot clipping or a quiet mic.</span></div>
+          <div class="tool-row"><button class="btn" type="button" data-tool="reports">After-stream reports…</button><span class="hint">How your last streams sounded, and what to change.</span></div>
           <div class="tool-row"><button class="btn" type="button" data-tool="guided">Guided audio test…</button><span class="hint">Plays test tones through game, chat and stream, and compares mics.</span></div>
           <div class="tool-row"><button class="btn" type="button" data-tool="obs">OBS audio tracks…</button><span class="hint">Checks OBS's audio sources and tracks for doubles and gaps.</span></div>
           <div class="tool-row"><button class="btn" type="button" data-tool="perf">Performance…</button><span class="hint">Sleekmeeter's own CPU and memory, and anything that ran late.</span></div>

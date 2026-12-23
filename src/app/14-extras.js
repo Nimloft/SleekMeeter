@@ -809,3 +809,207 @@ $("#templateSave").addEventListener("click", async () => {
     if (path) toast(`Saved ${path}`);
   } catch (e) { fail(e); }
 });
+
+/* ---------- interface size (Settings → Appearance, Ctrl + and −) ---------- */
+const UI_SCALES = [80, 90, 100, 110, 125, 150];
+async function setUiScale(size) {
+  if (SIDE || !UI_SCALES.includes(size) || size === (settings.uiScale || 100)) return;
+  settings.uiScale = size;
+  $("#uiScale").value = String(size);
+  await saveNow();
+  // Mini mode is sized to its channels.
+  if (settings.mini) syncMiniWindow(true);
+  toast(`Interface size: ${size}%`);
+}
+document.addEventListener("keydown", (e) => {
+  if (SIDE || e.defaultPrevented || !e.ctrlKey || e.altKey || e.metaKey) return;
+  const step = ["+", "="].includes(e.key) ? 1 : ["-", "_"].includes(e.key) ? -1 : e.key === "0" ? 0 : null;
+  // A shortcut being recorded in Settings keeps its keys.
+  if (step === null || e.target.closest?.("textarea, select, [contenteditable], .recording") || (e.target.localName === "input" && !["range", "checkbox"].includes(e.target.type))) return;
+  e.preventDefault();
+  const at = UI_SCALES.indexOf(settings.uiScale || 100);
+  setUiScale(step ? UI_SCALES[Math.max(0, Math.min(UI_SCALES.length - 1, at + step))] : 100);
+});
+
+/* ---------- Voicemeeter crashed (vmguard.rs) ---------- */
+function onVmCrash(e) {
+  if (e.back) toast("Voicemeeter is back, with your levels and mutes");
+  else if (e.started) toast("Voicemeeter crashed. Sleekmeeter is starting it again…");
+  else toast("Voicemeeter crashed", { label: "Start Voicemeeter", run: () => launchBtn.click() });
+}
+
+/* ---------- sleep timer (sleeptimer.rs) ---------- */
+const sleepDlg = $("#sleepDlg"), SLEEP_MINUTES = [15, 30, 45, 60, 90];
+const SLEEP = () => (settings.sleepTimer = Object.assign({}, DEFAULT_SETTINGS.sleepTimer, settings.sleepTimer));
+let sleepUntil = 0, sleepFading = false, sleepClock = 0;
+const sleepLeft = () => Math.max(1, Math.ceil((sleepUntil - Date.now()) / 60000));
+function paintSleep(st) {
+  if (st) {
+    sleepUntil = st.on ? Date.now() + st.left * 1000 : 0;
+    sleepFading = !!st.fading;
+    clearInterval(sleepClock);
+    if (st.on) sleepClock = setInterval(() => paintSleep(), 10000);
+  }
+  const on = sleepUntil > 0, left = sleepLeft();
+  $('#moreMenu [data-action="sleep"]').textContent = on ? `Sleep timer… (${left} min left)` : "Sleep timer…";
+  $("#sleepGo").textContent = on ? "Stop the timer" : "Start";
+  const status = $("#sleepStatus");
+  status.textContent = !on ? "" : sleepFading ? "Fading out now." : `Silence in ${left} min.`;
+  status.dataset.ok = on ? "1" : "";
+  for (const b of $("#sleepPresets").children) b.setAttribute("aria-pressed", String(+b.dataset.min === SLEEP().minutes));
+}
+function openSleep() {
+  const s = SLEEP();
+  $("#sleepPresets").replaceChildren(...SLEEP_MINUTES.map((m) => {
+    const b = xEl("button", { type: "button", className: "btn", textContent: `${m} min` });
+    b.dataset.min = m;
+    b.addEventListener("click", () => { SLEEP().minutes = m; $("#sleepMinutes").value = m; saveSettings(); paintSleep(); });
+    return b;
+  }));
+  $("#sleepMinutes").value = s.minutes;
+  const bus = $("#sleepBus");
+  bus.textContent = "";
+  bus.appendChild(new Option("All speakers and headphones", ""));
+  for (const ch of chans) if (ch.kind === "bus") bus.appendChild(new Option(displayName(ch), ch.prefix));
+  bus.value = s.bus || "";
+  if (bus.selectedIndex < 0) bus.value = "";
+  $("#sleepFade").value = String(s.fadeSecs);
+  if ($("#sleepFade").selectedIndex < 0) $("#sleepFade").value = "60";
+  $("#sleepPause").checked = s.pause !== false;
+  paintSleep();
+  if (!sleepDlg.open) sleepDlg.showModal();
+  engine.sleepTimer().then(paintSleep).catch(() => {});
+}
+$("#sleepMinutes").addEventListener("change", (e) => { SLEEP().minutes = Math.max(1, Math.min(600, Math.round(+e.target.value) || 30)); e.target.value = SLEEP().minutes; saveSettings(); paintSleep(); });
+$("#sleepBus").addEventListener("change", (e) => { SLEEP().bus = e.target.value; saveSettings(); });
+$("#sleepFade").addEventListener("change", (e) => { SLEEP().fadeSecs = +e.target.value; saveSettings(); });
+$("#sleepPause").addEventListener("change", (e) => { SLEEP().pause = e.target.checked; saveSettings(); });
+$("#sleepGo").addEventListener("click", async () => {
+  try {
+    if (sleepUntil) { paintSleep(await engine.sleepTimer(0)); toast("Sleep timer stopped"); return; }
+    await saveNow();
+    paintSleep(await engine.sleepTimer(SLEEP().minutes));
+    sleepDlg.close();
+    toast(`Sleep timer: silence in ${SLEEP().minutes} min`);
+  } catch (e) { fail(e); }
+});
+sleepDlg.addEventListener("click", (e) => { if (e.target === sleepDlg) sleepDlg.close(); });
+
+/* ---------- after-stream report (report.rs) ---------- */
+const reportDlg = $("#reportDlg");
+let reports = [];
+const reportTime = (s) => (s >= 3600 ? `${Math.floor(s / 3600)} h ${Math.floor(s % 3600 / 60)} min` : s >= 60 ? `${Math.floor(s / 60)} min ${s % 60} s` : `${s} s`);
+// What to change, most important first: [state, title, what to do].
+function reportTips(r) {
+  const tips = [], off = r.lufs == null ? 0 : r.lufs - r.target;
+  if (r.micGone) tips.push(["bad", "Your mic was gone", "It was unplugged or switched itself off while you were live. Try another USB port, or plug it into the PC instead of a hub."]);
+  if (r.muted >= 5) tips.push(["warn", "You talked while muted", "Viewers missed that part. Keep “You're muted” switched on in Settings → Microphone, or make the mute key a push-to-talk key."]);
+  if (r.clip >= 2) tips.push(["warn", "The stream was distorted at times", "It went over 0 dB. Turn the stream output down a little, or set a volume limit on its Sound tab."]);
+  if (r.silent >= 20) tips.push(["warn", "The stream was silent for a while", "Turn on the silent stream warning in Settings → Going live to hear about it next time."]);
+  if (off < -1.5) tips.push(["warn", `About ${Math.round(-off)} dB too quiet`, "Turn the stream output up. If its peaks are already near 0 dB, try Gentle on its Sound tab."]);
+  if (off > 1.5) tips.push(["warn", `About ${Math.round(off)} dB too loud`, "Turn the stream output down. Sites turn loud streams down anyway, and only the distortion stays."]);
+  if (r.voice != null && r.voice < 3) tips.push(["warn", "Your voice was hard to hear", "Game and music were about as loud as you. Turn on Talk-over ducking, or turn them down on the stream."]);
+  if (r.voice != null && r.voice > 15) tips.push(["warn", "Game and music were very quiet", "Your voice was far above them. Turn them up a little on the stream."]);
+  return tips.length ? tips : [["ok", "Nothing to fix", "This stream sounded fine all the way through."]];
+}
+function paintReport() {
+  const r = reports[+$("#reportPick").value || 0];
+  $("#reportPickRow").hidden = !r;
+  $("#reportNone").hidden = !!r;
+  const rows = $("#reportRows"), tips = $("#reportTips");
+  rows.textContent = tips.textContent = "";
+  if (!r) return;
+  const v = r.voice == null ? "Not enough talking to compare" : r.voice < 0 ? `${Math.round(-r.voice)} dB below the rest` : `${Math.round(r.voice)} dB above the rest`;
+  for (const [name, value] of [["Length", reportTime(r.secs)], ["Loudness", r.lufs == null ? "–" : `${fmtLufs(r.lufs)} LUFS, aiming for ${r.target}`], ["Clipping", r.clip ? reportTime(r.clip) : "None"],
+    ["Silence", r.silent ? reportTime(r.silent) : "None"], ["Talking while muted", r.muted ? reportTime(r.muted) : "None"], ["Your voice", v]])
+    rows.append(xEl("dt", { textContent: name }), xEl("dd", { textContent: value }));
+  for (const [state, title, text] of reportTips(r).slice(0, 3)) {
+    const li = xEl("li", {}, xEl("span", { className: "mark", textContent: state === "ok" ? "✓" : state === "warn" ? "!" : "×" }), xEl("div", {}, xEl("b", { textContent: title }), xEl("span", { className: "detail", textContent: text })));
+    li.dataset.state = state;
+    tips.append(li);
+  }
+}
+async function openReports() {
+  reports = await engine.streamReports().catch((e) => { fail(e); return []; });
+  const when = new Intl.DateTimeFormat(document.documentElement.lang || undefined, { dateStyle: "medium", timeStyle: "short" });
+  $("#reportPick").replaceChildren(...reports.map((r, i) => new Option(when.format(r.at), String(i))));
+  keepNames("reports", reports.map((r) => when.format(r.at)));
+  paintReport();
+  if (!reportDlg.open) reportDlg.showModal();
+}
+$("#reportPick").addEventListener("change", paintReport);
+reportDlg.addEventListener("click", (e) => { if (e.target === reportDlg) reportDlg.close(); });
+function onStreamReport(r) {
+  const [state, title] = reportTips(r)[0];
+  toast(state === "ok" ? "Your stream has ended. It sounded fine" : `Your stream has ended. ${title}`, { label: "Open the report", run: openReports }, 30000);
+}
+
+/* ---------- line up speakers (speakerdelay.rs) ---------- */
+const delayDlg = $("#delayDlg");
+let delayBusy = false, delayFound = [], delayBefore = null;
+const delayOuts = () => chans.filter((c) => c.kind === "bus" && isHw(c)).sort((a, b) => a.i - b.i);
+function paintDelay(text = "") {
+  $("#delayStatus").textContent = text;
+  $("#delayGo").textContent = delayBusy ? "Stop" : delayFound.length ? "Test again" : "Start the test";
+  $("#delayMic").disabled = delayBusy;
+  const heard = delayFound.filter((r) => r.delay != null);
+  $("#delayApply").hidden = delayBusy || heard.length < 2 || heard.every((r) => r.delay === r.now);
+  $("#delayBack").hidden = delayBusy || !delayBefore;
+  const list = $("#delayList");
+  list.textContent = "";
+  for (const r of delayFound) {
+    const ch = delayOuts().find((c) => c.i === r.bus);
+    if (!ch || r.state === "none") continue;
+    const ok = r.state === "ok";
+    const detail = r.state === "muted" ? "Muted, so it wasn't tested." : r.state === "unheard" ? "Your mic didn't hear it. That's normal for headphones; its delay stays as it is."
+      : r.delay == null ? "Heard, but there's nothing to compare it with." : r.delay === 0 ? "The latest one: the others wait for it." : `Needs a delay of ${r.delay} ms.`;
+    const li = xEl("li", {}, xEl("span", { className: "mark", textContent: ok ? "✓" : "!" }), xEl("div", {}, xEl("b", { textContent: displayName(ch) }), xEl("span", { className: "detail", textContent: detail })));
+    li.dataset.state = ok ? "ok" : "warn";
+    list.append(li);
+  }
+}
+function openDelay() {
+  if (!connected || layout.edition < 2) { toast("This needs Voicemeeter Banana or Potato"); return; }
+  const mic = $("#delayMic");
+  mic.textContent = "";
+  for (const ch of hwInputs()) mic.appendChild(new Option(displayName(ch), ch.prefix));
+  mic.value = settings.myMic || "Strip[0]";
+  if (mic.selectedIndex < 0) mic.selectedIndex = 0;
+  delayFound = [];
+  paintDelay();
+  if (!delayDlg.open) delayDlg.showModal();
+}
+function onSpeakerDelay({ step, of }) {
+  if (delayBusy) $("#delayStatus").textContent = `Playing sweep ${Math.max(1, step)} of ${of}…`;
+}
+$("#delayGo").addEventListener("click", async () => {
+  if (delayBusy) { engine.speakerDelayStop().catch(fail); return; }
+  delayBusy = true; delayFound = [];
+  paintDelay("Getting ready…");
+  let text = "";
+  try {
+    delayFound = await engine.speakerDelay($("#delayMic").value);
+    const heard = delayFound.filter((r) => r.delay != null);
+    text = heard.length < 2 ? "Your mic didn't hear enough of them to compare. Turn the speakers up, move the mic closer and try again."
+      : heard.every((r) => r.delay === r.now) ? "They already play together." : "Here's what each one needs.";
+  } catch (e) { text = String(e?.message || e); }
+  delayBusy = false;
+  paintDelay(text);
+});
+async function setDelays(list) {
+  for (const [bus, ms] of list) await engine.setFloat(`Option.delay[${bus}]`, ms);
+}
+$("#delayApply").addEventListener("click", async () => {
+  const use = delayFound.filter((r) => r.delay != null);
+  try {
+    delayBefore = use.map((r) => [r.bus, r.now]);
+    await setDelays(use.map((r) => [r.bus, r.delay]));
+    for (const r of use) r.now = r.delay;
+    paintDelay("Set. Your speakers play together now. Test again to check.");
+  } catch (e) { fail(e); }
+});
+$("#delayBack").addEventListener("click", async () => {
+  try { await setDelays(delayBefore); delayBefore = null; delayFound = []; paintDelay("The old delays are back."); } catch (e) { fail(e); }
+});
+delayDlg.addEventListener("close", () => { if (delayBusy) engine.speakerDelayStop().catch(() => {}); });
+delayDlg.addEventListener("click", (e) => { if (e.target === delayDlg && !delayBusy) delayDlg.close(); });

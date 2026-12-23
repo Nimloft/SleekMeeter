@@ -214,6 +214,12 @@ mod player {
         Ok((data, channels, rate, more))
     }
 
+    /// How loud the part that plays is: (LUFS, loudest sample).
+    pub fn measure(path: &str, shape: &Shape) -> Result<(f64, f32), String> {
+        let (data, channels, rate, _) = decode(path)?;
+        Ok(super::loudness_of(&shape.cut(&data, channels as usize, rate), channels as usize, rate))
+    }
+
     /// Put a sound on a sink of its own.
     fn start(handle: &OutputStreamHandle, p: &Play) -> Result<Sink, String> {
         let sink = Sink::try_new(handle).map_err(|e| e.to_string())?;
@@ -287,6 +293,143 @@ mod player {
             *PLAYING.locked() = names;
         }
     }
+}
+
+/// Every sound at this loudness when "Match loudness" is on: about what a voice on a stream has.
+const MATCH_LUFS: f64 = -18.0;
+/// The loudest sample may end up here (-1 dBFS).
+const MATCH_PEAK: f32 = 0.89;
+
+/// (LUFS, loudest sample) of a clip. One shorter than the meter's window is measured as if it
+/// repeated, so a click isn't taken for silence.
+fn loudness_of(data: &[f32], channels: usize, rate: u32) -> (f64, f32) {
+    let peak = data.iter().fold(0f32, |m, s| m.max(s.abs()));
+    if data.is_empty() || peak == 0.0 {
+        return (f64::NEG_INFINITY, peak);
+    }
+    let mut m = crate::loudness::Meter::new(rate, channels);
+    let enough = rate as usize * channels * 6 / 10;
+    let mut fed = 0;
+    while fed < enough {
+        m.push(data, channels);
+        fed += data.len();
+    }
+    (m.integrated(), peak)
+}
+
+/// What to multiply a clip by so it's as loud as the others. A quiet recording isn't turned up
+/// so far that only its noise is heard.
+fn match_gain(lufs: f64, peak: f32) -> f32 {
+    if !lufs.is_finite() || peak <= 0.0 {
+        return 1.0;
+    }
+    let gain = 10f64.powf((MATCH_LUFS - lufs).clamp(-30.0, 18.0) / 20.0) as f32;
+    // Turning up stops where it would clip. A clip that's already hotter isn't turned down for it.
+    gain.min((MATCH_PEAK / peak).max(1.0))
+}
+
+/// Measured clips: what was measured → (LUFS, peak). Kept in sound-loudness.json.
+type Measured = std::collections::HashMap<String, (f64, f32)>;
+static MEASURED: std::sync::Mutex<Option<Measured>> = std::sync::Mutex::new(None);
+
+fn measured_file() -> std::path::PathBuf {
+    crate::settings::app_dir().join("sound-loudness.json")
+}
+
+/// The file, its size and date, and the part of it that plays: changed means measured again.
+fn measure_key(path: &str, shape: &Shape) -> String {
+    let about = std::fs::metadata(path).ok();
+    let when = about
+        .as_ref()
+        .and_then(|m| m.modified().ok())
+        .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
+        .map_or(0, |d| d.as_secs());
+    format!("{path}|{}|{when}|{}|{}", about.map_or(0, |m| m.len()), shape.start, shape.end)
+}
+
+fn measured(key: &str) -> Option<(f64, f32)> {
+    let mut g = MEASURED.locked();
+    g.get_or_insert_with(|| {
+        std::fs::read(measured_file())
+            .ok()
+            .and_then(|b| serde_json::from_slice(&b).ok())
+            .unwrap_or_default()
+    })
+    .get(key)
+    .copied()
+}
+
+/// How much to turn this clip up or down, measuring it if that hasn't been done.
+#[cfg(windows)]
+fn gain_for(path: &str, shape: &Shape) -> f32 {
+    let key = measure_key(path, shape);
+    if let Some((lufs, peak)) = measured(&key) {
+        return match_gain(lufs, peak);
+    }
+    match player::measure(path, shape) {
+        Ok((lufs, peak)) => {
+            // JSON has no infinity: silence is a very low number.
+            let lufs = lufs.max(-200.0);
+            MEASURED.locked().get_or_insert_default().insert(key, (lufs, peak));
+            match_gain(lufs, peak)
+        }
+        Err(e) => {
+            log_warn!("Soundboard: couldn't measure {path}: {e}");
+            1.0
+        }
+    }
+}
+
+/// Measure every clip on the soundboard that hasn't been, so the first press doesn't wait for it.
+/// Runs on a thread of its own, one at a time.
+pub fn measure_soon(app: &AppHandle) {
+    static BUSY: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+    use std::sync::atomic::Ordering;
+    let sb = app.state::<Settings>().0.locked()["soundboard"].clone();
+    if sb["match"] != true || BUSY.swap(true, Ordering::SeqCst) {
+        return;
+    }
+    std::thread::spawn(move || {
+        #[cfg(windows)]
+        {
+            let mut keys = Vec::new();
+            let mut new = 0;
+            for x in sb["sounds"].as_array().into_iter().flatten() {
+                let shape = Shape::from_json(x);
+                let folder = x["folder"].as_str().unwrap_or("");
+                let files = if folder.is_empty() {
+                    vec![x["path"].as_str().unwrap_or("").to_string()]
+                } else {
+                    crate::files::audio_in(std::path::Path::new(folder))
+                };
+                for f in files.into_iter().filter(|f| std::path::Path::new(f).exists()) {
+                    let key = measure_key(&f, &shape);
+                    if measured(&key).is_none() {
+                        new += 1;
+                        gain_for(&f, &shape);
+                    }
+                    keys.push(key);
+                }
+            }
+            // Clips that left the soundboard are forgotten.
+            let text = {
+                let mut g = MEASURED.locked();
+                let all = g.get_or_insert_default();
+                let before = all.len();
+                all.retain(|k, _| keys.contains(k));
+                (new > 0 || all.len() != before).then(|| json!(all).to_string())
+            };
+            if let Some(text) = text {
+                log_info!("Soundboard: measured {new} sounds");
+                if let Err(e) = crate::settings::write_atomic(&measured_file(), text.as_bytes()) {
+                    log_warn!("Soundboard: couldn't keep the measurements: {e}");
+                }
+            }
+        }
+        #[cfg(not(windows))]
+        let _ = sb;
+        BUSY.store(false, Ordering::SeqCst);
+    });
 }
 
 /// The names of the sounds playing right now.
@@ -407,12 +550,13 @@ pub fn play(app: &AppHandle, name: &str) -> Result<(), String> {
                 x["folder"].as_str().unwrap_or("").to_string(),
                 master * own,
                 device,
+                sb["match"] == true,
                 Shape::from_json(&x),
                 x["name"].as_str().unwrap_or("").trim().to_string(),
             )
         })
     };
-    let Some((mut path, folder, volume, device, shape, own_name)) = found else {
+    let Some((mut path, folder, volume, device, matched, shape, own_name)) = found else {
         return Err(format!("No sound called {name:?}"));
     };
     if !folder.is_empty() {
@@ -424,6 +568,7 @@ pub fn play(app: &AppHandle, name: &str) -> Result<(), String> {
     remember(name.trim());
     #[cfg(windows)]
     {
+        let volume = if matched { volume * gain_for(&path, &shape) } else { volume };
         player::play(player::Play {
             name: own_name,
             path,
@@ -435,7 +580,7 @@ pub fn play(app: &AppHandle, name: &str) -> Result<(), String> {
     }
     #[cfg(not(windows))]
     {
-        let _ = (volume, device, shape, own_name);
+        let _ = (volume, device, matched, shape, own_name);
         Err("Only available on Windows".into())
     }
 }
@@ -448,6 +593,31 @@ pub fn stop_all() {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn loud_and_quiet_clips_come_out_alike() {
+        let tone = |amp: f32, secs: f32| -> Vec<f32> {
+            (0..(48_000.0 * secs) as usize)
+                .map(|i| amp * (i as f32 * 1000.0 / 48_000.0 * std::f32::consts::TAU).sin())
+                .collect()
+        };
+        let after = |amp: f32, secs: f32| {
+            let data = tone(amp, secs);
+            let (lufs, peak) = loudness_of(&data, 1, 48_000);
+            let g = match_gain(lufs, peak);
+            (lufs + 20.0 * f64::from(g).log10(), peak * g)
+        };
+        for (amp, secs) in [(0.9, 2.0), (0.05, 2.0), (0.4, 0.1)] {
+            let (lufs, peak) = after(amp, secs);
+            assert!((lufs - MATCH_LUFS).abs() < 0.5, "{amp} for {secs} s: {lufs}");
+            assert!(peak <= 0.9);
+        }
+        // Silence and near silence are left alone or only turned up so far.
+        assert_eq!(match_gain(f64::NEG_INFINITY, 0.0), 1.0);
+        assert!(match_gain(-60.0, 0.002) < 8.0);
+        // Turning up never clips.
+        assert!(match_gain(-30.0, 0.8) * 0.8 <= 0.9);
+    }
 
     #[test]
     fn a_clip_is_cut_and_faded() {

@@ -96,7 +96,7 @@
   }
   // Names people gave things stay as they are.
   function keepNames(s) {
-    if (window.SleekI18n) SleekI18n.keep([...s.strips, ...s.buses].map((c) => c.name).concat(s.scenes || [], s.sounds || [], s.macros || [], s.outputs || [], (s.obs && s.obs.scenes) || [], (s.sound && s.sound.presets) || []), "phone");
+    if (window.SleekI18n) SleekI18n.keep([...s.strips, ...s.buses].map((c) => c.name).concat(s.scenes || [], s.sounds || [], s.macros || [], s.outputs || [], (s.obs && s.obs.scenes) || [], (s.sound && s.sound.presets) || [], s.media && s.media.song ? [s.media.song.title, s.media.song.artist, `${s.media.song.title} · ${s.media.song.artist}`] : []), "phone");
   }
   const $ = (id) => document.getElementById(id);
   const params = new URLSearchParams(location.search);
@@ -250,12 +250,16 @@
   }
 
   /* ---------- scenes, sounds, macros, output profiles ---------- */
-  let builtPlay = "", marks = [];
+  let builtPlay = "", marks = [], song = null, sleep = null;
   function buildPlay(s) {
-    const sig = JSON.stringify([s.scenes, s.sounds, s.outputs, s.macros]);
+    const sig = JSON.stringify([s.scenes, s.sounds, s.outputs, s.macros, !!s.media, !!s.sleep]);
     if (sig === builtPlay) return;
-    builtPlay = sig; marks = [];
+    builtPlay = sig; marks = []; song = sleep = null;
     const host = $("tab-play"); host.textContent = "";
+    if (s.media) {
+      song = el("p", { className: "hint" });
+      host.append(el("h2", { textContent: "Now playing" }), song, grid(btn("Play or pause", () => act("mediatoggle")), btn("Previous track", () => act("mediaprev")), btn("Next track", () => act("medianext"))));
+    }
     const list = (title, names, tap, isOn, ...more) => {
       if (!names || !names.length) return;
       host.append(el("h2", { textContent: title }), grid(...names.map((n) => { const b = btn(n, () => tap(n)); marks.push([b, (st) => isOn(st, n)]); return b; }), ...more));
@@ -265,7 +269,43 @@
     // A sound that's playing stops when it's tapped again.
     list("Sounds", s.sounds, (n) => act((last.soundsPlaying || []).includes(n) ? "soundstopone" : "sound", n), (st, n) => (st.soundsPlaying || []).includes(n), btn("Stop all", () => act("soundstop"), { className: "stop" }));
     list("Output profiles", s.outputs, (n) => act("output", n), (st, n) => st.outputNow === n);
-    if (!host.childElementCount) host.append(el("p", { className: "hint", textContent: "Scenes, macros, sounds and output profiles you make in Sleekmeeter show up here." }));
+    if (s.sleep) {
+      sleep = btn("Sleep timer", () => act("sleeptimer"));
+      host.append(el("h2", { textContent: "Sleep timer" }), grid(sleep));
+    }
+    if (s.guest && !host.childElementCount && !(s.strips || []).length) host.append(el("p", { className: "hint", textContent: "Nothing is switched on for you yet." }));
+    if (!s.guest && !(s.scenes || []).length && !(s.macros || []).length && !(s.sounds || []).length && !(s.outputs || []).length) host.append(el("p", { className: "hint", textContent: "Scenes, macros, sounds and output profiles you make in Sleekmeeter show up here." }));
+  }
+
+  function paintPlay(s) {
+    if (song) {
+      const now = s.media && s.media.song;
+      song.textContent = !now ? "Nothing is playing" : now.artist ? `${now.title} · ${now.artist}` : now.title;
+    }
+    if (sleep && s.sleep) {
+      press(sleep, s.sleep.on);
+      sleep.textContent = s.sleep.on ? `Stop: ${Math.max(1, Math.ceil(s.sleep.left / 60))} min left` : "Start";
+    }
+  }
+  // The guest address: one page with what the owner switched on.
+  let guest = false;
+  function paintGuest(s) {
+    if (!guest) {
+      guest = true;
+      $("tabs").hidden = $("brb").hidden = true;
+      document.querySelectorAll('[role="tabpanel"]').forEach((t) => { t.hidden = t.id !== "tab-play" && t.id !== "tab-mix"; });
+    }
+    $("tab-mix").hidden = !s.strips.length;
+    const sig = JSON.stringify(s.strips.map((c) => c.key));
+    if (sig !== builtMix) {
+      builtMix = sig; rows.clear();
+      $("tab-mix").replaceChildren(...s.strips.map((c) => channel(c, false)));
+      rows.forEach((r) => { if (r.solo) r.solo.closest(".chips").remove(); r.el.querySelector(".meter").remove(); });
+    }
+    paintMix(s); buildPlay(s); paintPlay(s);
+    marks.forEach(([b, isOn]) => press(b, isOn(s)));
+    $("tab-mix").classList.toggle("off", !s.connected);
+    if (Date.now() > flashUntil) $("status").textContent = s.connected ? "connected" : "Voicemeeter isn't running";
   }
 
   /* ---------- apps ---------- */
@@ -381,7 +421,7 @@
     press($("brb"), s.brb);
     $("brb").textContent = s.brb ? "Back live" : "Be right back";
     $("brb").hidden = !s.brbSet && !s.brb;
-    paintMix(s); paintEq(s); paintLive(s);
+    paintMix(s); paintPlay(s); paintEq(s); paintLive(s);
     marks.forEach(([b, isOn]) => press(b, isOn(s)));
     ["mix", "play", "eq"].forEach((t) => $("tab-" + t).classList.toggle("off", !s.connected));
     if (Date.now() > flashUntil) $("status").textContent = s.connected ? "connected" : "Voicemeeter isn't running";
@@ -392,6 +432,8 @@
   async function refresh() {
     try {
       const s = await api("/api/state"); last = s; failures = 0; show(""); speak(s.language || ""); keepNames(s);
+      if (s.guest) { paintGuest(s); return; }
+      if (guest) { location.reload(); return; }
       buildMix(s); buildPlay(s); buildEq(s); paint(s);
       if (!started) { started = true; pick(tab); }
     } catch (e) {
@@ -401,10 +443,10 @@
   }
   refresh();
   setInterval(() => { if (!document.hidden) refresh(); }, 800);
-  setInterval(() => { if (!document.hidden) loadApps(); }, 2000);
+  setInterval(() => { if (!document.hidden && !guest) loadApps(); }, 2000);
   // Meters: one request at a time, only while the mixer is in view.
   (async function meters() {
-    if (started && tab === "mix" && !document.hidden) { try { paintLevels((await api("/api/levels")).levels); } catch (e) {} }
+    if (started && !guest && tab === "mix" && !document.hidden) { try { paintLevels((await api("/api/levels")).levels); } catch (e) {} }
     setTimeout(meters, 120);
   })();
 })();

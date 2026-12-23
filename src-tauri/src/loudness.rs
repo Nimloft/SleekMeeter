@@ -270,7 +270,8 @@ fn cfg(app: &AppHandle) -> Cfg {
         .map(|j| crate::watch::bus_param(&layout, j))
         .unwrap_or_default();
     Cfg {
-        on: s["loudness"]["on"].as_bool().unwrap_or(false),
+        // The after-stream report needs it too, for as long as you're live.
+        on: s["loudness"]["on"].as_bool().unwrap_or(false) || crate::report::running(),
         stream,
     }
 }

@@ -22,14 +22,14 @@ A modern face for Voicemeeter Standard, Banana and Potato. Voicemeeter keeps doi
 
 <img src="docs/screenshots/mini-themes.png" alt="The tray volume panel in the Neon, Bubblegum and Holo themes, side by side, with the mic clean-up status at the bottom" width="100%">
 
-## New in 0.24
+## New in 0.25 (beta)
 
-- **Everything in your language:** German, French, Spanish, Portuguese (Brazil) and Japanese now cover the tools, the in-app help, messages and the volume overlay, not just Settings. Names you type stay as you typed them.
-- **21 themes:** eight new ones, including Holo, Snowfall, Lacquer, Sakura and Bricks, and a random theme each time Sleekmeeter starts if you like.
-- **Surround sound:** see all 8 channels of a 5.1 or 7.1 input or output, and let an output up mix stereo and play 5.1 and 7.1 as they are, by itself. Switch it from a shortcut, the Stream Deck or a scene.
-- **See what changes the sound:** small tags under each channel's name show the compressor, gate, EQ, mic clean-up, plugins and limits that are on. Click one to go to its setting.
-- **Voicemeeter out of the way:** hide or lock Voicemeeter's own window, and on Potato get a **Sleekmeeter** button in it.
-- **Driver check:** every VB-Audio driver on your PC, its version and whether it works, in plain words.
+- **Voicemeeter's equalizer, in Sleekmeeter:** six bands you drag on a curve, presets, and corrections for thousands of headphones. **Match my voice** makes one for your mic.
+- **Macros and automatic rules:** run several actions in a row from a shortcut, your phone, the Stream Deck or chat, or when a game starts, a device connects or you go live.
+- **OBS, Twitch and YouTube:** switch scenes, go live and record from the mixer, let subs, raids and Super Chats play a sound, and get a report on how your stream sounded.
+- **The whole mixer on your phone:** scan a code to open it, and give a friend a guest address that only does what you allow.
+- **It has your back:** undo a whole scene, get your mix back by itself if Voicemeeter crashes, and hear about it when your mic drops out.
+- **Speakers in time:** Sleekmeeter listens with your mic and sets the delays that make two outputs play together.
 
 See the [changelog](https://sleekmeeter.app/changelog/) for everything in each version.
 

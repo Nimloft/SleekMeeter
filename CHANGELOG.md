@@ -26,12 +26,17 @@ The first test version of 0.25. Voicemeeter's own equalizer is now in Sleekmeete
 **Streaming**
 - **Stream events:** let subs, gifted subs, raids, bits and Super Chats play a sound, run a macro or do anything else a chat command can. Bigger ones can do something else.
 - **YouTube chat** can run commands and events too, with a free API key of your own.
-- **The song that's playing** can show on the OBS overlay.- **OBS controls:** **Stream → OBS controls…** switches scenes, starts and ends your stream and recording, and saves OBS's replay buffer. Sleekmeeter used to only listen to OBS. It still changes nothing there unless you ask it to, or set up something that does.
+- **The song that's playing** can show on the OBS overlay.
+- **OBS controls:** **Stream → OBS controls…** switches scenes, starts and ends your stream and recording, and saves OBS's replay buffer. Sleekmeeter used to only listen to OBS. It still changes nothing there unless you ask it to, or set up something that does.
+- **After-stream report:** when your stream ends, see how loud it was, whether it clipped or went silent, how long you talked while muted and how your voice sat against the game, with up to three things to change. The last 10 are under **Stream → After-stream reports…**. It needs the OBS link.
+- **Match loudness** in the soundboard plays quiet and loud sounds equally loud.
 - **Soundboard:** in **Edit** mode, **Sound…** sets a sound's volume, trims it on a waveform, fades it in and out, loops it, and decides what a second press does. Sounds that are playing light up, and pressing them can stop just that one.
 - **Instant replay:** listen back before you save, keep only the good part and give it a name. Right-click **Save a replay**, or choose **Listen back and trim…** in the message after saving.
 
 **Your phone**
 - The Sleekmeeter Remote page has new tabs. **Mixer** adds live meters, solo and the output buttons. **Scenes** has your scenes, macros, sounds and output profiles, **Apps** each app's volume, **EQ** your equalizers and presets, and **Stream** the go-live check, OBS and quick switches. Ending the stream or a recording asks you to tap twice.
+- **Music and the sleep timer** are in the **Scenes** tab too: play, pause and skip whatever is playing on the PC.
+- **Guest address:** a second address for someone else, who can only play your sounds, control the music or change the one channel you pick. Take it back at any time.
 - Scan a **QR code** to open it, and add it to your phone's home screen like an app. It now speaks the same language as Sleekmeeter.
 
 **Apps and Discord**
@@ -39,6 +44,7 @@ The first test version of 0.25. Voicemeeter's own equalizer is now in Sleekmeete
 - **In your Discord call** has a volume and mute for each person you're talking to.
 
 **Microphone**
+- **Your mic is gone:** a warning when your mic is unplugged or switches itself off, and a message when it's back.
 - **De-esser and hum removal:** two new switches in **Settings → Microphone → Clean-up and plugins** soften harsh S sounds and take out the low buzz from power cables. They run on the CPU, add no delay and work without NVIDIA or RNNoise.
 
 **Voice and effects (Potato)**
@@ -46,6 +52,12 @@ The first test version of 0.25. Voicemeeter's own equalizer is now in Sleekmeete
 
 **Mixer**
 - **Redo** (**Ctrl+Y** or **Ctrl+Shift+Z**, or the new header button) brings back a change you undid. Undo now covers a channel's sliders too: position, compressor, gate, bass, mid, treble, limiter and the level on each output.
+- **Undo a scene:** **Undo** in the message after loading a scene, or **Ctrl+Z**, puts your mix back as it was. It works for scenes that load by themselves too.
+- **If Voicemeeter crashes,** Sleekmeeter starts it again and puts your levels and mutes back. You can have it ask first instead, in **Settings → System & backup → Startup**.
+- **Line up speakers** (Banana and Potato) plays short sweeps from each output, hears them with your mic and sets the delays that make them play together. Good for Bluetooth speakers and TVs.
+- **Sleep timer** (**⋯** menu) fades your sound out, mutes it and pauses the music after 1 minute to 10 hours.
+- **Interface size:** make the whole window bigger or smaller, from 80% to 150%, in **Settings → Appearance & layout** or with **Ctrl +** and **Ctrl −**.
+- **Music actions:** play or pause, next and previous for shortcuts, macros, MIDI, chat and your phone. A Be right back macro can pause Spotify.
 - **Scenes:** **Rename** changes a scene's name and updates your rules, shortcuts, MIDI, Twitch and OBS settings that use it. **Update** saves the current mix over a scene. A scene that only covers some channels or controls keeps covering the same ones.
 - **Quick Actions** (**Ctrl+K**) takes typed commands, such as **music -10** or **mute mic**, and finds actions by their translated names too.
 - **Position and colour:** an input's **Sound** tab now has Voicemeeter's surround position for virtual inputs, and its voice color and effect panels for hardware inputs, where your edition has them. Drag the dot, or use the arrow keys.

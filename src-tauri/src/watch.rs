@@ -115,6 +115,8 @@ struct Cfg {
     guard_on: bool,
     guard_strip: Option<usize>,
     guard_when: String,
+    report: bool,
+    mic: usize,
 }
 
 fn cfg(app: &AppHandle, layout: &Layout) -> Cfg {
@@ -144,12 +146,14 @@ fn cfg(app: &AppHandle, layout: &Layout) -> Cfg {
         guard_on: g["on"].as_bool().unwrap_or(false),
         guard_strip: g["strip"].as_str().and_then(strip_index),
         guard_when: g["when"].as_str().unwrap_or("either").to_string(),
+        report: s["streamReport"].as_bool().unwrap_or(true),
+        mic: crate::settings::my_mic(&s),
     };
     c
 }
 
 /// Show a warning on the overlay and in the mixer, and note it in the log.
-fn alert(app: &AppHandle, kind: &str, name: &str, text: &str, icon: &str) {
+pub fn alert(app: &AppHandle, kind: &str, name: &str, text: &str, icon: &str) {
     log_info!("Warning: {name}: {text}");
     show_osd_alert(app, name, text, icon);
     let _ = app.emit(
@@ -171,20 +175,50 @@ pub fn tick(app: &AppHandle, api: &Arc<Api>, layout: &Layout) {
     // The mixer state is only read for names and the mic's mute: with none of the checks that
     // use it switched on, skip copying it 10 times a second. Engaged Music off stream still
     // gets it, so it can be put back.
-    let needed = (c.talk_on && c.talk_strip.is_some()) || c.watch_on || c.guard_on || !engaged(app).is_empty();
-    let snap = if needed {
-        app.state::<Vm>().last.locked().clone()
-    } else {
-        Value::Null
-    };
     let o = obs::status();
     let (live, recording) = (
         o["live"].as_bool().unwrap_or(false),
         o["recording"].as_bool().unwrap_or(false),
     );
+    let needed = (live && c.report) || (c.talk_on && c.talk_strip.is_some()) || c.watch_on || c.guard_on || !engaged(app).is_empty();
+    let snap = if needed {
+        app.state::<Vm>().last.locked().clone()
+    } else {
+        Value::Null
+    };
     muted_talk(app, api, layout, &c, &snap, w, now);
+    let report = c.report && c.bus.is_some();
+    crate::report::tick(app, o["connected"] == true, live, report, || {
+        reading(app, api, layout, &c, &snap)
+    });
     stream_output(app, api, &c, &snap, w, live, now);
     music_guard(app, api, layout, &c, &snap, w, live, recording, now);
+}
+
+/// What the after-stream report wants to know about this moment (report.rs).
+fn reading(app: &AppHandle, api: &Api, layout: &Layout, c: &Cfg, snap: &Value) -> crate::report::Reading {
+    let bus = c.bus.unwrap_or(0);
+    let out = bus_param(layout, bus);
+    let (kind, n) = out.split_at(1);
+    let n = n.parse::<usize>().unwrap_or(1) - 1;
+    // Inputs the stream gets; their level is the one after the fader and Mute.
+    let sent = |i: usize| {
+        let on = &snap["strips"][i][kind.to_lowercase()][n];
+        on == true || on.as_f64().is_some_and(|v| v != 0.0)
+    };
+    let level = |i: usize| sent(i).then(|| api.strip_level(layout, i));
+    let stream_db = api.bus_level(bus);
+    crate::report::Reading {
+        clipping: stream_db >= CLIP_DB,
+        silent: stream_db <= SILENT_DB,
+        brb: brb::is_on(app),
+        muted_talk: talking_muted(),
+        voice_db: level(c.mic),
+        other_db: (0..layout.strips())
+            .filter(|i| *i != c.mic)
+            .filter_map(level)
+            .reduce(f32::max),
+    }
 }
 
 /// You're talking into a muted mic right now (the "You're muted" check), for the Stream Deck.

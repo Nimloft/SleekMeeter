@@ -355,8 +355,82 @@ pub fn assigned_devices(app: &AppHandle) -> Vec<String> {
     names
 }
 
+/// How long your mic has to stay away before it counts as gone, so waking from sleep or a hub
+/// that resets doesn't warn.
+const MIC_GONE_AFTER: Duration = Duration::from_secs(3);
+
+/// Whether your mic (Settings → Microphone → Your mic) is still there.
+#[derive(Default)]
+struct MicWatch {
+    device: String,
+    here: bool,
+    gone_since: Option<Instant>,
+    warned: bool,
+}
+
+#[derive(Debug, PartialEq)]
+enum MicNews {
+    Gone(String),
+    Back(String),
+}
+
+impl MicWatch {
+    /// `device` is what the mic's channel uses now. Voicemeeter can blank the name of a device
+    /// that went away, so an empty one means "the same as before".
+    fn look(&mut self, device: &str, now: Instant, here: impl Fn(&str) -> bool) -> Option<MicNews> {
+        if !device.trim().is_empty() && device != self.device {
+            // Another mic: it has to be seen before it can be missed.
+            *self = MicWatch { device: device.to_string(), ..Default::default() };
+        }
+        if self.device.is_empty() {
+            return None;
+        }
+        if here(&self.device) {
+            let back = self.warned;
+            (self.here, self.gone_since, self.warned) = (true, None, false);
+            return back.then(|| MicNews::Back(self.device.clone()));
+        }
+        if !self.here || self.warned {
+            return None;
+        }
+        let since = *self.gone_since.get_or_insert(now);
+        if now.duration_since(since) < MIC_GONE_AFTER {
+            return None;
+        }
+        self.warned = true;
+        Some(MicNews::Gone(self.device.clone()))
+    }
+
+    fn waiting(&self) -> bool {
+        self.gone_since.is_some() && !self.warned
+    }
+}
+
+/// Your mic was unplugged or switched off, or is back: say so.
+fn watch_mic(app: &AppHandle, mic: &mut MicWatch, system: &[String]) {
+    let snap = app.state::<Vm>().last.locked().clone();
+    if !snap["connected"].as_bool().unwrap_or(false) {
+        return;
+    }
+    let i = settings::my_mic(&app.state::<Settings>().0.locked());
+    let device = snap["strips"][i]["device"].as_str().unwrap_or("");
+    match mic.look(device, Instant::now(), |name| system.iter().any(|s| same_device(name, s))) {
+        Some(MicNews::Gone(name)) => {
+            crate::watch::alert(app, "micGone", &name, "Your mic is gone", "mic");
+            crate::report::mic_gone();
+            crate::audio_events::record(app, "device", "Your mic is gone", &name, &format!("Strip[{i}]"));
+        }
+        Some(MicNews::Back(name)) => {
+            log_info!("Your mic is back: {name}");
+            crate::show_osd_own_text(app, &name, "Your mic is back", true, "mic", true, false);
+        }
+        None => {}
+    }
+}
+
 pub fn spawn(app: AppHandle) {
     std::thread::spawn(move || {
+        let mut mic = MicWatch::default();
         // device name → was it working at the last check?
         let mut watch: BTreeMap<String, bool> = BTreeMap::new();
         let mut due: Option<(Instant, String)> = None;
@@ -367,17 +441,18 @@ pub fn spawn(app: AppHandle) {
         let mut came_from: Option<(String, String, String)> = None;
         let mut seen = crate::devnotify::now();
         loop {
-            let timed = due.is_some() || fallback_watches.values().any(|w| w.candidate.is_some());
+            let timed = due.is_some() || mic.waiting() || fallback_watches.values().any(|w| w.candidate.is_some());
             if timed {
                 std::thread::sleep(EVERY);
             } else {
                 crate::devnotify::wait(&mut seen, IDLE, EVERY);
             }
-            let (restart_on, auto, fallbacks) = {
+            let (restart_on, mic_on, auto, fallbacks) = {
                 let state = app.state::<Settings>();
                 let s = state.0.locked();
                 (
                     settings::flag_or(&s, "autoRestart", true),
+                    settings::flag_or(&s, "micGone", true),
                     outputs::auto_devices(&s),
                     effective_fallbacks(&s),
                 )
@@ -394,7 +469,7 @@ pub fn spawn(app: AppHandle) {
             }
             let watch_reconnect = (restart_on || !wanted.is_empty())
                 && !(assigned.is_empty() && wanted.is_empty() && watch.is_empty());
-            if !has_fallbacks && !watch_reconnect {
+            if !has_fallbacks && !watch_reconnect && !mic_on {
                 watch.clear();
                 due = None;
                 continue;
@@ -402,6 +477,11 @@ pub fn spawn(app: AppHandle) {
             let system = system_devices();
             if system.is_empty() {
                 continue; // couldn't read the device list this time
+            }
+            if mic_on {
+                watch_mic(&app, &mut mic, &system);
+            } else {
+                mic = MicWatch::default();
             }
             if has_fallbacks {
                 check_fallbacks(&app, &fallbacks, &system, &mut fallback_watches);
@@ -504,8 +584,29 @@ pub fn spawn(app: AppHandle) {
 
 #[cfg(test)]
 mod tests {
-    use super::{effective_fallbacks, fallback_choice, same_device};
+    use super::{effective_fallbacks, fallback_choice, same_device, MicNews, MicWatch, MIC_GONE_AFTER};
     use serde_json::json;
+    use std::time::{Duration, Instant};
+
+    #[test]
+    fn a_mic_that_goes_away_is_missed_once_and_welcomed_back() {
+        let mut m = MicWatch::default();
+        let t = Instant::now();
+        let later = t + MIC_GONE_AFTER + Duration::from_secs(1);
+        // Never seen (ASIO, or already unplugged at the start): nothing to miss.
+        assert_eq!(m.look("USB mic", t, |_| false), None);
+        assert_eq!(m.look("USB mic", later, |_| false), None);
+        assert_eq!(m.look("USB mic", t, |_| true), None);
+        // Gone for a moment: not yet. Voicemeeter blanking the name changes nothing.
+        assert_eq!(m.look("USB mic", t, |_| false), None);
+        assert!(m.waiting());
+        assert_eq!(m.look("", later, |_| false), Some(MicNews::Gone("USB mic".into())));
+        assert_eq!(m.look("", later, |_| false), None);
+        assert_eq!(m.look("USB mic", later, |_| true), Some(MicNews::Back("USB mic".into())));
+        // Another mic picked on that channel is a fresh start.
+        assert_eq!(m.look("Webcam", later, |_| false), None);
+        assert!(!m.waiting());
+    }
 
     #[test]
     fn linked_fallbacks_use_the_latest_source_policy_and_ignore_cycles() {
