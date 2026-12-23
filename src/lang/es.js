@@ -3633,4 +3633,5 @@ SleekI18n.add("es", "Español", {
   "How your stream sounded, and what to change next time.": "Cómo sonó tu stream y qué cambiar la próxima vez.",
   "Fades your sound out and pauses the music when you've dozed off.": "Desvanece el sonido y pausa la música cuando te has dormido.",
   "Length": "Duración",
+  "Stop all": "Detener todo",
 });

@@ -251,6 +251,7 @@ try {
   assert.deepEqual(asked, [], 'It asks for nothing a guest may not see');
   assert.deepEqual(await run(`({ tabs: $id('tabs').hidden, brb: $id('brb').hidden, cards: document.querySelectorAll('#tab-mix .card').length, chips: document.querySelectorAll('#tab-mix .chips').length, live: $id('tab-live').hidden, missing: SleekI18n.missing().filter(s => !/^(OBS|LIVE|Sleekmeeter <small>.*)$/.test(s)), fits: document.documentElement.scrollWidth <= innerWidth })`.replaceAll('$id(', 'document.getElementById(')),
     { tabs: true, brb: true, cards: 1, chips: 0, live: true, missing: [], fits: true });
+  assert(await run(`[...document.querySelectorAll('#tab-play button')].some(b => b.textContent === 'Alle stoppen')`), '“Stop all” has its own translation');
   await run(`[...document.querySelectorAll('#tab-play button')].find(b => b.textContent === 'Horn').click()`); await sleep(200);
   assert.deepEqual(asked, [['/api/action', { action: 'sound', target: 'Horn' }]]);
   await shot('phone-guest');

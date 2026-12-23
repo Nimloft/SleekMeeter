@@ -3633,4 +3633,5 @@ SleekI18n.add("ja", "日本語", {
   "How your stream sounded, and what to change next time.": "配信の音の状態と、次回直すとよい点。",
   "Fades your sound out and pauses the music when you've dozed off.": "眠ってしまっても、音をフェードアウトして音楽を止めます。",
   "Length": "長さ",
+  "Stop all": "すべて停止",
 });
