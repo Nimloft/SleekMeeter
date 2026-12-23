@@ -993,15 +993,14 @@ function positionAppList(strip, box) {
   box.style.top = `${Math.max(8, Math.min(top + 8, innerHeight - height - 8))}px`;
 }
 
-function syncAppList(strip, box, stack) {
-  const open = !stack.hidden && (strip.classList.contains("app-list-open") || strip.classList.contains("apps-hover"));
-  if (open) {
+// Pointing at a channel shows the apps on it, beside it.
+function syncAppList(strip, box) {
+  if (box.childElementCount && strip.classList.contains("apps-hover")) {
     if (!box.matches(":popover-open")) box.showPopover();
     positionAppList(strip, box);
   } else if (box.matches(":popover-open")) {
     box.hidePopover();
   }
-  stack.setAttribute("aria-expanded", String(open));
 }
 
 function closeAppLists(except = null, restoreFocus = false) {
@@ -1009,18 +1008,17 @@ function closeAppLists(except = null, restoreFocus = false) {
   document.querySelectorAll(".strip").forEach((strip) => {
     const box = $(".app-chips", strip);
     if (strip === except || !box?.matches(":popover-open")) return;
-    if (box.contains(document.activeElement) || !focus) focus = $(".app-stack", strip);
-    strip.classList.remove("app-list-open");
+    if (box.contains(document.activeElement)) focus = $(".head .chip", strip);
     strip.classList.remove("apps-hover");
-    syncAppList(strip, box, $(".app-stack", strip));
+    syncAppList(strip, box);
     closed = true;
   });
-  if (restoreFocus && focus && !focus.hidden) focus.focus();
+  if (restoreFocus && focus) focus.focus();
   return closed;
 }
 document.addEventListener("click", (e) => {
   // Removal can rebuild a row before this click reaches document. Use its original path.
-  if (!e.composedPath().some((node) => node.matches?.(".app-stack, .app-chips"))) closeAppLists();
+  if (!e.composedPath().some((node) => node.matches?.(".app-chips"))) closeAppLists();
 });
 document.addEventListener("keydown", (e) => {
   if (e.key === "Escape" && !document.querySelector("dialog[open]") && closeAppLists(null, true)) e.preventDefault();
@@ -1047,36 +1045,25 @@ function buildMixerStrip(ch) {
       el.append(warning);
       ch.fxWarning = warning;
     }
-    const stack = Object.assign(document.createElement("button"), { type: "button", className: "app-stack", hidden: true });
     const box = Object.assign(document.createElement("div"), { className: "app-chips", id: `apps-${ch.key}` });
     box.setAttribute("popover", "manual");
-    stack.setAttribute("aria-expanded", "false");
-    stack.setAttribute("aria-controls", box.id);
     box.setAttribute("role", "group");
-    stack.addEventListener("click", () => {
-      const open = !el.classList.contains("app-list-open");
-      closeAppLists(el);
-      el.classList.toggle("app-list-open", open);
-      el.classList.remove("apps-hover");
-      syncAppList(el, box, stack);
-    });
     el.addEventListener("pointerleave", () => {
       if (box.contains(document.activeElement)) return;
       el.classList.remove("apps-hover");
-      syncAppList(el, box, stack);
+      syncAppList(el, box);
     });
     el.addEventListener("pointerenter", (e) => {
-      if (e.pointerType === "touch" || e.buttons || stack.hidden || el.classList.contains("app-list-open")) return;
+      if (e.pointerType === "touch" || e.buttons || !box.childElementCount) return;
       closeAppLists(el);
       el.classList.add("apps-hover");
-      syncAppList(el, box, stack);
+      syncAppList(el, box);
     });
     box.addEventListener("focusout", (e) => {
-      if (el.matches(":hover") || box.contains(e.relatedTarget) || el.classList.contains("app-list-open")) return;
+      if (el.matches(":hover") || box.contains(e.relatedTarget)) return;
       el.classList.remove("apps-hover");
-      syncAppList(el, box, stack);
+      syncAppList(el, box);
     });
-    $(".head", el).append(stack);
     $(".head", el).after(box);
   }
   makeName($(".name", el), $(".name-edit", el), ch);
@@ -1338,7 +1325,7 @@ function reorderAnimated(kind, list) {
   }
 }
 function startReorder(e, ch) {
-  if (settings.lockArrangement || e.button !== 0 || e.target.closest(".name-edit, .app-stack")) return;
+  if (settings.lockArrangement || e.button !== 0 || e.target.closest(".name-edit")) return;
   const sx = e.clientX, sy = e.clientY;
   let dragging = false;
   const move = (ev) => {

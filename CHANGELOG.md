@@ -44,6 +44,7 @@ The first test version of 0.25. Voicemeeter's own equalizer is now in Sleekmeete
 - **In your Discord call** has a volume and mute for each person you're talking to.
 - **The apps tray shows where every app plays,** including the ones on the Windows default. Click an app to pick its channel instead of dragging it. Apps you gave a channel that aren't running are now behind **Saved**.
 - **Windows default** in **Apps** now names the channel it leads to.
+- **Hover over a channel** to see its apps. The small icon that kept the list open is gone.
 
 **Microphone**
 - **Your mic is gone:** a warning when your mic is unplugged or switches itself off, and a message when it's back.

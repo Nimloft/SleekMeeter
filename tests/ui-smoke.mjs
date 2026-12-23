@@ -252,6 +252,14 @@ try {
   await run(`[...trayChipMenu.querySelectorAll('.pick')].at(-1).click()`);
   await waitFor(`traySaved.hidden && !settings.appRoutes['notepad.exe']`, 'A saved app can go back to the Windows default');
 
+  // Pointing at a channel lists its apps, with no button for it, and leaving closes the list.
+  const appList = await run(`(() => {
+    const strip = virtualStrips()[1].mixerEl, box = $('.app-chips', strip), point = (type) => strip.dispatchEvent(new PointerEvent(type, { pointerType: 'mouse' }));
+    point('pointerenter'); const open = box.matches(':popover-open'), text = box.textContent;
+    point('pointerleave'); return { open, text, closed: !box.matches(':popover-open'), icon: !!document.querySelector('.app-stack') };
+  })()`);
+  assert(appList.open && appList.text.includes('Discord') && appList.closed && !appList.icon, 'Hovering a channel shows its apps');
+
   // Pointing at a send button shows its output, and leaves everything as it was.
   const hint = await run(`(async () => {
     const ch = virtualStrips()[1], btn = ch.toggles.find(t => t.param === 'A1').btn, bus = chans.find(c => c.kind === 'bus' && c.info.param === 'A1');

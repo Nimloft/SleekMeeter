@@ -1119,21 +1119,19 @@ function paintTray() {
   trayEmpty.hidden = list.length > 0;
 }
 
-// The glyph indicates a routed app list without putting a count on the strip.
-const APPS_GLYPH = `<svg viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M5 4V3a1 1 0 0 1 1-1h7a1 1 0 0 1 1 1v7a1 1 0 0 1-1 1h-1"/><rect x="2" y="5" width="8" height="9" rx="1.5"/></svg>`;
 function paintStripApps() {
   keepAppNames(trayRunning);
   if (drawerTab === "apps") paintDrawerApps();
   const routes = settings.appRoutes || {};
   const running = new Set(trayRunning.filter((a) => a.pids && a.pids.length).map((a) => a.exe));
   for (const ch of chans.filter((c) => c.kind === "strip")) {
-    const box = $(".app-chips", ch.mixerEl), stack = $(".app-stack", ch.mixerEl);
+    const box = $(".app-chips", ch.mixerEl);
     const mine = Object.keys(routes).filter((exe) => assignmentInput(exe, routes[exe]) === ch);
     const sig = JSON.stringify([displayName(ch), mine.map((exe) => [exe, running.has(exe), assignmentDeviceChanged(ch, routes[exe])])]);
     if (box.dataset.sig === sig) continue;
     box.dataset.sig = sig;
     const focusedExe = box.contains(document.activeElement) ? document.activeElement.dataset.exe : null;
-    box.textContent = ""; stack.textContent = "";
+    box.textContent = "";
     box.setAttribute("aria-label", `Apps on ${displayName(ch)}`);
     for (const exe of mine) {
       const b = document.createElement("div");
@@ -1152,17 +1150,11 @@ function paintStripApps() {
       remove.addEventListener("click", () => saveAssignment(exe, null));
       box.appendChild(b);
     }
-    stack.hidden = !mine.length;
-    stack.setAttribute("aria-label", mine.length === 1 ? `1 app on ${displayName(ch)}` : `${mine.length} apps on ${displayName(ch)}`);
-    stack.title = "Click to keep the app list open";
-    if (mine.length) stack.innerHTML = APPS_GLYPH;
-    else {
-      ch.mixerEl.classList.remove("app-list-open", "apps-hover");
-    }
-    syncAppList(ch.mixerEl, box, stack);
+    if (!mine.length) ch.mixerEl.classList.remove("apps-hover");
+    syncAppList(ch.mixerEl, box);
     if (focusedExe) {
       const next = [...box.querySelectorAll(".sa-remove")].find((b) => b.dataset.exe === focusedExe)
-        || $(".sa-remove", box) || (!stack.hidden ? stack : $(".chip", ch.mixerEl));
+        || $(".sa-remove", box) || $(".chip", ch.mixerEl);
       next.focus();
     }
   }
