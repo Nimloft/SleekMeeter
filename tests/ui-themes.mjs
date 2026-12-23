@@ -67,12 +67,31 @@ function scan(edges) {
       if (a.left < b.left - 3 || a.right > b.right + 3 || (!scrolls && (a.bottom > b.bottom + 3 || a.top < b.top - 3))) out.push('outside its ' + host.classList[0] + ': ' + label(e));
     }
   }
+  // A channel's icon has no text, so it's checked by itself: in the middle of its channel, and clear
+  // of the edge all the way round, rounded corners included.
+  for (const strip of [...document.querySelectorAll('.strip')].filter(vis)) {
+    const a = strip.getBoundingClientRect(), b = strip.querySelector('.head .chip').getBoundingClientRect();
+    // (In a window too short for it, the icon goes back beside the name.)
+    if (!document.body.classList.contains('short-2') && Math.abs((a.left + a.right) / 2 - (b.left + b.right) / 2) > 1.5) out.push('icon off centre: ' + label(strip.querySelector('.name')));
+    const s = getComputedStyle(strip);
+    for (const [corner, x, y] of [[s.borderTopLeftRadius, b.left - a.left, b.top - a.top], [s.borderTopRightRadius, a.right - b.right, b.top - a.top]]) {
+      const [rx, ry = rx] = corner.split(' ').map(parseFloat);
+      const inside = x >= 4 && y >= 4 && (x >= rx || y >= ry || ((rx - x) / rx) ** 2 + ((ry - y) / ry) ** 2 <= 1);
+      if (!inside) { out.push('icon over the edge: ' + label(strip.querySelector('.name'))); break; }
+    }
+  }
+  const tops = [...document.querySelectorAll('.desk .strips')].filter(vis).map((e) => e.getBoundingClientRect().top);
+  if (tops.length > 1 && Math.abs(tops[0] - tops[1]) > 0.6) out.push(`inputs and outputs start at different heights: ${tops.join(', ')}`);
+  const volumes = document.querySelector('#appsVolumes');
+  if (volumes && vis(volumes) && volumes.scrollWidth > volumes.clientWidth) out.push('the app volumes scroll sideways');
   const btns = [...document.querySelectorAll('button, select, .route, .tog')].filter(vis);
+  // The apps tray scrolls sideways: only the part of an app that shows can be under another button.
+  const seen = (e) => { const r = e.getBoundingClientRect(), t = e.closest('.tray-apps')?.getBoundingClientRect(); return t ? { left: Math.max(r.left, t.left), right: Math.min(r.right, t.right), top: r.top, bottom: r.bottom } : r; };
   const layer = (x) => x.closest('dialog, .menu, [popover]') || document.body;
   for (let i = 0; i < btns.length; i++) for (let j = i + 1; j < btns.length; j++) {
     const a = btns[i], b = btns[j];
     if (a.contains(b) || b.contains(a) || layer(a) !== layer(b)) continue;
-    const p = a.getBoundingClientRect(), q = b.getBoundingClientRect();
+    const p = seen(a), q = seen(b);
     const w = Math.min(p.right, q.right) - Math.max(p.left, q.left), h = Math.min(p.bottom, q.bottom) - Math.max(p.top, q.top);
     if (w > 3 && h > 3) {
       const top = document.elementFromPoint(Math.max(p.left, q.left) + w / 2, Math.max(p.top, q.top) + h / 2);
@@ -88,12 +107,17 @@ async function open(view) {
   const txt = (e) => (e.innerText || e.textContent || '').trim();
   const bar = (name) => [...document.querySelectorAll('.bar button')].find((b) => (b.getAttribute('aria-label') || b.title || txt(b)).startsWith(name));
   document.querySelectorAll('dialog[open]').forEach((d) => d.close());
+  if (trayChipMenu.matches(':popover-open')) trayChipMenu.hidePopover();
+  if (settings.appTray) { settings.appTray = false; applyTray(); }
   document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
   document.body.click();
   if (document.body.classList.contains('is-mini')) bar('Full mixer')?.click();
   await sleep(60);
   const section = async (name) => { bar('Settings')?.click(); await sleep(80); [...document.querySelectorAll('.settings-nav .btn')].find((b) => txt(b) === name)?.click(); };
+  const tray = async () => { settings.appTray = true; applyTray(); if (!settings.appRoutes?.['notepad.exe']) await saveAssignment('notepad.exe', virtualStrips()[0]); await pollTray(); };
   const views = {
+    tray: async () => { await tray(); document.querySelector('.app-chip[data-exe="spotify.exe"]').click(); },
+    saved: async () => { await tray(); document.querySelector('#traySaved').click(); },
     mixer: () => {}, mini: () => bar('Mini mode')?.click(), about: () => document.querySelector('button.brand')?.click(),
     more: () => bar('More actions')?.click(), apps: () => bar('App volumes')?.click(), mix: () => bar('Your mix')?.click(),
     outputs: () => bar('Switch between saved output')?.click(), scenes: () => bar('Scenes')?.click(), stream: () => bar('Stream')?.click(),
@@ -101,11 +125,14 @@ async function open(view) {
   };
   await views[view]();
   await sleep(120);
+  // Check what's drawn: channels are fitted to a new window or tray size just before the next frame,
+  // and headless Edge can go half a second without one after a change of theme.
+  await new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok)));
 }
 
 const SIZES = [
-  { w: 760, h: 520, views: ['mixer', 'mini', 'about', 'more', 'apps', 'mix', 'outputs', 'scenes', 'stream', 'appearance', 'mixing', 'controls', 'system'] },
-  { w: 1280, h: 800, views: ['mixer', 'mini', 'about', 'more', 'scenes', 'appearance'] },
+  { w: 760, h: 520, views: ['mixer', 'tray', 'saved', 'mini', 'about', 'more', 'apps', 'mix', 'outputs', 'scenes', 'stream', 'appearance', 'mixing', 'controls', 'system'] },
+  { w: 1280, h: 800, views: ['mixer', 'tray', 'mini', 'about', 'more', 'scenes', 'appearance'] },
 ];
 
 let socket;

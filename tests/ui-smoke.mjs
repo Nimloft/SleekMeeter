@@ -145,7 +145,7 @@ try {
   })()`);
   const discordRoute = `document.querySelector('#appVolList select[aria-label="Output for Discord"]')`;
   await waitFor(`[...(${discordRoute}?.options || [])].some(o => o.value === 'local-cable-a-16ch' && o.text === 'Music')`, 'Apps lists the named 16-channel cable');
-  assert.equal(await run(`${discordRoute}.selectedOptions[0].text`), 'Windows default');
+  await waitFor(`${discordRoute}.selectedOptions[0].text === 'Windows default (Desktop)'`, 'Apps says which channel the Windows default is');
   assert(await run(`[...${discordRoute}.options].some(o => o.text === 'Speakers (Realtek USB Audio)')`));
   await run(`${discordRoute}.value = 'local-cable-a-16ch'; ${discordRoute}.dispatchEvent(new Event('change'))`);
   await waitFor(`settings.appRoutes?.['discord.exe'] === 'local-cable-a-16ch' && !appAssignmentChanges.has('discord.exe')`, 'Choosing Music saves the Windows endpoint');
@@ -225,6 +225,46 @@ try {
   await run(`document.querySelector('#toast .toast-action').click()`);
   await sleep(150);
   assert.equal(await run(`settings.appRoutes['discord.exe'] === deviceForChannel(virtualStrips()[1]).id`), true);
+
+  // Every app in the tray says where it plays, and a click lists the channels it can go to.
+  const chipTo = (exe) => `document.querySelector('.app-chip[data-exe="${exe}"] .to')?.textContent`;
+  await waitFor(`${chipTo('spotify.exe')} === 'Default → Sounds'`, 'An app without a channel shows the Windows default');
+  assert.equal(await run(chipTo('discord.exe')), 'Discord');
+  await run(`document.querySelector('.app-chip[data-exe="spotify.exe"]').click()`);
+  const menu = await run(`({ title: $('h3', trayChipMenu).textContent, picks: [...trayChipMenu.querySelectorAll('.pick .t')].map(x => x.textContent), now: $('[aria-current] .t', trayChipMenu).textContent, focused: document.activeElement === $('[aria-current]', trayChipMenu) })`);
+  assert.equal(menu.title, 'Play Spotify through');
+  assert(menu.picks.includes('Sounds') && menu.picks.includes('Discord') && !menu.picks.includes('Mic'), 'Only channels that accept apps are listed');
+  assert.equal(menu.now, 'Windows default (Sounds)');
+  assert(menu.focused, 'The current choice has the keyboard');
+  await run(`[...trayChipMenu.querySelectorAll('.pick')].find(x => $('.t', x).textContent === 'Discord').click()`);
+  await waitFor(`${chipTo('spotify.exe')} === 'Discord' && !appAssignmentChanges.size`, 'Picking a channel moves the app');
+  assert.equal(await run(`settings.appRoutes['spotify.exe'] === deviceForChannel(virtualStrips()[1]).id && !trayChipMenu.matches(':popover-open')`), true);
+  await run(`document.querySelector('.app-chip[data-exe="spotify.exe"]').click(); [...trayChipMenu.querySelectorAll('.pick')].at(-1).click()`);
+  await waitFor(`${chipTo('spotify.exe')} === 'Default → Sounds' && !settings.appRoutes['spotify.exe']`, 'Windows default takes the channel off again');
+
+  // Apps with a channel that aren't running wait behind Saved.
+  await run(`saveAssignment('notepad.exe', virtualStrips()[1])`);
+  await waitFor(`!traySaved.hidden && traySaved.textContent === 'Saved (1)' && !document.querySelector('.app-chip[data-exe="notepad.exe"]')`, 'Apps that are not running are behind Saved');
+  await run(`traySaved.click()`);
+  assert.match(await run(`trayChipMenu.textContent`), /Saved apps, not running.*Notepad.*Discord/i);
+  await run(`$('.pick', trayChipMenu).click()`);
+  assert.match(await run(`$('h3', trayChipMenu).textContent`), /Play Notepad through/i);
+  await run(`[...trayChipMenu.querySelectorAll('.pick')].at(-1).click()`);
+  await waitFor(`traySaved.hidden && !settings.appRoutes['notepad.exe']`, 'A saved app can go back to the Windows default');
+
+  // Pointing at a send button shows its output, and leaves everything as it was.
+  const hint = await run(`(async () => {
+    const ch = virtualStrips()[1], btn = ch.toggles.find(t => t.param === 'A1').btn, bus = chans.find(c => c.kind === 'bus' && c.info.param === 'A1');
+    const title = btn.title;
+    btn.dispatchEvent(new PointerEvent('pointerenter', { pointerType: 'mouse' }));
+    await new Promise(ok => setTimeout(ok, 300));
+    const shown = [document.querySelector('.route-tip')?.textContent, displayName(ch) + ' → ' + displayName(bus), document.querySelectorAll('.route-target').length, bus.mixerEl.classList.contains('route-target')];
+    btn.dispatchEvent(new PointerEvent('pointerleave', { pointerType: 'mouse' }));
+    return { shown, clean: !document.querySelector('.route-tip, .route-target') && !document.body.classList.contains('route-hint') && btn.title === title && !!title };
+  })()`);
+  assert.equal(hint.shown[0], hint.shown[1]);
+  assert.deepEqual(hint.shown.slice(2), [1, true]);
+  assert(hint.clean, 'The send hint goes away');
 
   await run(`document.querySelector('.app-chip[data-exe="discord.exe"]').click(); document.querySelector('#trayCheckAudioRoute').click()`);
   await sleep(300);

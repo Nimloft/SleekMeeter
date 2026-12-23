@@ -2520,6 +2520,8 @@ body.dlg-open :not(dialog, dialog *), body.dlg-open :not(dialog, dialog *)::befo
 :root body[data-theme="snowfall"] .group { border-radius: 20px; }
 :root body[data-theme="snowfall"] .group-head h2 { color: var(--muted); font-size: 11px; font-weight: 800; letter-spacing: .14em; text-transform: uppercase; }
 :root body[data-theme="snowfall"] .linkish { color: #9fd0ff; }
+/* The apps tray lies over the snowy hills: dark enough to read on them. */
+:root body[data-theme="snowfall"] .app-tray { background: #15213df2; }
 :root body[data-theme="snowfall"] :is(.strip .name, .mini-name, .brand-name, .dlg-head h2) { font-family: var(--font); font-weight: 800; letter-spacing: 0; }
 :root body[data-theme="snowfall"] .strip .name { font-size: 15px; }
 :root body[data-theme="snowfall"] .strip .sub { color: var(--muted); }

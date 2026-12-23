@@ -42,6 +42,8 @@ The first test version of 0.25. Voicemeeter's own equalizer is now in Sleekmeete
 **Apps and Discord**
 - **Keep apps at a similar loudness** (**Apps → Volumes**) turns loud apps down so they match the others. Your own volume stays the limit, and comes back when you switch it off.
 - **In your Discord call** has a volume and mute for each person you're talking to.
+- **The apps tray shows where every app plays,** including the ones on the Windows default. Click an app to pick its channel instead of dragging it. Apps you gave a channel that aren't running are now behind **Saved**.
+- **Windows default** in **Apps** now names the channel it leads to.
 
 **Microphone**
 - **Your mic is gone:** a warning when your mic is unplugged or switches itself off, and a message when it's back.
@@ -71,11 +73,15 @@ The first test version of 0.25. Voicemeeter's own equalizer is now in Sleekmeete
 - **Keep the window in place** (**⋯** menu) stops the window from being dragged or resized, and puts it back if Windows moves it, such as when a monitor wakes up.
 - **What's new** has a tour that opens each new feature for you.
 - **High contrast:** Sleekmeeter now follows Windows' contrast themes.
+- **Channel icons sit above the names,** so they no longer crowd the rounded corners in some themes, and longer names fit.
+- **Point at a send button** (**A1**, **B2**…) to see which output it feeds.
 
 **Fixed**
 - In most themes, buttons that were on in windows and the channel drawer, such as an app's **Mute** in **Apps**, looked as if they were off.
 - Backups now include your scenes and soundboard sounds, not only your settings.
 - The tray menu is translated.
+- Inputs and outputs line up at the top in every theme.
+- **Apps → Volumes** no longer has a sideways scrollbar, and the apps tray's scrollbar follows the theme.
 - After typing a level and pressing **Enter**, the fader no longer keeps a red box around it. The focus outline now only shows while you use the keyboard.
 - The open tab is highlighted again in a channel's settings, Apps and VBAN. In 15 of the 21 themes you couldn't tell which tab was open.
 - **Translations:** messages made of several sentences, such as Driver check's results, no longer stay partly in English. Icon and colour names, Performance, OBS audio tracks and many tooltips are translated too.

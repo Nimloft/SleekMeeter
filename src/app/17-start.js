@@ -141,8 +141,8 @@ function applyTheme() {
   fillThemeFx(document.body.dataset.theme);
   // Fonts and spacing change with the theme, so strips must be re-sized to their names.
   lastSizes = "";
-  requestAnimationFrame(() => sizeToNames());
-  document.fonts.ready.then(() => requestAnimationFrame(fitNames));
+  requestAnimationFrame(() => { sizeToNames(); fitStrips(); });
+  document.fonts.ready.then(() => requestAnimationFrame(() => { fitNames(); fitStrips(); }));
 }
 function renderThemes() {
   $("#themeMotion").value = themeMotion();

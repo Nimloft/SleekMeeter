@@ -134,6 +134,8 @@ Open **Settings** with the gear button. Type in **Search settings…** to search
 
 Each channel has its own settings: click its icon.
 
+Point at one of an input's send buttons (**A1**, **B2**…) to see which output it feeds: that output is outlined in the mixer, and its name shows under the button.
+
 | Channel tab | What's there |
 | --- | --- |
 | **Routing** | Device, **Send to**, **Mute button destination**, **Private monitoring** (cue in headphones), Potato **Level on each output**; on outputs, **Inputs sent to this output**, **Bus mode** and output fallbacks |
@@ -413,7 +415,7 @@ In **Settings → Controls & remote → Shortcuts**, set an action to **Push to 
 
 ### Apps tray: drag an app onto a channel
 
-Select **Apps → Volumes → Show apps tray** to open the tray along the bottom. Drag an app chip onto a channel to play that app through its fader. A small stack icon marks routed apps. Hover over the input to see its apps, or click the icon to keep the list open. The channel’s **Apps** tab also lists its assignments. Use **×** in the popover, **Remove** in the drawer, or drag the chip back to the tray to restore the Windows default. **Volumes…** on the tray reopens the Apps workspace. Apps show their own icon here and in the **Apps** window. Sleekmeeter keeps an app's icon (in the `icons` folder next to your settings) once it has seen it running, and many installed programs, like VLC, have theirs before they run. A Store app such as Photos shows a coloured letter until it has run once.
+Select **Apps → Volumes → Show apps tray** to open the tray along the bottom. Drag an app chip onto a channel to play that app through its fader, or click the chip and pick the channel. Each chip says where its app plays: the channel you gave it, or **Default →** and the channel Windows' default output leads to. Apps you gave a channel that aren't running wait behind **Saved**, where you can move them too. A small stack icon marks routed apps. Hover over the input to see its apps, or click the icon to keep the list open. The channel’s **Apps** tab also lists its assignments. Use **×** in the popover, **Remove** in the drawer, drag the chip back to the tray, or pick **Windows default** in the chip's menu to restore the Windows default. **Volumes…** on the tray reopens the Apps workspace. Apps show their own icon here and in the **Apps** window. Sleekmeeter keeps an app's icon (in the `icons` folder next to your settings) once it has seen it running, and many installed programs, like VLC, have theirs before they run. A Store app such as Photos shows a coloured letter until it has run once.
 
 Which channels accept apps: Voicemeeter's own virtual inputs (VAIO, AUX and, on Potato, VAIO3), and any hardware input that listens to a virtual cable such as VB-Cable. For a cable channel Sleekmeeter sends the app to the other end of that cable (CABLE-A Input for a channel listening to CABLE-A Output). You hear it the usual way: with the channel's A1 (or A2…) button on. Channels with a real microphone or other hardware, and outputs, can't take apps.
 

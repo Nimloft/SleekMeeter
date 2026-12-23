@@ -412,7 +412,9 @@ window.addEventListener("resize", () => {
 function paintAllFxTags() {
   let any = false;
   for (const ch of chans) if (paintFxTags(ch)) any = true;
+  if (document.body.classList.contains("has-fx-tags") === any) return;
   document.body.classList.toggle("has-fx-tags", any);
+  fitStripsSoon();
 }
 
 function paintLook(ch) {
@@ -726,6 +728,48 @@ function makeToggle(btn, ch, param) {
     btn.addEventListener("contextmenu", (e) => { e.preventDefault(); openMuteMenu(ch, btn, e); });
   }
 }
+
+/* ---------- pointing at a send button shows the output it feeds ---------- */
+let routeHintTimer = 0, routeHintFor = null;
+function hideRouteHint() {
+  clearTimeout(routeHintTimer);
+  if (!routeHintFor) return;
+  if (!routeHintFor.btn.title && routeHintFor.title) routeHintFor.btn.title = routeHintFor.title;
+  routeHintFor.tip.remove();
+  routeHintFor.bus.mixerEl.classList.remove("route-target");
+  document.body.classList.remove("route-hint");
+  routeHintFor = null;
+}
+function showRouteHint(btn, ch, param, pointed) {
+  hideRouteHint();
+  const bus = chans.find((c) => c.kind === "bus" && c.info.param === param);
+  if (!bus || !btn.isConnected) return;
+  const tip = Object.assign(document.createElement("div"), { className: "route-tip", textContent: `${displayName(ch)} → ${displayName(bus)}` });
+  tip.setAttribute("aria-hidden", "true"); // the button's title already says it to a screen reader
+  routeHintFor = { btn, bus, tip, title: btn.title };
+  if (pointed) btn.removeAttribute("title"); // Windows' own tooltip would say the same on top of it
+  document.body.append(tip);
+  const at = btn.getBoundingClientRect();
+  tip.style.left = `${Math.max(8, Math.min(at.left + at.width / 2 - tip.offsetWidth / 2, innerWidth - tip.offsetWidth - 8))}px`;
+  tip.style.top = `${at.bottom + 7}px`;
+  if (!bus.mixerEl.hidden) {
+    bus.mixerEl.classList.add("route-target");
+    document.body.classList.add("route-hint");
+  }
+}
+function hintRoute(btn, ch, param) {
+  btn.addEventListener("pointerenter", (e) => {
+    if (e.pointerType === "touch" || e.buttons) return;
+    clearTimeout(routeHintTimer);
+    // A short wait, so crossing the buttons on the way elsewhere doesn't flicker.
+    routeHintTimer = setTimeout(() => showRouteHint(btn, ch, param, true), routeHintFor ? 0 : 200);
+  });
+  btn.addEventListener("pointerleave", hideRouteHint);
+  btn.addEventListener("focus", () => { if (btn.matches(":focus-visible")) showRouteHint(btn, ch, param); });
+  btn.addEventListener("blur", hideRouteHint);
+}
+window.addEventListener("blur", hideRouteHint);
+document.addEventListener("scroll", hideRouteHint, true);
 
 /* ---------- muting an input on some outputs only (right-click Mute) ---------- */
 // Sleekmeeter turns the input's send to those outputs off and remembers which ones it turned off,
@@ -1068,6 +1112,7 @@ function buildMixerStrip(ch) {
       b.title = `Send to ${bus.id}`;
       routes.appendChild(b);
       makeToggle(b, ch, bus.param);
+      hintRoute(b, ch, bus.param);
     }
     const expand = Object.assign(document.createElement("button"), { type: "button", className: "btn route-expand", textContent: "All routes" });
     expand.setAttribute("aria-controls", routes.id);
@@ -1338,6 +1383,36 @@ function startReorder(e, ch) {
 }
 
 /* ---------- visibility (hidden strips) ---------- */
+/* ---------- short windows: channels save space rather than spill over ---------- */
+const SHORT_STEPS = ["short-1", "short-2", "short-3"];
+function stripsSpill() {
+  return chans.some(({ mixerEl: el }) => {
+    if (!el.offsetHeight) return false;
+    const floor = el.getBoundingClientRect().bottom - 4;
+    return [...el.querySelectorAll("button")].some((b) => b.offsetHeight && b.getBoundingClientRect().bottom > floor && getComputedStyle(b).visibility !== "hidden");
+  });
+}
+function fitStrips() {
+  if (SIDE || settings.mini || !chans.length || !$("#inputs").offsetHeight) return;
+  const was = SHORT_STEPS.filter((c) => document.body.classList.contains(c)).length;
+  document.body.classList.remove(...SHORT_STEPS);
+  let now = 0;
+  while (now < SHORT_STEPS.length && stripsSpill()) document.body.classList.add(SHORT_STEPS[now++]);
+  if (now !== was) fitNames();
+}
+let stripsFitQueued = false;
+function fitStripsSoon() {
+  if (stripsFitQueued) return;
+  stripsFitQueued = true;
+  requestAnimationFrame(() => { stripsFitQueued = false; fitStrips(); });
+}
+{
+  // Straight away: this runs before the new size is drawn, so nothing is seen spilling over.
+  const size = new ResizeObserver(fitStrips);
+  size.observe($("#inputs")); size.observe($("#outputs"));
+}
+document.fonts?.ready.then(fitStripsSoon);
+
 function applyVisibility() {
   applyOrder();
   const hiddenCount = { strip: 0, bus: 0 };
@@ -1348,7 +1423,9 @@ function applyVisibility() {
     ch.mixerEl.classList.toggle("is-hidden", h);
     ch.miniEl.hidden = h || (PANEL && !look(ch).panel);
   }
+  document.body.classList.toggle("no-subs", !chans.some((ch) => !ch.mixerEl.hidden && (!look(ch).hideSub || look(ch).hidden)));
   requestAnimationFrame(fitNames);
+  fitStripsSoon();
   document.querySelectorAll("[data-reveal]").forEach((b) => {
     const k = b.dataset.reveal, n = hiddenCount[k];
     b.hidden = n === 0;

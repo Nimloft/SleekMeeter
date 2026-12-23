@@ -3632,4 +3632,10 @@ SleekI18n.add("pt-BR", "Português (Brasil)", {
   "Fades your sound out and pauses the music when you've dozed off.": "Abaixa o som aos poucos e pausa a música quando você pega no sono.",
   "Length": "Duração",
   "Stop all": "Parar tudo",
+  "Default → {1}": "Padrão → {1}",
+  "Windows default ({1})": "Padrão do Windows ({1})",
+  "Play {1} through": "Tocar {1} por",
+  "Saved ({1})": "Salvos ({1})",
+  "Saved apps, not running": "Apps salvos, fechados",
+  "Apps with a saved channel that aren’t running": "Apps com um canal salvo que não estão abertos",
 });

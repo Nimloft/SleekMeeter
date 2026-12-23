@@ -3632,4 +3632,10 @@ SleekI18n.add("ja", "日本語", {
   "Fades your sound out and pauses the music when you've dozed off.": "眠ってしまっても、音をフェードアウトして音楽を止めます。",
   "Length": "長さ",
   "Stop all": "すべて停止",
+  "Default → {1}": "既定 → {1}",
+  "Windows default ({1})": "Windows の既定（{1}）",
+  "Play {1} through": "{1} の再生先",
+  "Saved ({1})": "保存済み（{1}）",
+  "Saved apps, not running": "保存済みのアプリ（起動していません）",
+  "Apps with a saved channel that aren’t running": "チャンネルを保存済みで、起動していないアプリ",
 });

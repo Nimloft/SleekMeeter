@@ -9,12 +9,24 @@ export async function open(view) {
   document.querySelectorAll('dialog[open]').forEach((d) => d.close());
   document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
   document.body.click();
+  if (trayChipMenu.matches(':popover-open')) trayChipMenu.hidePopover();
+  if (settings.appTray) { settings.appTray = false; applyTray(); }
   if (document.body.classList.contains('is-mini')) bar('Full mixer')?.click();
   await sleep(60);
   const within = (p, ms = 900) => Promise.race([Promise.resolve().then(p).catch(() => {}), sleep(ms)]);
   const [kind, arg] = view.split(':');
   if (kind === 'mixer') return 'body';
   if (kind === 'mini') { bar('Mini mode')?.click(); await sleep(150); return 'body'; }
+  // The apps tray, with an app's channels or the saved apps open over it.
+  if (kind === 'tray') {
+    settings.appTray = true; applyTray();
+    if (!settings.appRoutes?.['notepad.exe']) await saveAssignment('notepad.exe', virtualStrips()[0]);
+    await pollTray(); await sleep(150);
+    if (arg === 'apps') return '#appTray';
+    (arg === 'saved' ? traySaved : document.querySelector('.app-chip[data-exe="spotify.exe"]')).click();
+    await sleep(100);
+    return '#trayChipMenu';
+  }
   if (kind === 'menu') {
     const go = { about: () => document.querySelector('button.brand').click(), more: () => bar('More actions')?.click(), apps: () => bar('App volumes')?.click(), outputs: () => bar('Switch between saved output')?.click(), scenes: () => bar('Scenes')?.click(), stream: () => bar('Stream')?.click() };
     go[arg](); await sleep(150);
@@ -57,5 +69,5 @@ export async function open(view) {
 export async function allViews(run) {
   const sections = await run(`[...document.querySelectorAll('.settings-nav .btn')].map(b => b.textContent.trim())`);
   const dialogs = await run(`[...document.querySelectorAll('dialog')].map(d => d.id).filter(id => id && id !== 'settingsDlg')`);
-  return { sections, dialogs, views: ['mixer', 'mini', ...['about', 'more', 'apps', 'outputs', 'scenes', 'stream'].map((m) => 'menu:' + m), ...sections.map((s) => 'settings:' + s), ...dialogs.map((d) => 'dialog:' + d)] };
+  return { sections, dialogs, views: ['mixer', 'mini', 'tray:apps', 'tray:app', 'tray:saved', ...['about', 'more', 'apps', 'outputs', 'scenes', 'stream'].map((m) => 'menu:' + m), ...sections.map((s) => 'settings:' + s), ...dialogs.map((d) => 'dialog:' + d)] };
 }

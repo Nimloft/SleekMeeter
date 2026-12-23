@@ -54,6 +54,15 @@ function sendAppVolume(exe, v) {
   setTimeout(() => { const val = appPending.get(exe); appPending.delete(exe); sendApp(exe, val, null); }, 60);
 }
 let routeDevices = [];
+// The device Windows plays apps on when nothing else is chosen for them.
+let windowsDefault = "";
+async function readWindowsDefault() {
+  const ids = await engine.appRouteDefaults().catch(() => null);
+  const id = ids?.[0] || "";
+  if (samePlaybackDevice(id, windowsDefault)) return;
+  windowsDefault = id;
+  refreshAppRouteOptions();
+}
 let routeTraceGeneration = 0, routeInspectTarget = "";
 function syncRouteInspector(apps) {
   const select = $("#routeInspectApp");
@@ -191,7 +200,8 @@ function appRouteOptions() {
     const device = deviceForChannel(input);
     if (device && !labels.has(device.id)) labels.set(device.id, displayName(input));
   }
-  return [{ id: "", label: "Windows default", name: "" },
+  const usual = windowsDefault ? playbackShortName(windowsDefault) : "";
+  return [{ id: "", label: usual ? `Windows default (${usual})` : "Windows default", name: "" },
     ...routeDevices.map(({ id, name }) => ({ id, name, label: labels.get(id) || name }))];
 }
 function fillRoute(row, choices = appRouteOptions()) {
@@ -343,6 +353,7 @@ function openAppVolumes(tab = "volumes", destination = "", inspectExe = "") {
     rememberAssignmentInputs();
     refreshAppRouteOptions();
     paintAppAssignments();
+    return readWindowsDefault();
   }).catch(() => {});
   clearInterval(appsTimer);
   appsTimer = setInterval(() => refreshApps(false), 1000);
@@ -413,6 +424,9 @@ function channelForDevice(id) {
 const displayNameSafe = (ch) => ch ? displayName(ch) : "";
 const playbackName = (id) => displayNameSafe(channelForDevice(id)) ||
   routeDevices.find((d) => samePlaybackDevice(d.id, id))?.name || "an unavailable device";
+// The channel a device plays into, or the device without its driver's name: "Speakers".
+const playbackShortName = (id) => displayNameSafe(channelForDevice(id)) ||
+  (routeDevices.find((d) => samePlaybackDevice(d.id, id))?.name || "").replace(/\s*\([^()]*\)\s*$/, "");
 function playbackRouteName(id, input = channelForDevice(id)) {
   const device = routeDevices.find((d) => samePlaybackDevice(d.id, id));
   return input && device ? `${displayName(input)} · ${device.name}` : displayNameSafe(input) || playbackName(id);
@@ -987,19 +1001,78 @@ function inspectAppRoute(exe) {
   openAppVolumes("flow", "", exe);
   $("#routeInspectApp").focus();
 }
-function openAppChipMenu(chip, exe) {
-  const rect = chip.getBoundingClientRect();
-  const check = $("#trayCheckAudioRoute");
-  check.onclick = () => inspectAppRoute(exe);
+function showTrayMenu(anchor, title, items) {
+  const rect = anchor.getBoundingClientRect();
+  trayChipMenu.replaceChildren(...(title ? [Object.assign(document.createElement("h3"), { textContent: title })] : []), ...items);
   if (!trayChipMenu.matches(":popover-open")) trayChipMenu.showPopover();
+  trayChipMenu.scrollTop = 0;
   trayChipMenu.style.left = `${Math.max(8, Math.min(rect.left, window.innerWidth - trayChipMenu.offsetWidth - 8))}px`;
   trayChipMenu.style.top = `${Math.max(8, rect.top - trayChipMenu.offsetHeight - 6)}px`;
-  check.focus();
+  ($("[aria-current]", trayChipMenu) || $("button", trayChipMenu))?.focus();
 }
-function chipFor(a, routedCh) {
+function trayMenuItem(label, color, end, run) {
+  const b = Object.assign(document.createElement("button"), { type: "button", className: "pick" });
+  b.innerHTML = `<span class="dot" aria-hidden="true"></span><span class="t"></span>`;
+  if (color) b.dataset.color = color;
+  $(".t", b).textContent = label;
+  if (end) b.append(Object.assign(document.createElement("span"), { className: "end", textContent: end }));
+  b.addEventListener("click", run);
+  return b;
+}
+// A click on an app: the channels it can play through, the same ones it can be dragged onto.
+function openAppChipMenu(anchor, a) {
+  const items = [], saved = settings.appRoutes?.[a.exe] || "";
+  if (a.exe !== "system sounds") {
+    const current = saved && assignmentInput(a.exe, saved);
+    const pick = (ch, label, color) => {
+      const on = ch ? ch === current : !saved;
+      const item = trayMenuItem(label, color, on ? "✓" : "", async () => {
+        trayChipMenu.hidePopover();
+        // Choosing the channel it's on already still helps when that channel's device has changed.
+        if (!on || (ch && assignmentDeviceChanged(ch, saved))) await dropAppAssignment(a, ch);
+        // The tray was painted again: keep the keyboard where it was.
+        if (document.activeElement === document.body) (trayAppsEl.querySelector(`[data-exe="${CSS.escape(a.exe)}"]`) || traySaved).focus();
+      });
+      if (on) item.setAttribute("aria-current", "true");
+      return item;
+    };
+    for (const ch of strips()) {
+      if (ch !== current && (look(ch).hidden || !deviceForChannel(ch))) continue;
+      items.push(pick(ch, displayName(ch), look(ch).color));
+    }
+    if (items.length) items.push(document.createElement("hr"));
+    items.push(pick(null, appRouteOptions()[0].label), document.createElement("hr"));
+  }
+  const check = Object.assign(document.createElement("button"), { type: "button", id: "trayCheckAudioRoute", textContent: "Check audio route" });
+  check.addEventListener("click", () => inspectAppRoute(a.exe));
+  showTrayMenu(anchor, items.length ? `Play ${a.name} through` : "", [...items, check]);
+}
+// Apps with a saved channel that aren't running wait behind one button, so the tray keeps to
+// what can be heard now.
+const traySaved = $("#traySaved");
+let traySavedApps = [];
+traySaved.addEventListener("click", () => {
+  if (!traySavedApps.length) return;
+  showTrayMenu(traySaved, "Saved apps, not running", traySavedApps.map((a) => {
+    const ch = assignmentInput(a.exe, settings.appRoutes?.[a.exe]);
+    return trayMenuItem(a.name, ch && look(ch).color, trayDestination(a).name, () => openAppChipMenu(traySaved, a));
+  }));
+});
+// Where an app plays, for its label: the channel it was given, else where Windows has it.
+function trayDestination(a) {
+  const id = settings.appRoutes?.[a.exe];
+  if (id) {
+    const ch = assignmentInput(a.exe, id);
+    return { name: ch ? displayName(ch) : playbackName(id), chosen: true, changed: assignmentDeviceChanged(ch, id) };
+  }
+  // An app can also pick a device itself: only the default device is called that.
+  const heard = playbackEndpoints(a), at = heard.find((ep) => !samePlaybackDevice(ep, windowsDefault)) || windowsDefault;
+  return { name: at ? playbackShortName(at) : "", usual: samePlaybackDevice(at, windowsDefault) };
+}
+function chipFor(a) {
   const b = document.createElement("button");
   b.type = "button";
-  b.className = "app-chip" + (a.active ? " on" : "") + (a.pids && a.pids.length ? "" : " idle") + (a.exe === "system sounds" ? " fixed" : "");
+  b.className = "app-chip" + (a.active ? " on" : "") + (a.exe === "system sounds" ? " fixed" : a.pids && a.pids.length ? "" : " idle");
   b.dataset.exe = a.exe;
   b.style.setProperty("--hue", hueOf(a.exe));
   b.title = a.exe === "system sounds" ? "Windows system sounds can't be moved" : `${a.name}: drag onto a channel or open actions`;
@@ -1008,23 +1081,24 @@ function chipFor(a, routedCh) {
   av.dataset.exe = a.exe; av.dataset.name = a.name;
   fillAvatar(av, a.exe, a.name);
   $(".nm", b).textContent = a.name;
-  if (routedCh) {
-    const changed = assignmentDeviceChanged(routedCh, settings.appRoutes?.[a.exe]);
+  const to = trayDestination(a);
+  if (to.name) {
     const t = document.createElement("span");
-    t.className = "to";
-    t.textContent = displayName(routedCh) + (changed ? " · Device changed" : "");
+    t.className = "to" + (to.chosen ? "" : " plain");
+    t.textContent = to.usual ? `Default → ${to.name}` : to.name + (to.changed ? " · Device changed" : "");
     b.appendChild(t);
   }
   b.setAttribute("aria-controls", trayChipMenu.id);
-  b.addEventListener("click", () => openAppChipMenu(b, a.exe));
-  b.addEventListener("contextmenu", (e) => { e.preventDefault(); openAppChipMenu(b, a.exe); });
+  b.addEventListener("click", () => { if (!dragJustEnded) openAppChipMenu(b, a); });
+  b.addEventListener("contextmenu", (e) => { e.preventDefault(); openAppChipMenu(b, a); });
   if (a.exe !== "system sounds") b.addEventListener("pointerdown", (e) => startAppDrag(e, a, b));
   return b;
 }
 
 function trayModel() {
+  keepAppNames(trayRunning);
   const routes = settings.appRoutes || {};
-  const list = trayRunning.map((a) => ({ exe: a.exe, name: a.name, pids: a.pids || [], active: !!a.active }));
+  const list = trayRunning.map((a) => ({ exe: a.exe, name: a.name, pids: a.pids || [], active: !!a.active, endpoints: a.endpoints, activeEndpoints: a.activeEndpoints }));
   // Remembered routes whose program isn't making sound right now.
   for (const exe of Object.keys(routes)) if (!list.some((a) => a.exe === exe)) list.push({ exe, name: exeName(exe), pids: [], active: false });
   return list;
@@ -1032,23 +1106,23 @@ function trayModel() {
 let lastTraySig = "";
 function paintTray() {
   if (!settings.appTray) return;
-  const list = trayModel();
-  const routes = settings.appRoutes || {};
-  const input = (a) => assignmentInput(a.exe, routes[a.exe]);
-  const sig = JSON.stringify(list.map((a) => {
-    const ch = input(a);
-    return [a.exe, a.active, a.pids.length, displayNameSafe(ch), assignmentDeviceChanged(ch, routes[a.exe])];
-  }));
+  const all = trayModel(), waiting = (a) => !a.pids.length && a.exe !== "system sounds";
+  const list = all.filter((a) => !waiting(a));
+  traySavedApps = all.filter(waiting);
+  const sig = JSON.stringify([list.map((a) => [a.exe, a.active, a.pids.length, trayDestination(a)]), traySavedApps.length]);
   if (sig === lastTraySig) return;
   lastTraySig = sig;
   trayAppsEl.textContent = "";
-  for (const a of list) trayAppsEl.appendChild(chipFor(a, input(a)));
+  for (const a of list) trayAppsEl.appendChild(chipFor(a));
+  traySaved.hidden = !traySavedApps.length;
+  traySaved.textContent = `Saved (${traySavedApps.length})`;
   trayEmpty.hidden = list.length > 0;
 }
 
 // The glyph indicates a routed app list without putting a count on the strip.
 const APPS_GLYPH = `<svg viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M5 4V3a1 1 0 0 1 1-1h7a1 1 0 0 1 1 1v7a1 1 0 0 1-1 1h-1"/><rect x="2" y="5" width="8" height="9" rx="1.5"/></svg>`;
 function paintStripApps() {
+  keepAppNames(trayRunning);
   if (drawerTab === "apps") paintDrawerApps();
   const routes = settings.appRoutes || {};
   const running = new Set(trayRunning.filter((a) => a.pids && a.pids.length).map((a) => a.exe));
@@ -1127,6 +1201,8 @@ function paintDrawerApps() {
 }
 
 // Drag with the pointer (works the same in every theme, and doesn't depend on the webview's file-drop handling).
+// Letting go over the chip it started on would also count as a click on it.
+let dragJustEnded = false;
 function startAppDrag(e, a, chipEl) {
   if (e.button !== 0) return;
   const sx = e.clientX, sy = e.clientY;
@@ -1167,7 +1243,11 @@ function startAppDrag(e, a, chipEl) {
     window.removeEventListener("pointercancel", end);
     window.removeEventListener("keydown", esc);
     document.body.classList.remove("app-dragging");
-    if (ghost) ghost.remove();
+    if (ghost) {
+      ghost.remove();
+      dragJustEnded = true;
+      setTimeout(() => { dragJustEnded = false; }, 0);
+    }
     const target = move.target;
     clear();
     if (!ghost || ev.type === "pointercancel") return;
@@ -1191,6 +1271,7 @@ async function pollTray(fresh = true) {
   try {
     if (!routeDevices.length || trayPolls++ % 20 === 0) routeDevices = (await engine.appRouteDevices().catch(() => routeDevices)) || routeDevices;
     rememberAssignmentInputs();
+    await readWindowsDefault();
     trayRunning = await readAppSessions(fresh);
     retryAppIcons(trayRunning.filter((a) => a.pids?.length).map((a) => a.exe));
     paintStripApps();
