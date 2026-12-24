@@ -502,8 +502,8 @@ fn voice_bands(samples: &[f32], rate: u32) -> (Vec<f32>, f32) {
         .map(|i| 0.5 - 0.5 * (2.0 * std::f32::consts::PI * i as f32 / N as f32).cos())
         .collect();
     let level = |c: &[f32]| db(c.iter().map(|x| x * x).sum::<f32>() / c.len() as f32);
-    let blocks: Vec<&[f32]> = samples.chunks_exact(N).collect();
-    let levels: Vec<f32> = blocks.iter().map(|b| level(b)).collect();
+    let blocks: Vec<&[f32; N]> = samples.as_chunks::<N>().0.iter().collect();
+    let levels: Vec<f32> = blocks.iter().map(|b| level(&b[..])).collect();
     let limit = (percentile(&levels, 0.95) - 20.0).max(-65.0);
     let mut power = vec![0f32; SPEECH.len()];
     let mut used = 0;

@@ -577,7 +577,8 @@ fn closest(name: &str, local: &[String]) -> String {
         .unwrap_or_default()
 }
 
-fn local_devices(app: &AppHandle) -> (Vec<(String, String)>, Vec<(String, String)>) {
+type Devices = Vec<(String, String)>;
+fn local_devices(app: &AppHandle) -> (Devices, Devices) {
     let vm = app.state::<Vm>();
     let all = vm.api.as_ref().map(|a| a.devices()).unwrap_or(Value::Null);
     let list = |k: &str| {

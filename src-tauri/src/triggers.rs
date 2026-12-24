@@ -211,7 +211,7 @@ pub fn any(rules: &[Value], when: &str) -> bool {
 
 /// Which of the rules that are on now is in charge: the highest priority, then the one that
 /// started last. `active` is in the order they started.
-pub fn top<'a>(active: &'a [String], priority: impl Fn(&str) -> i64) -> Option<&'a String> {
+pub fn top(active: &[String], priority: impl Fn(&str) -> i64) -> Option<&String> {
     // max_by_key keeps the last of equals.
     active.iter().max_by_key(|k| priority(k))
 }
