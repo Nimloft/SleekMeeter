@@ -103,8 +103,18 @@ try {
   assert.deepEqual(await run(`engine.getFloats(['Bus[0].EQ.channel[3].cell[2].gain'])`), [0]);
   await run(`(() => { const s = document.querySelector('#eqPreset'); s.value = 'mine:Test'; s.dispatchEvent(new Event('change')); return eqFlush(); })()`);
   assert.deepEqual(await run(`engine.getFloats(['Bus[0].EQ.channel[3].cell[2].gain', 'Bus[0].EQ.on'])`), [6, 1]);
-  const parsed = await run(`eqParse('Preamp: -6.2 dB\\nFilter 1: ON PK Fc 105 Hz Gain -5.4 dB Q 0.70\\nFilter 2: OFF PK Fc 50 Hz Gain 3 dB Q 1\\nFilter 3: ON LSC Fc 1.5 kHz Gain 14 dB Q 1.1\\nFilter 4: ON XX Fc 10 Hz')`);
-  assert.deepEqual([parsed.trim, parsed.raised, parsed.cut, parsed.skipped, parsed.bands.map(b => [b.type, b.f, b.gain, b.q])], [-6.2, 1, 1, 1, [[0, 105, -5.4, 1], [5, 1500, 12, 1.1]]]);
+  const parsed = await run(`eqParse('Preamp: -6.2 dB\\nFilter 1: ON PK Fc 105 Hz Gain -5.4 dB Q 0.30\\nFilter 2: OFF PK Fc 50 Hz Gain 3 dB Q 1\\nFilter 3: ON LSC Fc 1.5 kHz Gain 14 dB Q 1.1\\nFilter 4: ON XX Fc 10 Hz')`);
+  assert.deepEqual([parsed.trim, parsed.raised, parsed.cut, parsed.skipped, parsed.bands.map(b => [b.type, b.f, b.gain, b.q])], [-6.2, 1, 1, 1, [[0, 105, -5.4, 1], [5, 1500, 12, 1]]]);
+  // Bands sound as measured on a real Voicemeeter Potato 3.1.3.4, in dB at 250, 500, 707, 1000, 2000 and
+  // 4000 Hz: wider than their Q says. Other equalizers' filters keep their shape on the way in and out.
+  const measured = [[0, 12, 1, [6.3, 10.2, 11.5, 12, 10.2, 6.1]], [0, 6, 1, [2.2, 4.6, 5.6, 6, 4.6, 2]], [0, -12, 4, [-1, -3.9, -7.7, -12, -3.9, -1.1]], [0, -6, 8, [-0.1, -0.3, -1.2, -6, -0.4, -0.1]],
+    [1, 0, 2, [-0.3, -1.6, -4.7, null, -1.6, -0.6]], [2, 0, 1, [-6.6, -1.9, -0.5, 0, -2, -6.7]], [2, 0, 4, [-17.6, -10, -4.8, 0, -10.1, -17.9]],
+    [5, 12, 1, [11.9, 11.1, 9.3, 6, 0.9, -0.2]], [5, 12, 4, [11.9, 11.1, 9.3, 6, 0.9, -0.2]], [6, -12, 2, [-0.1, -0.9, -2.7, -6, -11.1, -12.2]]];
+  const worst = await run(`Math.max(...${JSON.stringify(measured)}.flatMap(([type, gain, q, db]) => [250, 500, 707, 1000, 2000, 4000].map((hz, i) => db[i] === null ? 0 : Math.abs(eqBandDb({ on: true, type, f: 1000, gain, q }, hz) - db[i]))))`);
+  assert.ok(worst < 0.6, `The curve is what Voicemeeter plays (${worst} dB off)`);
+  const same = await run(`(() => { const text = 'Filter 1: ON PK Fc 1000 Hz Gain -6.0 dB Q 1.40\\nFilter 2: ON LSC Fc 105 Hz Gain 5.0 dB Q 0.71'; const b = eqParse(text).bands; return [eqExport(b, 0), eqBandDb(b[0], 2000), eqBandDb({ on: true, type: 0, f: 1000, gain: -6, q: 1 }, 2000, 1.4)]; })()`);
+  assert.equal(same[0], 'Preamp: 0.0 dB\nFilter 1: ON PK Fc 1000 Hz Gain -6.0 dB Q 1.40\nFilter 2: ON LSC Fc 105 Hz Gain 5.0 dB Q 0.71');
+  assert.ok(Math.abs(same[1] - same[2]) < 0.05, `${same}`);
   await run(`eqDlg.close()`);
 
   // Voice and effects.

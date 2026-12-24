@@ -12,15 +12,22 @@ const EQ_LIMITS = { f: [20, 20000], gain: [-12, 12], q: [1, 100], trim: [-24, 24
 const EQ_FLAT_HZ = [50, 200, 800, 2000, 8000, 12000]; // where Voicemeeter starts its bands
 const eqClamp = (key, v) => Math.min(EQ_LIMITS[key][1], Math.max(EQ_LIMITS[key][0], v));
 const eqHasGain = (type) => type === EQ_PEAK || type === EQ_LOWSHELF || type === EQ_HIGHSHELF;
-// Voicemeeter's low and high pass are fixed 12 dB per octave slopes: Q does nothing on them.
-const eqHasQ = (type) => type !== EQ_LOWPASS && type !== EQ_HIGHPASS;
+// Voicemeeter's shelves, low pass and high pass have one fixed shape: Q does nothing on them.
+const eqHasQ = (type) => type === EQ_PEAK || type === EQ_NOTCH || type === EQ_BANDPASS;
+// Voicemeeter's Q isn't the one other equalizers use. Measured on Voicemeeter Potato 3.1.3.4
+// (tests/live.mjs checks it): a band is twice as wide as its number says, and a bell wider still the
+// more it turns up or down. These turn its Q into the usual one (Equalizer APO, AutoEq) and back.
+const eqQScale = (type, gain) => 2 * (type === EQ_PEAK ? Math.pow(10, Math.abs(gain) / 40) : 1);
+const eqUsualQ = (b) => (eqHasQ(b.type) ? b.q / eqQScale(b.type, b.gain) : Math.SQRT1_2);
+const eqVoicemeeterQ = (type, gain, q) => (eqHasQ(type) ? q * eqQScale(type, gain) : 1);
 const eqFlat = () => EQ_FLAT_HZ.map((f) => ({ on: true, type: EQ_PEAK, f, gain: 0, q: 3 }));
 
-// What one band does at one frequency, in dB (the usual biquad formulas at 48 kHz).
-function eqBandDb(b, hz) {
+// What one band does at one frequency, in dB (the usual biquad formulas at 48 kHz). "q" is the
+// usual Q, for a filter from elsewhere.
+function eqBandDb(b, hz, q = eqUsualQ(b)) {
   if (!b.on || (eqHasGain(b.type) && !b.gain)) return 0;
   const w0 = 2 * Math.PI * Math.min(b.f, 23000) / 48000, cos = Math.cos(w0), sin = Math.sin(w0);
-  const A = Math.pow(10, b.gain / 40), alpha = sin / (2 * (eqHasQ(b.type) ? b.q : Math.SQRT1_2)), r = 2 * Math.sqrt(A) * alpha;
+  const A = Math.pow(10, b.gain / 40), alpha = sin / (2 * q), r = 2 * Math.sqrt(A) * alpha;
   const [b0, b1, b2, a0, a1, a2] = b.type === EQ_NOTCH ? [1, -2 * cos, 1, 1 + alpha, -2 * cos, 1 - alpha]
     : b.type === EQ_BANDPASS ? [alpha, 0, -alpha, 1 + alpha, -2 * cos, 1 - alpha]
     : b.type === EQ_LOWPASS ? [(1 - cos) / 2, 1 - cos, (1 - cos) / 2, 1 + alpha, -2 * cos, 1 - alpha]
@@ -42,17 +49,19 @@ const eqSafeTrim = (bands) => { const top = Math.max(...eqCurve(bands)); return 
 
 /* ---------- presets and imports ---------- */
 const eqBand = (type, f, gain, q = 1) => ({ on: true, type, f, gain, q });
+// The same with the usual Q.
+const eqUsualBand = (type, f, gain, q = 1) => eqBand(type, f, gain, Math.round(eqClamp("q", eqVoicemeeterQ(type, gain, q)) * 100) / 100);
 const eqFill = (bands) => [...bands, ...eqFlat().slice(bands.length)].slice(0, EQ_BANDS);
 const EQ_BUILT_IN = [
   ["Flat", []],
-  ["Bass boost", [eqBand(EQ_LOWSHELF, 90, 6), eqBand(EQ_PEAK, 300, -1.5)]],
-  ["Less boom", [eqBand(EQ_PEAK, 120, -3), eqBand(EQ_PEAK, 220, -4, 1.4)]],
-  ["Voice clarity", [eqBand(EQ_HIGHPASS, 80, 0), eqBand(EQ_PEAK, 250, -3, 1.2), eqBand(EQ_PEAK, 3200, 3.5), eqBand(EQ_HIGHSHELF, 10000, 2)]],
-  ["Footsteps", [eqBand(EQ_LOWSHELF, 110, -6), eqBand(EQ_PEAK, 320, -2), eqBand(EQ_PEAK, 2500, 4), eqBand(EQ_PEAK, 5000, 3, 1.4)]],
-  ["Warmer", [eqBand(EQ_LOWSHELF, 160, 3), eqBand(EQ_HIGHSHELF, 6000, -3)]],
-  ["Brighter", [eqBand(EQ_PEAK, 3500, 1.5), eqBand(EQ_HIGHSHELF, 8000, 4)]],
-  ["Loudness (quiet listening)", [eqBand(EQ_LOWSHELF, 100, 6), eqBand(EQ_PEAK, 1000, -1.5), eqBand(EQ_HIGHSHELF, 9000, 4)]],
-  ["Small speakers", [eqBand(EQ_HIGHPASS, 100, 0), eqBand(EQ_PEAK, 180, 3), eqBand(EQ_PEAK, 500, -2), eqBand(EQ_PEAK, 3000, 2)]],
+  ["Bass boost", [eqUsualBand(EQ_LOWSHELF, 90, 6), eqUsualBand(EQ_PEAK, 300, -1.5)]],
+  ["Less boom", [eqUsualBand(EQ_PEAK, 120, -3), eqUsualBand(EQ_PEAK, 220, -4, 1.4)]],
+  ["Voice clarity", [eqUsualBand(EQ_HIGHPASS, 80, 0), eqUsualBand(EQ_PEAK, 250, -3, 1.2), eqUsualBand(EQ_PEAK, 3200, 3.5), eqUsualBand(EQ_HIGHSHELF, 10000, 2)]],
+  ["Footsteps", [eqUsualBand(EQ_LOWSHELF, 110, -6), eqUsualBand(EQ_PEAK, 320, -2), eqUsualBand(EQ_PEAK, 2500, 4), eqUsualBand(EQ_PEAK, 5000, 3, 1.4)]],
+  ["Warmer", [eqUsualBand(EQ_LOWSHELF, 160, 3), eqUsualBand(EQ_HIGHSHELF, 6000, -3)]],
+  ["Brighter", [eqUsualBand(EQ_PEAK, 3500, 1.5), eqUsualBand(EQ_HIGHSHELF, 8000, 4)]],
+  ["Loudness (quiet listening)", [eqUsualBand(EQ_LOWSHELF, 100, 6), eqUsualBand(EQ_PEAK, 1000, -1.5), eqUsualBand(EQ_HIGHSHELF, 9000, 4)]],
+  ["Small speakers", [eqUsualBand(EQ_HIGHPASS, 100, 0), eqUsualBand(EQ_PEAK, 180, 3), eqUsualBand(EQ_PEAK, 500, -2), eqUsualBand(EQ_PEAK, 3000, 2)]],
 ];
 const eqPresets = () => (Array.isArray(settings.eqPresets) ? settings.eqPresets : (settings.eqPresets = []));
 
@@ -74,10 +83,11 @@ function eqParse(text) {
     const hz = f ? num(f[1]) * (f[2] ? 1000 : 1) : NaN;
     if (type === undefined || !(hz > 0) || (eqHasGain(type) && !gain)) { skipped++; continue; }
     const wantQ = q ? num(q[1]) : 1, wantGain = gain ? num(gain[1]) : 0;
-    if (eqHasQ(type) && wantQ < 1) raised++;
+    const f0 = Math.round(eqClamp("f", hz)), g0 = Math.round(eqClamp("gain", wantGain) * 10) / 10, q0 = wantQ > 0 ? wantQ : 1;
+    if (eqHasQ(type) && eqVoicemeeterQ(type, g0, q0) < 0.95) raised++;
     if (Math.abs(wantGain) > 12) cut++;
-    asked.push(eqBand(type, eqClamp("f", hz), wantGain, wantQ > 0 ? wantQ : 1));
-    found.push(eqBand(type, Math.round(eqClamp("f", hz)), Math.round(eqClamp("gain", wantGain) * 10) / 10, Math.round(eqClamp("q", wantQ) * 100) / 100));
+    asked.push(eqBand(type, eqClamp("f", hz), wantGain, q0));
+    found.push(eqUsualBand(type, f0, g0, q0));
   }
   // More filters than bands: find six that together sound the same, as near as can be.
   const fixed = asked.filter((b) => !eqHasGain(b.type)).length;
@@ -85,21 +95,21 @@ function eqParse(text) {
     const { bands, off } = eqFit(asked);
     return { bands, trim, dropped: 0, fitted: found.length, off, skipped, raised: 0, cut: 0 };
   }
-  const weight = (b) => (eqHasGain(b.type) ? Math.abs(b.gain) / Math.sqrt(b.q) : 99);
+  const weight = (b) => (eqHasGain(b.type) ? Math.abs(b.gain) / Math.sqrt(eqUsualQ(b)) : 99);
   const best = [...found].sort((a, b) => weight(b) - weight(a)).slice(0, EQ_BANDS);
   const bands = found.filter((b) => best.includes(b));
   return { bands, trim, dropped: found.length - bands.length, skipped, raised, cut };
 }
 // Six bands that follow the curve of more than six: leave out the ones that matter least, then
 // nudge each of the rest until the curves are as close as they get. Headphone corrections come as
-// ten filters. Returns the bands and how far off the curve still is at its worst, in dB.
+// ten filters. They have the usual Q. Returns the bands and how far off the curve still is at its worst, in dB.
 function eqFit(all) {
   const at = EQ_CURVE.filter((hz, i) => i % 2 === 0 && hz <= 16000);
   const curve = (b) => at.map((hz) => eqBandDb(b, hz));
-  const want = at.map((hz) => all.reduce((sum, b) => sum + eqBandDb(b, hz), 0));
+  const want = at.map((hz) => all.reduce((sum, b) => sum + eqBandDb(b, hz, b.q), 0));
   const error = (curves) => { let e = 0; for (let i = 0; i < at.length; i++) { let d = -want[i]; for (const c of curves) d += c[i]; e += d * d; } return e; };
   const limit = (b) => ({ ...b, f: eqClamp("f", b.f), gain: eqClamp("gain", b.gain), q: eqClamp("q", b.q) });
-  let bands = all.map(limit), curves = bands.map(curve);
+  let bands = all.map((b) => limit({ ...b, q: eqVoicemeeterQ(b.type, eqClamp("gain", b.gain), b.q) })), curves = bands.map(curve);
   while (bands.length > EQ_BANDS) {
     let drop = -1, least = Infinity;
     bands.forEach((b, k) => { if (!eqHasGain(b.type)) return; const e = error(curves.filter((_, i) => i !== k)); if (e < least) { least = e; drop = k; } });
@@ -111,7 +121,7 @@ function eqFit(all) {
       better = false;
       bands.forEach((b, k) => {
         if (!eqHasGain(b.type)) return;
-        for (const change of [{ gain: b.gain + step }, { gain: b.gain - step }, { f: b.f * (1 + 0.2 * step) }, { f: b.f / (1 + 0.2 * step) }, { q: Math.min(b.type === EQ_PEAK ? 8 : 2, b.q * (1 + 0.4 * step)) }, { q: b.q / (1 + 0.4 * step) }]) {
+        for (const change of [{ gain: b.gain + step }, { gain: b.gain - step }, { f: b.f * (1 + 0.2 * step) }, { f: b.f / (1 + 0.2 * step) }, ...(eqHasQ(b.type) ? [{ q: Math.min(32, b.q * (1 + 0.4 * step)) }, { q: b.q / (1 + 0.4 * step) }] : [])]) {
           const next = limit({ ...bands[k], ...change }), c = curve(next), e = error(curves.map((old, i) => (i === k ? c : old)));
           if (e < best - 1e-6) { best = e; bands[k] = next; curves[k] = c; better = true; }
         }
@@ -124,7 +134,7 @@ function eqFit(all) {
 }
 const eqExport = (bands, trim) => [`Preamp: ${(trim || 0).toFixed(1)} dB`, ...bands.map((b, i) => {
   const kind = ["PK", "NO", "BP", "LP", "HP", "LSC", "HSC"][b.type] || "PK";
-  return `Filter ${i + 1}: ${b.on ? "ON" : "OFF"} ${kind} Fc ${Math.round(b.f)} Hz${eqHasGain(b.type) ? ` Gain ${b.gain.toFixed(1)} dB` : ""}${eqHasQ(b.type) ? ` Q ${b.q.toFixed(2)}` : ""}`;
+  return `Filter ${i + 1}: ${b.on ? "ON" : "OFF"} ${kind} Fc ${Math.round(b.f)} Hz${eqHasGain(b.type) ? ` Gain ${b.gain.toFixed(1)} dB` : ""}${eqHasQ(b.type) || eqHasGain(b.type) ? ` Q ${eqUsualQ(b).toFixed(2)}` : ""}`;
 })].join("\n");
 
 /* ---------- reading and writing Voicemeeter ---------- */
@@ -518,7 +528,7 @@ function toneBands(heard, kind, amount) {
   });
   want = want.map((w, i) => (w * 2 + (want[i - 1] ?? w) + (want[i + 1] ?? w)) / 4);
   const at = heard.map((b) => b[0]);
-  const bands = [eqBand(EQ_HIGHPASS, 75, 0), eqBand(EQ_LOWSHELF, 170, 0), eqBand(EQ_PEAK, 380, 0), eqBand(EQ_PEAK, 1100, 0), eqBand(EQ_PEAK, 3200, 0), eqBand(EQ_HIGHSHELF, 7000, 0)];
+  const bands = [eqBand(EQ_HIGHPASS, 75, 0), eqBand(EQ_LOWSHELF, 170, 0), eqBand(EQ_PEAK, 380, 0, 2), eqBand(EQ_PEAK, 1100, 0, 2), eqBand(EQ_PEAK, 3200, 0, 2), eqBand(EQ_HIGHSHELF, 7000, 0)];
   // The low cut is a given, so the rest isn't bent to make up for it.
   const off = () => at.reduce((e, hz, i) => { const d = bands.slice(1).reduce((s, b) => s + eqBandDb(b, hz), 0) - want[i]; return e + d * d; }, 0);
   let best = off();

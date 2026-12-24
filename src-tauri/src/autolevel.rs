@@ -8,6 +8,7 @@
 use crate::{LockExt, Settings};
 use serde_json::json;
 use std::collections::BTreeMap;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
 use tauri::{AppHandle, Manager};
@@ -67,10 +68,24 @@ impl App {
         self.set = next;
         Some(next)
     }
+
+    /// The volume to put back later, when it isn't the one already on the list (`known`): it was
+    /// turned down from there, or you chose another one since.
+    fn to_keep(&self, known: Option<f32>) -> Option<f32> {
+        let new = match known {
+            Some(k) => k != self.own,
+            None => (self.set - self.own).abs() > 0.004,
+        };
+        new.then_some(self.own)
+    }
 }
 
 /// Volumes to put back: app → the one you gave it.
 static OWN: Mutex<BTreeMap<String, f32>> = Mutex::new(BTreeMap::new());
+/// Sleekmeeter is closing: nothing is turned down any more.
+static QUITTING: AtomicBool = AtomicBool::new(false);
+/// Held while volumes are being set, so closing waits for the last one.
+static BUSY: Mutex<()> = Mutex::new(());
 
 struct Cfg {
     on: bool,
@@ -122,6 +137,8 @@ fn restore(app: &AppHandle, only: Option<&dyn Fn(&str) -> bool>) {
 
 /// Sleekmeeter closes: every app gets its own volume back.
 pub fn release(app: &AppHandle) {
+    QUITTING.store(true, Ordering::SeqCst);
+    let _busy = BUSY.locked();
     if !OWN.locked().is_empty() {
         restore(app, None);
     }
@@ -141,6 +158,9 @@ pub fn spawn(app: AppHandle) {
             if cfg(&app).on {
                 run(&app);
             }
+            if QUITTING.load(Ordering::SeqCst) {
+                return;
+            }
             if !OWN.locked().is_empty() {
                 restore(&app, None);
             }
@@ -159,6 +179,10 @@ fn run(app: &AppHandle) {
     let mut looked: Option<Instant> = None;
     let mut saved = Instant::now();
     loop {
+        let busy = BUSY.locked();
+        if QUITTING.load(Ordering::SeqCst) {
+            return;
+        }
         let c = cfg(app);
         if !c.on {
             log_info!("Auto-leveling: off");
@@ -192,8 +216,8 @@ fn run(app: &AppHandle) {
             if let Some(v) = a.tick(peak, volume, c.target) {
                 moved.push((exe.to_string(), v));
             }
-            if a.own != known.unwrap_or(-1.0) && (a.set - a.own).abs() > 0.004 {
-                OWN.locked().insert(exe.to_string(), a.own);
+            if let Some(own) = a.to_keep(known) {
+                OWN.locked().insert(exe.to_string(), own);
             }
         }
         for (exe, v) in moved {
@@ -210,6 +234,7 @@ fn run(app: &AppHandle) {
             saved = Instant::now();
             remember(app);
         }
+        drop(busy);
         std::thread::sleep(Duration::from_secs_f32(TICK));
     }
 }
@@ -256,5 +281,17 @@ mod tests {
         a.tick(0.5, 0.1, -18.0);
         assert_eq!(a.own, 0.1);
         assert!(play(&mut a, 0.5, 20.0, -18.0) <= 0.1);
+    }
+
+    #[test]
+    fn what_is_put_back_follows_the_volume_you_chose_last() {
+        let mut a = App::new(1.0);
+        assert_eq!(a.to_keep(None), None, "not touched yet");
+        play(&mut a, 0.5, 15.0, -18.0);
+        assert_eq!(a.to_keep(None), Some(1.0));
+        assert_eq!(a.to_keep(Some(1.0)), None);
+        // Turned down below where leveling had it: 10% is what comes back, not 100%.
+        a.tick(0.5, 0.1, -18.0);
+        assert_eq!(a.to_keep(Some(1.0)), Some(0.1));
     }
 }

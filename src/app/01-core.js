@@ -697,7 +697,9 @@ async function stepMixer(redo, quiet = false) {
     if (param === "soundFx") writeSoundFx(ch, JSON.parse(before));
     else if (slider) sendFloat(`${ch.prefix}.${param}`, before);
     else if (param === "Gain") {
-      if (fadesOn()) writeGlide(ch, before);
+      // A fade would drag the levels per output along after they're set.
+      const layered = changes.some((c) => c.ch === ch && c.param.startsWith("GainLayer"));
+      if (fadesOn() && !layered) writeGlide(ch, before);
       else writeGain(ch, before);
     } else if (wasPartMuted) {
       pending.delete(`${ch.prefix}.${param}`);

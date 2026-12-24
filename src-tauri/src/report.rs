@@ -29,7 +29,8 @@ pub struct Reading {
     pub clipping: bool,
     pub silent: bool,
     pub brb: bool,
-    pub muted_talk: bool,
+    /// Talking while muted (None: the "You're muted" check is off).
+    pub muted_talk: Option<bool>,
     /// Your mic as the stream gets it (None: muted, or not sent to the stream).
     pub voice_db: Option<f32>,
     /// The loudest other input the stream gets.
@@ -41,7 +42,8 @@ struct Totals {
     secs: f64,
     clip: f64,
     silent: f64,
-    muted: f64,
+    /// None until the "You're muted" check has looked.
+    muted: Option<f64>,
     talk: f64,
     /// While you talk over something: how far your voice is above it, added up.
     gap: f64,
@@ -58,8 +60,8 @@ impl Totals {
         if r.silent && !r.brb {
             self.silent += dt;
         }
-        if r.muted_talk {
-            self.muted += dt;
+        if let Some(muted) = r.muted_talk {
+            *self.muted.get_or_insert(0.0) += if muted { dt } else { 0.0 };
         }
         if let Some(v) = r.voice_db.filter(|v| *v > TALK_DB) {
             self.talk += dt;
@@ -75,7 +77,7 @@ impl Totals {
             "secs": self.secs.round(),
             "clip": self.clip.round(),
             "silent": self.silent.round(),
-            "muted": self.muted.round(),
+            "muted": self.muted.map(f64::round),
             "talk": self.talk.round(),
             // Less than ten seconds of talking over something says nothing.
             "voice": if self.gap_secs >= 10.0 { json!((self.gap / self.gap_secs * 10.0).round() / 10.0) } else { Value::Null },
@@ -200,7 +202,8 @@ mod tests {
         t.add(&Reading { clipping: true, ..Default::default() }, 1.0);
         t.add(&Reading { silent: true, brb: true, ..Default::default() }, 30.0);
         t.add(&Reading { silent: true, ..Default::default() }, 5.0);
-        t.add(&Reading { muted_talk: true, ..Default::default() }, 4.0);
+        assert_eq!(t.json()["muted"], Value::Null, "nothing looked for it yet");
+        t.add(&Reading { muted_talk: Some(true), ..Default::default() }, 4.0);
         let j = t.json();
         assert_eq!((&j["secs"], &j["clip"], &j["silent"], &j["muted"]), (&json!(60.0), &json!(1.0), &json!(5.0), &json!(4.0)));
         assert_eq!(j["voice"], json!(6.0));

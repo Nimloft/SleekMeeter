@@ -222,7 +222,12 @@ async function jumpMix(n) {
   if (mixJumping) return;
   mixJumping = true;
   try {
-    while (mixerUndo.length !== n) if (!(await stepMixer(mixerUndo.length < n, true))) break;
+    for (let first = true; mixerUndo.length !== n; first = false) {
+      const redo = mixerUndo.length < n;
+      // These are checked against what Voicemeeter says, which takes a moment to follow the last step.
+      if (!first && (redo ? mixerRedo : mixerUndo).at(-1)?.some((c) => c.slider || c.values)) await new Promise((ok) => setTimeout(ok, 250));
+      if (!(await stepMixer(redo, true))) break;
+    }
   } finally { mixJumping = false; }
   paintMixHistory();
   $("#mixHistoryList [aria-current]")?.focus();

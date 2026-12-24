@@ -212,7 +212,7 @@ fn reading(app: &AppHandle, api: &Api, layout: &Layout, c: &Cfg, snap: &Value) -
         clipping: stream_db >= CLIP_DB,
         silent: stream_db <= SILENT_DB,
         brb: brb::is_on(app),
-        muted_talk: talking_muted(),
+        muted_talk: (c.talk_on && !c.talk_skip_ptt && c.talk_strip.is_some_and(|i| i < layout.strips())).then(talking_muted),
         voice_db: level(c.mic),
         other_db: (0..layout.strips())
             .filter(|i| *i != c.mic)

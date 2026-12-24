@@ -1,7 +1,7 @@
 // Live test: runs a build of Sleekmeeter against the real Voicemeeter on this PC and checks the
 // features end to end through the same engine calls the window makes.
 //
-//   node tests/live.mjs [--exe path\to\sleekmeeter.exe] [--keep] [--no-sound]
+//   node tests/live.mjs [--exe path\to\sleekmeeter.exe] [--keep] [--no-sound] [--eq]
 //
 // What it does, and puts back afterwards:
 // - Copies the build into a fresh folder in %TEMP%. A copy in its own folder keeps its settings
@@ -30,6 +30,7 @@ const opt = (name) => { const i = args.indexOf(name); return i >= 0 ? args[i + 1
 const exe = path.resolve(opt('--exe') || path.join(root, 'src-tauri', 'target', 'release', 'sleekmeeter.exe'));
 const keep = args.includes('--keep');
 const sound = !args.includes('--no-sound');
+const eqOnly = args.includes('--eq'); // only the volume limit and what Voicemeeter's own API takes (9 and 14)
 const DEVTOOLS = 9333, REMOTE = 8791;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -83,7 +84,9 @@ async function stopInstalled(list) {
 /* ---------- the window, over DevTools ---------- */
 
 class Page {
-  constructor(ws) { this.ws = ws; this.id = 0; this.pending = new Map(); ws.onmessage = (m) => this.message(m); }
+  constructor(ws) { this.ws = ws; this.id = 0; this.pending = new Map(); ws.onmessage = (m) => this.message(m); ws.onclose = () => this.lost(); }
+  // A window that closed or reloaded never answers: fail what was asked instead of waiting forever.
+  lost() { for (const p of this.pending.values()) p.rej(new Error('The window closed')); this.pending.clear(); }
   /** The first window for which `test` (an expression run in it) is true, waiting up to `ms`. */
   static async open(test, ms = 30000) {
     let found = null;
@@ -94,7 +97,7 @@ class Page {
         const ws = new WebSocket(t.webSocketDebuggerUrl);
         try { await new Promise((res, rej) => { ws.onopen = res; ws.onerror = rej; }); } catch { continue; }
         const p = new Page(ws);
-        if (await p.run(`return !!(${test})`).catch(() => false)) { found = p; return true; }
+        if (await p.run(`return !!(${test})`, 5000).catch(() => false)) { found = p; return true; }
         p.close();
       }
       return false;
@@ -110,13 +113,16 @@ class Page {
     if (msg.error) p.rej(new Error(msg.error.message));
     else p.res(msg.result);
   }
-  send(method, params = {}) {
+  send(method, params = {}, ms = 60000) {
     const id = ++this.id;
-    this.ws.send(JSON.stringify({ id, method, params }));
-    return new Promise((res, rej) => this.pending.set(id, { res, rej }));
+    return new Promise((res, rej) => {
+      const late = setTimeout(() => { this.pending.delete(id); rej(new Error(`No answer from the window in ${ms / 1000} s`)); }, ms);
+      this.pending.set(id, { res: (v) => { clearTimeout(late); res(v); }, rej: (e) => { clearTimeout(late); rej(e); } });
+      this.ws.send(JSON.stringify({ id, method, params }));
+    });
   }
-  async run(expr) {
-    const r = await this.send('Runtime.evaluate', { expression: `(async () => { ${expr} })()`, awaitPromise: true, returnByValue: true });
+  async run(expr, ms) {
+    const r = await this.send('Runtime.evaluate', { expression: `(async () => { ${expr} })()`, awaitPromise: true, returnByValue: true }, ms);
     if (r.exceptionDetails) {
       const x = r.exceptionDetails.exception;
       throw new Error(x?.description || (x && 'value' in x ? String(x.value) : '') || r.exceptionDetails.text);
@@ -196,7 +202,7 @@ async function main() {
       cwd: dir, detached: false, stdio: 'ignore',
       env: { ...process.env, SLEEKMEETER_DEVTOOLS_PORT: String(DEVTOOLS) },
     });
-    page = await Page.open('document.readyState === "complete" && !window.SLEEK_FLYOUT && !window.SLEEK_MIXWIN');
+    page = await Page.open('document.readyState === "complete" && typeof engine !== "undefined" && typeof connected !== "undefined" && !window.SLEEK_FLYOUT && !window.SLEEK_MIXWIN');
     await checks(page, s, dir);
   } finally {
     page?.close();
@@ -249,7 +255,8 @@ async function checks(page, seeded, dir) {
     return { ok: !!ok, last };
   };
 
-  if (!chain) {
+  if (eqOnly) record('skip', 'mic clean-up checks', '--eq');
+  else if (!chain) {
     record('skip', 'mic clean-up checks', 'no mono mic chain set up in your settings');
   } else {
     const original = { aec: chain.aec, aecEngine: undefined, on: chain.on, engine: chain.engine };
@@ -347,7 +354,17 @@ async function checks(page, seeded, dir) {
   await page.run('settings.soundFx = { ...(settings.soundFx || {}), "Bus[0]": { ...((settings.soundFx || {})["Bus[0]"] || {}), limit: "-24" } }; return await saveNow();');
   const fxUp = await waitFor(async () => (await status()).soundFx?.['Bus[0]']?.running, 15000, 500);
   record(!!fxUp, 'volume limit runs on A1', JSON.stringify((await status()).soundFx?.['Bus[0]']));
-  if (sound) {
+  if (sound && fxUp) {
+    // With low faders the tone never gets to the limit. Then a second one is louder by what is missing,
+    // so A1 gets 4 dB over its limit and no more.
+    const peaks = async () => (await page.run('const h = await engine.historyGet(5); const i = h.keys.indexOf("Bus[0]"); return h.series[i].filter((v) => v != null).slice(-3)'));
+    await page.run('return await engine.soundPlay("Live test tone")').catch(() => {});
+    await sleep(2600);
+    const reached = Math.max(...await peaks());
+    if (reached > -60 && reached < -24.5) {
+      const louder = Math.min(-0.5, -9 + (-20 - reached));
+      writeTone(path.join(dir, 'tone.wav'), 2, louder);
+    }
     await page.run('return await engine.soundPlay("Live test tone")').catch((e) => record(false, 'soundboard plays the test tone', e.message));
     let most = 0;
     const end = Date.now() + 2600;
@@ -356,7 +373,8 @@ async function checks(page, seeded, dir) {
       await sleep(200);
     }
     const levels = await page.run('const h = await engine.historyGet(5); const i = h.keys.indexOf("Bus[0]"); return h.series[i].filter((v) => v != null).slice(-6)');
-    record(most > 1, 'volume limit turns the tone down', `by up to ${most.toFixed(1)} dB; A1 peaks last seconds: ${levels.map((v) => v.toFixed(1)).join(', ')} dB`);
+    const missed = most <= 1 && Math.max(...levels) < -24.5;
+    record(missed ? 'skip' : most > 1, 'volume limit turns the tone down', missed ? `the tone only got to ${Math.max(...levels).toFixed(1)} dB on A1, below the limit` : `by up to ${most.toFixed(1)} dB; A1 peaks last seconds: ${levels.map((v) => v.toFixed(1)).join(', ')} dB`);
     record(Math.max(...levels) <= -23, 'A1 never goes over the −24 dB limit', `loudest ${Math.max(...levels).toFixed(1)} dB on the meter`);
   } else record('skip', 'volume limit with sound', '--no-sound');
 
@@ -416,6 +434,7 @@ async function checks(page, seeded, dir) {
   const tryValue = async (name, value) => {
     const [was] = await page.run(`return await engine.getFloats([${JSON.stringify(name)}])`);
     if (was == null) return `${name} can't be read`;
+    if (value === was && /\.type$/.test(name)) return ''; // it is that already
     const want = value === was ? value - 1 : value;
     try {
       await page.run(`return await engine.setFloat(${JSON.stringify(name)}, ${want})`);
@@ -428,15 +447,78 @@ async function checks(page, seeded, dir) {
     for (const [name, value] of list) { const e = await tryValue(name, value).catch((x) => `${name}: ${x.message}`); if (e) bad.push(e); }
     record(!bad.length, label, bad.join('; ') || `${list.length} parameters`);
   };
+  // Each type, measured: a low, a middle and a high tone through one band at 1 kHz on an output
+  // nothing is sent to, compared with the band off. Everything it touches is put back.
+  const eqShapes = async (ed) => {
+    const label = 'equalizer: each filter type sounds the way its curve is drawn';
+    const st = await remote('GET', '/api/state'), hwOuts = [0, 1, 3, 5][ed];
+    const free = (k) => (st.strips[0][k] || []).findLastIndex((_, i) => !st.strips.some((c) => c[k][i]));
+    const b = free('b'), a = free('a');
+    if (b < 0 && a < 0) return record('skip', label, 'every output is in use');
+    const bus = b < 0 ? a : hwOuts + b, send = b < 0 ? `A${a + 1}` : `B${b + 1}`, band = `Bus[${bus}].EQ.channel[0].cell[5]`;
+    const read = (n) => page.run(`return await engine.getFloats(${JSON.stringify(n)})`);
+    const write = async (l) => { for (const [n, v] of l) await page.run(`return await engine.setFloat(${JSON.stringify(n)}, ${v})`); };
+    const tones = [100, 1000, 8000];
+    tones.forEach((hz) => writeTone(path.join(dir, `eq${hz}.wav`), 14, -30, hz));
+    await page.run(`settings.soundboard.sounds.push(...${JSON.stringify(tones.map((hz) => ({ name: `Live test ${hz}`, path: path.join(dir, `eq${hz}.wav`), volume: 100 })))}); return await saveNow();`);
+    const level = async () => { let top = -200; for (let i = 0; i < 4; i++) { const l = (await remote('GET', '/api/levels')).levels; top = Math.max(top, l.outputs[bus][0]); await sleep(60); } return top; };
+    const stripLevels = async () => (await remote('GET', '/api/levels')).levels.inputs.map((p) => p[0]);
+    // Where the soundboard plays: the virtual input that hears the tone.
+    await stripLevels(); await sleep(1000); // the first reading wakes the meters
+    const quiet = await stripLevels();
+    await page.run('return await engine.soundPlay("Live test 1000")');
+    let from = null;
+    await waitFor(async () => {
+      const loud = await stripLevels();
+      from = loud.map((v, i) => [v - Math.max(quiet[i], -90), i]).slice([0, 2, 3, 5][ed]).sort((x, y) => y[0] - x[0])[0];
+      return from?.[0] >= 15;
+    }, 5000, 250);
+    await page.run('return await engine.soundStop()');
+    if (!from || from[0] < 15) return record('skip', label, 'the test tone does not play into a virtual input, or other sound is playing');
+    const names = [`Strip[${from[1]}].${send}`, `Bus[${bus}].Mute`, `Bus[${bus}].Gain`, `Bus[${bus}].EQ.on`, `${band}.on`, `${band}.type`, `${band}.f`, `${band}.gain`, `${band}.q`];
+    // The route, Mute and Gain aren't among what getFloats reads: those come with the mixer's state.
+    const readAll = async () => {
+      const now = await remote('GET', '/api/state'), sound = await read(names.slice(3));
+      const on = now.strips[from[1]][b < 0 ? 'a' : 'b'][b < 0 ? a : b];
+      return [on == null ? null : Number(on), Number(now.buses[bus].mute), now.buses[bus].gain, ...sound];
+    };
+    const was = await readAll(), seen = {}, flats = [];
+    if (was.some((v) => v == null)) return record(false, label, `can't read ${names.filter((_, i) => was[i] == null).join(', ')}, so nothing was changed`);
+    try {
+      await write([[names[1], 0], [names[2], 0], [names[3], 1], [names[6], 1000], [names[7], 12], [names[8], 1], [names[4], 0], [names[0], 1]]);
+      for (const hz of tones) {
+        await page.run(`return await engine.soundPlay("Live test ${hz}")`); await sleep(900);
+        await write([[names[4], 0]]); await sleep(350);
+        const flat = await level();
+        flats.push(Math.round(flat));
+        for (let t = 0; t < 7; t++) { await write([[names[5], t], [names[7], 12], [names[4], 1]]); await sleep(400); (seen[t] ||= []).push(Math.round(await level() - flat)); }
+        await page.run('return await engine.soundStop()'); await sleep(600);
+      }
+    } finally {
+      await page.run('return await engine.soundStop()').catch(() => {});
+      await write(names.map((n, i) => [n, was[i]]).filter(([, v]) => v != null));
+      await page.run('settings.soundboard.sounds = settings.soundboard.sounds.filter((x) => !/^Live test \\d/.test(x.name)); return await saveNow();');
+    }
+    // Against the curve the equalizer window draws. Deep cuts drown in the tone's own noise.
+    const names7 = ['Bell', 'Notch', 'Band pass', 'Low pass', 'High pass', 'Low shelf', 'High shelf'];
+    const drawn = await page.run(`return [0, 1, 2, 3, 4, 5, 6].map((type) => ${JSON.stringify(tones)}.map((hz) => eqBandDb({ on: true, type, f: 1000, gain: 12, q: 1 }, hz)))`);
+    const wrong = drawn.filter((want, t) => !want.every((v, k) => (v < -30 ? seen[t][k] < -25 : Math.abs(seen[t][k] - v) <= 1.6)));
+    await sleep(600);
+    const back = await readAll();
+    record(!wrong.length, label, names7.map((n, t) => `${t} ${n}: ${seen[t]?.join('/')}`).join('; ') + ' dB at 100/1000/8000 Hz, on ' + `${send}, without it ${flats.join('/')} dB`);
+    record(back.every((v, i) => was[i] == null || Math.abs(v - was[i]) < 0.05), 'equalizer: everything it touched is back');
+  };
   if (edition < 2) record('skip', 'equalizer, limiter type and patching', 'needs Banana or Potato');
   else {
     // The band is off while its type goes through all seven, so nothing is heard.
     const cell = `Bus[${out}].EQ.channel[0].cell[5]`;
     const [wasOn] = await page.run(`return await engine.getFloats(['${cell}.on'])`);
     await page.run(`return await engine.setFloat('${cell}.on', 0)`);
-    await tryAll('equalizer: all seven filter types', [0, 1, 2, 3, 4, 5, 6].map((t) => [`${cell}.type`, t]));
+    await tryAll('equalizer: all seven filter types', [1, 2, 3, 4, 5, 6, 0].map((t) => [`${cell}.type`, t]));
     await tryAll('equalizer: frequency, gain and width', [[`${cell}.f`, 5000], [`${cell}.gain`, 3], [`${cell}.q`, 2]]);
     await page.run(`return await engine.setFloat('${cell}.on', ${wasOn || 0})`);
+    if (sound) await eqShapes(edition);
+    else record('skip', 'equalizer: each filter type sounds the way its curve is drawn', '--no-sound');
     await tryAll('limiter type', [['Option.LimTypeIn[0]', 1], [`Option.LimTypeOut[${out}]`, 1]]);
     await tryAll('patching: the last virtual insert channel', [[`Patch.insert[${edition === 3 ? 33 : 21}]`, 1]]);
   }

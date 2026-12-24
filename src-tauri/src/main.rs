@@ -1087,7 +1087,6 @@ fn settings_set(app: AppHandle, value: Value) -> Result<Value, String> {
     if value["discordToken"].is_null() {
         if let Value::Object(m) = &mut value {
             m.remove("discordToken");
-            m.remove("autoLevelOwn");
         }
     }
     let usage_changed = current["usagePing"] != value["usagePing"];
@@ -4007,7 +4006,10 @@ fn spawn_scene_rules(app: AppHandle) {
                 .collect();
             if rules.is_empty() {
                 prev = None;
-                active.clear();
+                if !active.is_empty() {
+                    active.clear();
+                    views::rules_ended(&app);
+                }
                 saved_outputs = None;
                 known.clear();
                 micfx::set_rule_gpu_off("");
@@ -4027,6 +4029,13 @@ fn spawn_scene_rules(app: AppHandle) {
                 }
             }
             known = rules.iter().map(|r| r.app.clone()).collect();
+            // A rule deleted while it was on isn't in charge of anything any more.
+            let was_active = !active.is_empty();
+            active.retain(|a| known.contains(a));
+            if was_active && active.is_empty() {
+                views::rules_ended(&app);
+                saved_outputs = None;
+            }
             let rule_for = |a: &str| rules.iter().find(|r| r.app == a).cloned();
             let priority = |a: &str| rule_for(a).map_or(0, |r| r.priority);
             match &prev {
@@ -4450,7 +4459,6 @@ fn discord_sign_out(app: AppHandle) {
     let mut s = st.0.locked();
     if let Value::Object(m) = &mut *s {
         m.remove("discordToken");
-        m.remove("autoLevelOwn");
     }
     save_soon(&app);
     log_info!("Discord: signed out");

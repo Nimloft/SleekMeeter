@@ -3539,6 +3539,7 @@ SleekI18n.add("de", "Deutsch", {
   "No music player is open": "Kein Musikplayer ist offen",
   "No reports yet.": "Noch keine Berichte.",
   "None": "Keine",
+  "Not checked": "Nicht geprüft",
   "Not enough talking to compare": "Zu wenig gesprochen zum Vergleichen",
   "Nothing is playing": "Es läuft nichts",
   "Nothing is recorded, and nothing leaves this PC.": "Es wird nichts aufgenommen, und nichts verlässt diesen PC.",

@@ -203,6 +203,19 @@ try {
   assert.deepEqual(history, { merged: 1, muted: true, count: 3, last: 'Before these changes', first: [true, false, 2], latest: [true, true], chip: [false, 'Mix B'],
     a: [true, true, 'Mix A'], b: [-20, false, 'Mix B'], over: true });
 
+  // Several changes of one slider, and a level with its levels per output: a jump gets all the way.
+  const jumped = await step(`
+    const ch = ${input(5)}, pan = (v) => { recordMixerChange([{ ch, param: "Pan_x", before: ch.data.pan, after: v, slider: true }]); sendFloat(ch.prefix + ".Pan_x", v); };
+    mixerUndo.length = mixerRedo.length = 0; const was = ch.data.pan, from = { gain: ch.gain, layers: [...ch.data.layers] };
+    pan(0.2); await sleep(300); pan(0.4); await sleep(300);
+    const mix = mixSnapshot(); mix.get(ch.key).gain = -30; mix.get(ch.key).layers[0] = -12; loadMix(mix); await sleep(700);
+    const set = [ch.gain, ch.data.layers[0], mixerUndo.length];
+    await jumpMix(0); await sleep(900);
+    const back = [Math.abs(ch.data.pan - was) < 0.01, ch.gain === from.gain, ch.data.layers.every((v, j) => Math.abs(v - from.layers[j]) < 0.06), mixerUndo.length];
+    await jumpMix(3); await sleep(900);
+    return { set, back, again: [Math.abs(ch.data.pan - 0.4) < 0.01, ch.gain, ch.data.layers[0], mixerUndo.length] };`);
+  assert.deepEqual(jumped, { set: [-30, -12, 3], back: [true, true, true, 0], again: [true, -30, -12, 3] });
+
   // 10. Several channels: Ctrl+click picks, then faders and buttons act on all of them.
   const at = (sel, i) => step("const r = chans.find((c) => c.key === 'strip-" + i + "').mixerEl.querySelector('" + sel + "').getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2];");
   const click = async ([x, y], modifiers = 0) => { for (const type of ['mousePressed', 'mouseReleased']) await send('Input.dispatchMouseEvent', { type, x, y, button: 'left', clickCount: 1, modifiers }); await sleep(200); };

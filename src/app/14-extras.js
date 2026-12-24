@@ -921,7 +921,7 @@ function paintReport() {
   if (!r) return;
   const v = r.voice == null ? "Not enough talking to compare" : r.voice < 0 ? `${Math.round(-r.voice)} dB below the rest` : `${Math.round(r.voice)} dB above the rest`;
   for (const [name, value] of [["Length", reportTime(r.secs)], ["Loudness", r.lufs == null ? "–" : `${fmtLufs(r.lufs)} LUFS, aiming for ${r.target}`], ["Clipping", r.clip ? reportTime(r.clip) : "None"],
-    ["Silence", r.silent ? reportTime(r.silent) : "None"], ["Talking while muted", r.muted ? reportTime(r.muted) : "None"], ["Your voice", v]])
+    ["Silence", r.silent ? reportTime(r.silent) : "None"], ["Talking while muted", r.muted == null ? "Not checked" : r.muted ? reportTime(r.muted) : "None"], ["Your voice", v]])
     rows.append(xEl("dt", { textContent: name }), xEl("dd", { textContent: value }));
   for (const [state, title, text] of reportTips(r).slice(0, 3)) {
     const li = xEl("li", {}, xEl("span", { className: "mark", textContent: state === "ok" ? "✓" : state === "warn" ? "!" : "×" }), xEl("div", {}, xEl("b", { textContent: title }), xEl("span", { className: "detail", textContent: text })));

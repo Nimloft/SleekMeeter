@@ -40,12 +40,21 @@ fn allowed(action: &str) -> bool {
     !matches!(action, "" | "macro" | "ptt" | "ptm" | "gamemixer" | "fader")
 }
 
-fn steps(settings: &Value, name: &str) -> Option<Vec<Step>> {
-    let m = settings["macros"].as_array()?.iter().find(|m| {
+fn find<'a>(settings: &'a Value, name: &str) -> Option<&'a Value> {
+    settings["macros"].as_array()?.iter().find(|m| {
         m["name"]
             .as_str()
             .is_some_and(|n| n.trim().eq_ignore_ascii_case(name.trim()))
-    })?;
+    })
+}
+
+/// The macro's name as you wrote it, however a shortcut or chat command spells it.
+fn own_name(settings: &Value, name: &str) -> Option<String> {
+    Some(find(settings, name)?["name"].as_str()?.trim().to_string())
+}
+
+fn steps(settings: &Value, name: &str) -> Option<Vec<Step>> {
+    let m = find(settings, name)?;
     Some(
         m["steps"]
             .as_array()
@@ -141,16 +150,16 @@ fn pause(ms: u64, stop: &AtomicBool) {
 
 /// Start a macro, or stop it if it's running.
 pub fn run(app: &AppHandle, name: &str) -> Result<(), String> {
-    let (list, times) = {
+    let (list, times, own) = {
         let st = app.state::<Settings>();
         let s = st.0.locked();
-        (steps(&s, name), repeats(&s, name))
+        (steps(&s, name), repeats(&s, name), own_name(&s, name))
     };
     let list = list.ok_or_else(|| format!("There's no macro “{name}”"))?;
     if list.is_empty() {
         return Err(format!("The macro “{name}” has no steps yet"));
     }
-    let name = name.trim().to_string();
+    let name = own.unwrap_or_else(|| name.trim().to_string());
     let stop = Arc::new(AtomicBool::new(false));
     {
         let mut running = RUNNING.locked();
@@ -251,6 +260,7 @@ mod tests {
         assert_eq!(l[2].target, "");
         assert_eq!(steps(&s, "Empty"), Some(vec![]));
         assert_eq!(steps(&s, "Nope"), None);
+        assert_eq!(own_name(&s, " sTART "), Some("Start".into()));
         assert_eq!(names(&s), ["Start", "Empty"]);
     }
 

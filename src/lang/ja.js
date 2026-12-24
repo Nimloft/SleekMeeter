@@ -3539,6 +3539,7 @@ SleekI18n.add("ja", "日本語", {
   "No music player is open": "音楽プレーヤーが開いていません",
   "No reports yet.": "レポートはまだありません。",
   "None": "なし",
+  "Not checked": "未確認",
   "Not enough talking to compare": "比べるには話した時間が足りません",
   "Nothing is playing": "再生中の曲はありません",
   "Nothing is recorded, and nothing leaves this PC.": "録音はされず、この PC の外に送られることもありません。",

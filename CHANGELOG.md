@@ -26,7 +26,6 @@ The first test version of 0.25. Voicemeeter's own equalizer is now in Sleekmeete
 - **Import…** reads a parametric EQ from AutoEq or Equalizer APO. Voicemeeter has 6 bands, so a longer one is worked into 6 as closely as possible, and Sleekmeeter tells you how far off it is.
 - **A** and **B** switch between Voicemeeter's two EQ memories. **Match the trim** turns the output down by as much as the EQ boosts, to avoid distortion. **Undo my changes** puts everything back to how it was when you opened the window.
 - **Show the live sound behind the curve** draws what's playing, so you can see what you're changing.
-
 - **Match my voice…** (Potato's hardware inputs) listens to you talk for 15 seconds and makes an EQ for your mic: natural, radio host, warm or clear, as strong as you like.
 - Your own presets can be renamed, and shortcuts, rules and Stream Deck keys that use them follow.
 
@@ -43,7 +42,7 @@ The first test version of 0.25. Voicemeeter's own equalizer is now in Sleekmeete
 - **YouTube chat** can run commands and events too, with a free API key of your own.
 - **The song that's playing** can show on the OBS overlay.
 - **OBS controls:** **Stream → OBS controls…** switches scenes, starts and ends your stream and recording, and saves OBS's replay buffer. Sleekmeeter used to only listen to OBS. It still changes nothing there unless you ask it to, or set up something that does.
-- **After-stream report:** when your stream ends, see how loud it was, whether it clipped or went silent, how long you talked while muted and how your voice sat against the game, with up to three things to change. The last 10 are under **Stream → After-stream reports…**. It needs the OBS link.
+- **After-stream report:** when your stream ends, see how loud it was, whether it clipped or went silent, how long you talked while muted (if the **You're muted** check is on) and how your voice sat against the game, with up to three things to change. The last 10 are under **Stream → After-stream reports…**. It needs the OBS link.
 - **Match loudness** in the soundboard plays quiet and loud sounds equally loud.
 - **Soundboard:** in **Edit** mode, **Sound…** sets a sound's volume, trims it on a waveform, fades it in and out, loops it, and decides what a second press does. Sounds that are playing light up, and pressing them can stop just that one.
 - **Instant replay:** listen back before you save, keep only the good part and give it a name. Right-click **Save a replay**, or choose **Listen back and trim…** in the message after saving.
@@ -78,13 +77,12 @@ The first test version of 0.25. Voicemeeter's own equalizer is now in Sleekmeete
 - **Music actions:** play or pause, next and previous for shortcuts, macros, MIDI, chat and your phone. A Be right back macro can pause Spotify.
 - **Scenes:** **Rename** changes a scene's name and updates your rules, shortcuts, MIDI, Twitch and OBS settings that use it. **Update** saves the current mix over a scene. A scene that only covers some channels or controls keeps covering the same ones.
 - **Quick Actions** (**Ctrl+K**) takes typed commands, such as **music -10** or **mute mic**, and finds actions by their translated names too.
-- **Position and colour:** an input's **Sound** tab now has Voicemeeter's surround position for virtual inputs, and its voice color and effect panels for hardware inputs, where your edition has them. Drag the dot, or use the arrow keys.
+- **Position and color:** an input's **Sound** tab now has Voicemeeter's surround position for virtual inputs, and its voice color and effect panels for hardware inputs, where your edition has them. Drag the dot, or use the arrow keys.
 - **Sennheiser BTD 700:** Sleekmeeter can switch this Bluetooth dongle to Gaming mode (low latency) whenever your headphones connect. It's off by default, in **Settings → Audio devices**.
 - **Limiter type and ASIO patching** (Banana and Potato) are in **⋯ → Voicemeeter options…**, with ASIO inputs and outputs, the composite mix and the virtual insert.
 - **Output profiles** can be renamed, and everything that uses them follows.
 - **New actions** for shortcuts, MIDI and Twitch chat: turn an equalizer on or off, load an EQ preset, turn a voice effect on or off, and press a Macro Button. Shortcuts and MIDI can also switch between EQ A and B.
 - **MIDI feedback:** tick **Light the controller's buttons and move its motor faders to match the mixer** in **Settings → Controls & remote → MIDI controller**.
-
 - **Lock the mixer** with the new padlock at the top, so an accidental click can't change anything. Hold it for a second to unlock. Stream Deck keys, shortcuts, MIDI and the phone page keep working.
 - **Keep the window in place** (**⋯** menu) stops the window from being dragged or resized, and puts it back if Windows moves it, such as when a monitor wakes up.
 - **What's new** has a tour that opens each new feature for you.
@@ -100,7 +98,7 @@ The first test version of 0.25. Voicemeeter's own equalizer is now in Sleekmeete
 - **Apps → Volumes** no longer has a sideways scrollbar, and the apps tray's scrollbar follows the theme.
 - After typing a level and pressing **Enter**, the fader no longer keeps a red box around it. The focus outline now only shows while you use the keyboard.
 - The open tab is highlighted again in a channel's settings, Apps and VBAN. In 15 of the 21 themes you couldn't tell which tab was open.
-- **Translations:** messages made of several sentences, such as Driver check's results, no longer stay partly in English. Icon and colour names, Performance, OBS audio tracks and many tooltips are translated too.
+- **Translations:** messages made of several sentences, such as Driver check's results, no longer stay partly in English. Icon and color names, Performance, OBS audio tracks and many tooltips are translated too.
 
 **Stream Deck (plugin 0.25.0.0)**
 - New keys: **Run a macro**, **Solo**, **OBS** (switch scene, go live, record or save the replay), **Equalizer** (on or off, A or B, or load a preset), **Voice effect** and **Macro Button**. Ending the stream needs the key held for a second, unless you turn that off.

@@ -41,7 +41,9 @@ fn safe_name(n: &str) -> bool {
             .chars()
             .any(|c| c.is_control() || "\\/:*?\"<>|".contains(c))
         && !["CON", "PRN", "AUX", "NUL"].contains(&stem.as_str())
-        && !((stem.starts_with("COM") || stem.starts_with("LPT")) && stem.len() == 4)
+        && !((stem.starts_with("COM") || stem.starts_with("LPT"))
+            && stem.chars().count() == 4
+            && stem.ends_with(|c: char| c.is_ascii_digit() || "¹²³".contains(c)))
 }
 
 fn sound_file(n: &str) -> bool {
@@ -207,9 +209,6 @@ pub fn restore_files(list: &[(String, Vec<u8>)]) -> Result<(), String> {
         .filter(|(n, b)| std::fs::read(root.join(n)).map_or(true, |old| old != *b))
         .cloned()
         .collect();
-    if changed.is_empty() {
-        return Ok(());
-    }
     // A scene that had a side file the backup hasn't would keep the old levels: take it out.
     let mut gone = Vec::new();
     for (n, _) in list.iter().filter(|(n, _)| n.ends_with(".xml")) {
@@ -221,6 +220,9 @@ pub fn restore_files(list: &[(String, Vec<u8>)]) -> Result<(), String> {
                 gone.push(name);
             }
         }
+    }
+    if changed.is_empty() && gone.is_empty() {
+        return Ok(());
     }
     migration::transaction_deleting(&root, &changed, &gone).map(|_| ())
 }
@@ -901,6 +903,9 @@ mod tests {
             "scenes/Gaming.levels.json",
             "sounds/a.wav",
             "sounds/Cheers/b.MP3",
+            // Only COM1 and the like are Windows' own names.
+            "scenes/Comp.xml",
+            "sounds/coma.wav",
         ] {
             assert!(safe_path(ok), "{ok}");
         }
@@ -912,6 +917,8 @@ mod tests {
             "settings.json",
             "sounds/a/b/c.wav",
             "scenes/con.xml",
+            "scenes/com1.xml",
+            "sounds/LPT9.wav",
             "scenes\\a.xml",
             "sounds/C:/a.wav",
             "/a.xml",

@@ -130,6 +130,7 @@ function tryMixCoach() {
 async function undoMixCoach() {
   // Only if it's still the latest change: anything after it was the user's.
   if (mixerUndo.at(-1) === mixCoach.step) await stepMixer(false, true); else toast("The mixer has changed since that action");
+  if (!mixCoach) return; // closed meanwhile
   mixCoach.state = "done";
   paintMixCoach();
 }
