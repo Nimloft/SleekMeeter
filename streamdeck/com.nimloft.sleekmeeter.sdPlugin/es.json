@@ -181,7 +181,7 @@
     }
   },
   "com.nimloft.sleekmeeter.mixdial": {
-    "Name": "Mezcla de salida",
+    "Name": "Mezcla de salida (Potato)",
     "Tooltip": "Voicemeeter Potato: gira para ajustar una entrada en una salida, por ejemplo menos juego en el directo. Pulsa o toca para igualar al nivel principal.",
     "Encoder": {
       "TriggerDescription": {
@@ -280,6 +280,7 @@
     "Preset": "Preajuste",
     "Choose the voice in Sleekmeeter: ⋯ → Voice and effects.": "Elige la voz en Sleekmeeter: ⋯ → Voz y efectos.",
     "Switches this mic's voice effect on or off.": "Activa o quita el efecto de voz de este micro.",
+    "Voicemeeter Standard and Banana: use Channel level instead.": "Voicemeeter Standard y Banana: usa Nivel del canal.",
     "Voicemeeter Potato only.": "Solo Voicemeeter Potato.",
     "Voicemeeter Potato only": "Solo Voicemeeter Potato",
     "Voicemeeter Banana and Potato only.": "Solo Voicemeeter Banana y Potato.",
@@ -571,7 +572,7 @@
     "WRONG KEY": "CLAVE INCORRECTA",
     "Not playing audio": "Sin sonido",
     "POTATO ONLY": "SOLO POTATO",
-    "Needs Voicemeeter Potato": "Necesita Voicemeeter Potato",
+    "Use Channel level instead": "Usa Nivel del canal",
     "CENTRED": "CENTRO",
     "SET UP GAME / CHAT": "CONFIGURA JUEGO / CHAT",
     "Use Game / Chat in Sleekmeeter": "Usa Juego / Chat en Sleekmeeter",

@@ -270,9 +270,8 @@ fn parse_message(line: &str) -> Option<Chat> {
             _ => {}
         }
     }
-    name.truncate(30);
     Some(Chat {
-        name,
+        name: name.chars().take(30).collect(),
         broadcaster,
         moderator: moderator || broadcaster,
         text,
@@ -393,6 +392,30 @@ fn connect(channel: &str) -> Result<TcpStream, String> {
     Ok(stream)
 }
 
+/// Twitch sends something at least every five minutes. After this long without a word it's asked
+/// whether it's still there, and has to answer within ANSWER.
+const QUIET: Duration = Duration::from_secs(180);
+const ANSWER: Duration = Duration::from_secs(30);
+
+
+#[derive(Debug, PartialEq)]
+enum Line {
+    Fine,
+    Ask,
+    Dead,
+}
+
+/// What to do after hearing nothing for `quiet`, having `asked` already or not.
+fn line_check(quiet: Duration, asked: bool) -> Line {
+    if quiet >= QUIET + ANSWER {
+        Line::Dead
+    } else if quiet >= QUIET && !asked {
+        Line::Ask
+    } else {
+        Line::Fine
+    }
+}
+
 /// One connection, until it drops or the settings change.
 fn session(app: &AppHandle, c: &Cfg) -> Result<(), String> {
     let stream = connect(&c.channel)?;
@@ -401,6 +424,8 @@ fn session(app: &AppHandle, c: &Cfg) -> Result<(), String> {
     let mut buf: Vec<u8> = Vec::new();
     let mut gifts = Gifts::default();
     let mut joined = false;
+    let mut heard = Instant::now();
+    let mut asked = false;
     publish(
         app,
         json!({ "connected": false, "message": "Joining chat…", "last": "" }),
@@ -419,10 +444,25 @@ fn session(app: &AppHandle, c: &Cfg) -> Result<(), String> {
                     std::io::ErrorKind::WouldBlock | std::io::ErrorKind::TimedOut
                 ) =>
             {
-                continue
+                // A connection can die without either end being told (sleep, a router restart).
+                match line_check(heard.elapsed(), asked) {
+                    Line::Fine => {}
+                    Line::Ask => {
+                        asked = true;
+                        writer
+                            .write_all(b"PING :sleekmeeter\r\n")
+                            .map_err(|e| format!("Lost the Twitch chat connection: {e}"))?;
+                    }
+                    Line::Dead => {
+                        return Err("Lost the Twitch chat connection: no answer".into())
+                    }
+                }
+                continue;
             }
             Err(e) => return Err(format!("Lost the Twitch chat connection: {e}")),
         }
+        heard = Instant::now();
+        asked = false;
         let line = String::from_utf8_lossy(&buf).trim_end().to_string();
         buf.clear();
         if line.starts_with("PING") {
@@ -503,6 +543,25 @@ mod tests {
         assert_eq!(c.text, "!brb now");
         assert!(allowed("mods", &c));
         assert!(!allowed("broadcaster", &c));
+    }
+
+    #[test]
+    fn a_long_name_in_any_script_is_cut_between_letters() {
+        let long = "配信者".repeat(12);
+        let c = parse_message(&format!(
+            "@display-name={long} :a!a@a.tmi.twitch.tv PRIVMSG #me :hi"
+        ))
+        .unwrap();
+        assert_eq!(c.name, long.chars().take(30).collect::<String>());
+    }
+
+    #[test]
+    fn a_silent_connection_is_asked_once_and_then_given_up() {
+        let s = Duration::from_secs;
+        assert_eq!(line_check(s(179), false), Line::Fine);
+        assert_eq!(line_check(s(181), false), Line::Ask);
+        assert_eq!(line_check(s(182), true), Line::Fine);
+        assert_eq!(line_check(s(211), true), Line::Dead);
     }
 
     #[test]

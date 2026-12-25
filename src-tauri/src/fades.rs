@@ -13,6 +13,8 @@ use crate::vm::{Api, Layout};
 use crate::{Settings, Vm};
 use serde_json::{json, Map, Value};
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::Mutex;
 use std::time::{Duration, Instant};
 use tauri::{AppHandle, Emitter, Manager};
 
@@ -685,6 +687,43 @@ pub fn forget_scene(name: &str) {
     }
 }
 
+/// Scenes on their way in, and why the last one failed after it had started. Loading goes on in
+/// the background (the fade, Voicemeeter reading the file, levels put right after it).
+static ARRIVING: Mutex<(usize, Option<String>)> = Mutex::new((0, None));
+
+/// Counts as a scene on its way in until it's dropped.
+struct Arriving;
+
+impl Arriving {
+    fn begin() -> Arriving {
+        let mut a = ARRIVING.locked();
+        a.0 += 1;
+        a.1 = None;
+        Arriving
+    }
+    fn failed(&self, why: &str) {
+        ARRIVING.locked().1 = Some(why.to_string());
+    }
+}
+
+impl Drop for Arriving {
+    fn drop(&mut self) {
+        let mut a = ARRIVING.locked();
+        a.0 = a.0.saturating_sub(1);
+    }
+}
+
+/// Wait until no scene is on its way in any more, so what comes next isn't overwritten by it.
+/// Gives up when `stop` says so.
+pub fn scene_settled(stop: &AtomicBool) -> Result<(), String> {
+    // Longer than the longest fade: only a safety net.
+    let until = Instant::now() + Duration::from_secs(60);
+    while ARRIVING.locked().0 > 0 && !stop.load(Ordering::Relaxed) && Instant::now() < until {
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    ARRIVING.locked().1.take().map_or(Ok(()), Err)
+}
+
 /// Load a scene. With fades on, levels fade to the scene's first, then the scene loads.
 /// `done` is emitted as "scene-auto" when the scene is in (automatic switching).
 pub fn load_scene(app: &AppHandle, xml: PathBuf, done: Option<Value>) -> Result<(), String> {
@@ -821,26 +860,26 @@ fn load(
         if let Some(e) = done {
             let _ = app.emit("scene-auto", e);
         }
-        // Bus modes once Voicemeeter has the scene in, as with the levels below.
-        if let Some(saved) = saved {
-            let api = api.clone();
-            std::thread::spawn(move || {
-                std::thread::sleep(Duration::from_millis(500));
+        let arriving = Arriving::begin();
+        std::thread::spawn(move || {
+            let _arriving = arriving;
+            // Bus modes once Voicemeeter has the scene in, as with the levels below.
+            std::thread::sleep(Duration::from_millis(500));
+            if let Some(saved) = saved {
                 crate::share::scene_devices(&api, &saved);
                 restore_modes(&api, &saved);
-            });
-        }
-        // An older scene without a levels file: record its levels so it fades next time.
-        if !levels_path(&xml).exists() {
-            std::thread::spawn(move || {
-                std::thread::sleep(Duration::from_millis(900));
+            }
+            // An older scene without a levels file: record its levels so it fades next time.
+            if !levels_path(&xml).exists() {
+                std::thread::sleep(Duration::from_millis(400));
                 if xml.exists() {
                     save_levels(&app, &xml);
                 }
-            });
-        }
+            }
+        });
         return Ok(());
     };
+    let arriving = Arriving::begin();
     std::thread::spawn(move || {
         let _loading = crate::sceneundo::LOADING.locked();
         keep_before(&app, before);
@@ -870,6 +909,7 @@ fn load(
         std::thread::sleep(Duration::from_millis(ms + 60));
         if let Err(e) = api.set_string("Command.Load", &xml.to_string_lossy()) {
             log_error!("Loading scene file failed: {e}");
+            arriving.failed(&e);
             return;
         }
         if let Some(e) = done {
@@ -892,9 +932,39 @@ fn load(
                 }
             }
         }
-        let _ = api.script(&fix);
+        if !fix.is_empty() {
+            let _ = api.script(&fix);
+            std::thread::sleep(Duration::from_millis(300));
+        }
+        drop(arriving);
     });
     Ok(())
+}
+
+#[cfg(test)]
+mod arriving_tests {
+    use super::{scene_settled, Arriving};
+    use std::sync::atomic::AtomicBool;
+    use std::time::{Duration, Instant};
+
+    #[test]
+    fn a_macro_waits_until_the_scene_is_in() {
+        let go = AtomicBool::new(false);
+        let a = Arriving::begin();
+        let began = Instant::now();
+        std::thread::spawn(move || {
+            std::thread::sleep(Duration::from_millis(150));
+            a.failed("no such file");
+        });
+        assert_eq!(scene_settled(&go), Err("no such file".to_string()));
+        assert!(began.elapsed() >= Duration::from_millis(140));
+        assert_eq!(scene_settled(&go), Ok(()), "a failure is told once");
+        // A macro that's stopped doesn't wait for the scene.
+        let _still = Arriving::begin();
+        let began = Instant::now();
+        let _ = scene_settled(&AtomicBool::new(true));
+        assert!(began.elapsed() < Duration::from_millis(100));
+    }
 }
 
 #[cfg(test)]

@@ -13,6 +13,8 @@
  *                            devices, scenes, apps…), one list per group: never translated,
  *                            whole or as the {1} of a sentence, so a channel called
  *                            "Desktop" in Voicemeeter isn't shown as "Bureau"
+ *                            Sleekmeeter's own words that happen to be the same are still
+ *                            translated: the page's own text, and anything in [data-i18n].
  *   SleekI18n.missing()      English text seen on screen that has no translation yet
  *   SleekI18n.scan(root)     the same for a parsed copy of a page (scripts/i18n-check.mjs)
  *
@@ -147,10 +149,22 @@
   }
   // Text this file made. Code that copies it (a title into an aria-label) hands it back here.
   const made = new Set();
-  function t(text) {
+  // Text and attributes that were in the page before anyone's names were: Sleekmeeter's own.
+  const ownText = new WeakMap(), ownAttrs = new WeakMap();
+  (function () {
+    if (!document.body) return;
+    const w = document.createTreeWalker(document.body, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT);
+    for (let n = w.nextNode(); n; n = w.nextNode()) {
+      if (n.nodeType === 3) { if (n.data.trim()) ownText.set(n, n.data); continue; }
+      const own = {};
+      for (const a of ATTRS) if (n.hasAttribute(a)) own[a] = n.getAttribute(a);
+      if (Object.keys(own).length) ownAttrs.set(n, own);
+    }
+  })();
+  function t(text, ours = false) {
     if (!dict || !text) return text;
     const trimmed = text.trim().replace(/\s+/g, " ");
-    if (kept.has(trimmed) || made.has(trimmed)) return text;
+    if (!ours && (kept.has(trimmed) || made.has(trimmed))) return text;
     const hit = lookup(trimmed) || facts(trimmed) || sentences(trimmed);
     if (hit) { if (made.size > 6000) made.clear(); if (!dict.has(hit)) made.add(hit); }
     if (!hit) {
@@ -167,7 +181,7 @@
     if (st && node.data === st.shown) return;
     const orig = node.data;
     if (!orig.trim() || orig.length > 1500) { textState.delete(node); return; }
-    const shown = t(orig);
+    const shown = t(orig, ownText.get(node) === orig || !!node.parentElement?.closest("[data-i18n]"));
     if (shown !== orig) {
       textState.set(node, { orig, shown });
       node.data = shown;
@@ -179,7 +193,7 @@
       const v = el.getAttribute(a);
       if (v == null) continue;
       if (st && st[a] && st[a].shown === v) continue;
-      const shown = t(v);
+      const shown = t(v, ownAttrs.get(el)?.[a] === v);
       if (shown !== v) {
         st = st || {};
         st[a] = { orig: v, shown };

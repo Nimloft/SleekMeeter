@@ -180,7 +180,7 @@ pub fn run(app: &AppHandle) -> Vec<Value> {
     if vm.api.is_none() {
         out.push(voicemeeter_download(
             "Voicemeeter's remote library",
-            "Sleekmeeter couldn't load Voicemeeter's remote library (VoicemeeterRemote64.dll). Voicemeeter Banana or Potato needs to be installed, then restart Sleekmeeter.",
+            "Sleekmeeter couldn't load Voicemeeter's remote library (VoicemeeterRemote64.dll). Install Voicemeeter (Standard, Banana or Potato), then reopen Sleekmeeter.",
         ));
     } else if snap["connected"].as_bool().unwrap_or(false) {
         let edition = snap["edition"].as_i64().unwrap_or(2) as i32;
@@ -189,7 +189,7 @@ pub fn run(app: &AppHandle) -> Vec<Value> {
     } else if snap["installed"].as_bool() == Some(false) {
         out.push(voicemeeter_download(
             "Voicemeeter",
-            "Voicemeeter doesn't seem to be installed. Install Voicemeeter Banana or Potato.",
+            "Voicemeeter doesn't seem to be installed. Install Voicemeeter (Standard, Banana or Potato).",
         ));
     } else {
         out.push(item(

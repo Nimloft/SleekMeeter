@@ -181,7 +181,7 @@
     }
   },
   "com.nimloft.sleekmeeter.mixdial": {
-    "Name": "Ausgangsmix",
+    "Name": "Ausgangsmix (Potato)",
     "Tooltip": "Voicemeeter Potato: Drehen stellt den Pegel eines Eingangs auf einem Ausgang ein, etwa weniger Spiel im Stream. Drücken oder Tippen gleicht an den Hauptpegel an.",
     "Encoder": {
       "TriggerDescription": {
@@ -280,6 +280,7 @@
     "Preset": "Voreinstellung",
     "Choose the voice in Sleekmeeter: ⋯ → Voice and effects.": "Wähle die Stimme in Sleekmeeter: ⋯ → Stimme und Effekte.",
     "Switches this mic's voice effect on or off.": "Schaltet den Stimmeffekt dieses Mikros an oder aus.",
+    "Voicemeeter Standard and Banana: use Channel level instead.": "Voicemeeter Standard und Banana: Nutze stattdessen Kanalpegel.",
     "Voicemeeter Potato only.": "Nur Voicemeeter Potato.",
     "Voicemeeter Potato only": "Nur Voicemeeter Potato",
     "Voicemeeter Banana and Potato only.": "Nur Voicemeeter Banana und Potato.",
@@ -571,7 +572,7 @@
     "WRONG KEY": "FALSCHER SCHLÜSSEL",
     "Not playing audio": "Spielt keinen Ton",
     "POTATO ONLY": "NUR POTATO",
-    "Needs Voicemeeter Potato": "Braucht Voicemeeter Potato",
+    "Use Channel level instead": "Stattdessen Kanalpegel nutzen",
     "CENTRED": "MITTE",
     "SET UP GAME / CHAT": "SPIEL/CHAT EINRICHTEN",
     "Use Game / Chat in Sleekmeeter": "Spiel/Chat in Sleekmeeter nutzen",

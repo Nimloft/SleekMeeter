@@ -12,7 +12,7 @@
   ReadRegStr $R8 HKLM "SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\VB:Voicemeeter {17359A74-1236-5467}" "UninstallString"
   SetRegView 64
   StrCmp $R8 "" 0 sleekmeeter_vm_done
-  MessageBox MB_YESNOCANCEL|MB_ICONINFORMATION "Sleekmeeter needs Voicemeeter (Banana or Potato), a free mixer made by VB-Audio, and it isn't installed on this PC.$\r$\n$\r$\nYes: open VB-Audio's download page, then keep installing Sleekmeeter$\r$\nNo: keep installing Sleekmeeter without it$\r$\nCancel: stop$\r$\n$\r$\nAfter installing Voicemeeter, restart your PC once so its audio drivers start working." IDYES sleekmeeter_vm_open IDNO sleekmeeter_vm_done
+  MessageBox MB_YESNOCANCEL|MB_ICONINFORMATION "Sleekmeeter needs Voicemeeter (Standard, Banana or Potato), a free mixer made by VB-Audio, and it isn't installed on this PC.$\r$\n$\r$\nYes: open VB-Audio's download page, then keep installing Sleekmeeter$\r$\nNo: keep installing Sleekmeeter without it$\r$\nCancel: stop$\r$\n$\r$\nAfter installing Voicemeeter, restart your PC once so its audio drivers start working." IDYES sleekmeeter_vm_open IDNO sleekmeeter_vm_done
   Quit
   sleekmeeter_vm_open:
   ExecShell "open" "https://vb-audio.com/Voicemeeter/banana.htm"

@@ -7,8 +7,30 @@ use serde_json::{json, Value};
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
-/// When it was asked, whether browsers counted, and the answer.
-static SONG: Mutex<Option<(Instant, bool, Value)>> = Mutex::new(None);
+/// The last answer from Windows, and whether it's being asked again now.
+struct Song {
+    at: Option<Instant>,
+    value: Value,
+    asking: Option<Instant>,
+}
+
+const NEW: Song = Song {
+    at: None,
+    value: Value::Null,
+    asking: None,
+};
+
+/// Without web browsers, and with them.
+static SONGS: [Mutex<Song>; 2] = [Mutex::new(NEW), Mutex::new(NEW)];
+
+/// An answer is used this long before Windows is asked again.
+const FRESH: Duration = Duration::from_secs(1);
+/// The longest anyone waits for an answer. After that they get the last one.
+const PATIENCE: Duration = Duration::from_millis(400);
+/// With no newer answer for this long, a song isn't shown as playing any more.
+const STALE: Duration = Duration::from_secs(10);
+/// A player that never answers is asked again this much later.
+const GIVE_UP: Duration = Duration::from_secs(60);
 
 /// Web browsers play videos too, and their titles aren't always for the stream.
 fn is_browser(app: &str) -> bool {
@@ -32,21 +54,48 @@ fn is_browser(app: &str) -> bool {
 
 /// `{ title, artist }`, or null when nothing plays. Asks Windows at most once a second.
 pub fn song(browsers: bool) -> Value {
-    let mut s = SONG.locked();
-    if let Some((at, with, v)) = s.as_ref() {
-        if *with == browsers && at.elapsed() < Duration::from_secs(1) {
-            return v.clone();
+    song_from(&SONGS[browsers as usize], move || {
+        imp::playing(browsers)
+            .map(|(title, artist)| {
+                let cut = |s: String| s.trim().chars().take(120).collect::<String>();
+                json!({ "title": cut(title), "artist": cut(artist) })
+            })
+            .filter(|v| v["title"] != "")
+            .unwrap_or(Value::Null)
+    })
+}
+
+/// Windows passes the question on to the player, and one that hangs never answers. So it's asked
+/// on a thread of its own: the phone page and the Stream Deck wait for this.
+fn song_from(slot: &'static Mutex<Song>, ask: impl FnOnce() -> Value + Send + 'static) -> Value {
+    let last = |s: &Song| match s.at {
+        Some(at) if at.elapsed() < STALE => s.value.clone(),
+        _ => Value::Null,
+    };
+    let (tx, rx) = std::sync::mpsc::channel();
+    {
+        let mut s = slot.locked();
+        if s.at.is_some_and(|t| t.elapsed() < FRESH)
+            || s.asking.is_some_and(|t| t.elapsed() < GIVE_UP)
+        {
+            return last(&s);
         }
+        s.asking = Some(Instant::now());
     }
-    let v = imp::playing(browsers)
-        .map(|(title, artist)| {
-            let cut = |s: String| s.trim().chars().take(120).collect::<String>();
-            json!({ "title": cut(title), "artist": cut(artist) })
-        })
-        .filter(|v| v["title"] != "")
-        .unwrap_or(Value::Null);
-    *s = Some((Instant::now(), browsers, v.clone()));
-    v
+    std::thread::spawn(move || {
+        let value = ask();
+        {
+            let mut s = slot.locked();
+            *s = Song {
+                at: Some(Instant::now()),
+                value,
+                asking: None,
+            };
+        }
+        let _ = tx.send(());
+    });
+    let _ = rx.recv_timeout(PATIENCE);
+    last(&slot.locked())
 }
 
 /// The players Sleekmeeter paused last, so "play" starts those again and not some other one.
@@ -180,6 +229,27 @@ mod imp {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_player_that_hangs_holds_nobody_up() {
+        static SLOT: Mutex<Song> = Mutex::new(NEW);
+        let song = json!({ "title": "A", "artist": "B" });
+        let answer = song.clone();
+        assert_eq!(song_from(&SLOT, move || answer), song);
+        SLOT.locked().at = Some(Instant::now() - Duration::from_secs(2));
+        // This one never answers: the last song is given, soon.
+        let began = Instant::now();
+        let hang = || {
+            std::thread::sleep(Duration::from_secs(5));
+            Value::Null
+        };
+        assert_eq!(song_from(&SLOT, hang), song);
+        assert!(began.elapsed() < Duration::from_secs(2));
+        // And the next to ask doesn't wait at all.
+        let began = Instant::now();
+        song_from(&SLOT, || unreachable!("asked twice"));
+        assert!(began.elapsed() < Duration::from_millis(200));
+    }
 
     #[test]
     fn browsers_are_told_from_players() {

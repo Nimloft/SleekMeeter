@@ -2064,7 +2064,8 @@ SleekI18n.add("ja", "日本語", {
   "Running and connected: {1} {2}.": "起動して接続済み: {1} {2}。",
   "This Voicemeeter is newer than the one Sleekmeeter was tested with ({1}). If something doesn't work, include the Voicemeeter version when you report it.": "この Voicemeeter は、Sleekmeeter のテストに使ったもの（{1}）より新しいバージョンです。うまく動かない場合は、報告時に Voicemeeter のバージョンを書いてください。",
   "Voicemeeter's remote library": "Voicemeeter のリモートライブラリ",
-  "Voicemeeter doesn't seem to be installed. Install Voicemeeter Banana or Potato.": "Voicemeeter がインストールされていないようです。Voicemeeter Banana か Potato をインストールしてください。",
+  "Sleekmeeter couldn't load Voicemeeter's remote library (VoicemeeterRemote64.dll). Install Voicemeeter (Standard, Banana or Potato), then reopen Sleekmeeter.": "Voicemeeter のリモートライブラリ（VoicemeeterRemote64.dll）を読み込めませんでした。Voicemeeter（Standard、Banana、Potato）をインストールしてから、Sleekmeeter を開き直してください。",
+  "Voicemeeter doesn't seem to be installed. Install Voicemeeter (Standard, Banana or Potato).": "Voicemeeter がインストールされていないようです。Voicemeeter（Standard、Banana、Potato）をインストールしてください。",
   "Voicemeeter isn't running. Start it, or turn on \"Start Voicemeeter if it isn't running\" in Settings → Startup.": "Voicemeeter が起動していません。起動するか、設定 → 起動 で「Voicemeeter が起動していなければ起動」をオンにしてください。",
   "Nothing to check until Voicemeeter is running with devices chosen.": "Voicemeeter がデバイスを選んで起動するまで確認するものはありません。",
   "Couldn't read Windows' device list.": "Windows のデバイス一覧を読み取れませんでした。",
@@ -3781,4 +3782,7 @@ SleekI18n.add("ja", "日本語", {
   "You're hearing the new levels now.": "新しい音量で再生しています。",
   "Your mix is already balanced": "ミックスはすでに整っています",
   "Wheel: level · Left and right click: channel · Middle click: mute": "ホイール: 音量 · 左右クリック: チャンネル · 中クリック: ミュート",
+  "Stopped, because you picked another channel.": "別のチャンネルを選んだため停止しました。",
+  "There's no scene “{1}”": "シーン「{1}」はありません",
+  "There are no output profiles yet": "出力プロファイルはまだありません",
 });

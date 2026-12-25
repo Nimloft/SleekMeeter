@@ -91,7 +91,7 @@ test('existing handlers still send the expected API actions and gain payloads', 
     fetch: async (url, options) => { calls.push({ url, body: options.body && JSON.parse(options.body) }); return { ok: true, json: async () => ({}) }; },
   };
   vm.createContext(sandbox);
-  vm.runInContext(source + '\nthis.testPlugin = { onKeyDown, onMessage, levelTick, levelOf, setState(s) { st=s; status="ok"; }, setSocket(s) { ws=s; }, setApps(a) { apps=a; appsStatus="ok"; } };', sandbox);
+  vm.runInContext(source + '\nthis.testPlugin = { contexts, onKeyDown, onMessage, levelTick, levelOf, setState(s) { st=s; status="ok"; }, setSocket(s) { ws=s; }, setApps(a) { apps=a; appsStatus="ok"; } };', sandbox);
   const p = sandbox.testPlugin;
   p.setState({ connected: true, strips: [{ key: 'Strip[0]', name: 'Mic', gain: -10, mute: false, a: [1], b: [0] }], buses: [] });
   p.setSocket({ open: true, send: value => events.push(JSON.parse(value)) });
@@ -169,6 +169,14 @@ test('existing handlers still send the expected API actions and gain payloads', 
   p.onMessage(JSON.stringify({event:'willAppear',action:uuid+'.mixdial',context:'mix-dial',payload:{controller:'Encoder',settings:{channel:'Strip[0]',bus:'B3',step:'2'}}}));
   p.onMessage(JSON.stringify({event:'dialRotate',context:'mix-dial',payload:{ticks:-1}}));
   assert.equal(calls.at(-1).url,'http://127.0.0.1:8787/api/layer');assert.deepEqual(calls.at(-1).body,{key:'Strip[0]',bus:7,db:-18});
+  // Its live meter works with no other metered dial on the deck.
+  const others=[...p.contexts].filter(([k])=>k!=='mix-dial');for(const [k] of others)p.contexts.delete(k);
+  const plainFetch=sandbox.fetch;
+  sandbox.fetch=async url=>{calls.push({url});return{ok:true,json:async()=>({levels:{inputs:[[-20.4,-30]],outputs:[[-5,-4.6]]}})};};
+  await p.levelTick();
+  assert.equal(calls.at(-1).url,'http://127.0.0.1:8787/api/levels','an Output mix dial on its own asks for levels');
+  for(const [k,v] of others)p.contexts.set(k,v);
+  sandbox.fetch=plainFetch;
   await p.onKeyDown('mix-key',{action:'mixfor',settings:{bus:'B3'}});
   assert.equal(calls.at(-1).url,'http://127.0.0.1:8787/api/mixfor');assert.deepEqual(calls.at(-1).body,{bus:7});
   await p.onKeyDown('mix-key',{action:'mixfor',settings:{bus:'B3'}});

@@ -2064,7 +2064,8 @@ SleekI18n.add("de", "Deutsch", {
   "Running and connected: {1} {2}.": "Läuft und ist verbunden: {1} {2}.",
   "This Voicemeeter is newer than the one Sleekmeeter was tested with ({1}). If something doesn't work, include the Voicemeeter version when you report it.": "Dieses Voicemeeter ist neuer als das, mit dem Sleekmeeter getestet wurde ({1}). Wenn etwas nicht funktioniert, nenne beim Melden die Voicemeeter-Version.",
   "Voicemeeter's remote library": "Die Remote-Bibliothek von Voicemeeter",
-  "Voicemeeter doesn't seem to be installed. Install Voicemeeter Banana or Potato.": "Voicemeeter scheint nicht installiert zu sein. Installiere Voicemeeter Banana oder Potato.",
+  "Sleekmeeter couldn't load Voicemeeter's remote library (VoicemeeterRemote64.dll). Install Voicemeeter (Standard, Banana or Potato), then reopen Sleekmeeter.": "Sleekmeeter konnte die Remote-Bibliothek von Voicemeeter (VoicemeeterRemote64.dll) nicht laden. Installiere Voicemeeter (Standard, Banana oder Potato) und öffne Sleekmeeter dann erneut.",
+  "Voicemeeter doesn't seem to be installed. Install Voicemeeter (Standard, Banana or Potato).": "Voicemeeter scheint nicht installiert zu sein. Installiere Voicemeeter (Standard, Banana oder Potato).",
   "Voicemeeter isn't running. Start it, or turn on \"Start Voicemeeter if it isn't running\" in Settings → Startup.": "Voicemeeter läuft nicht. Starte es oder schalte „Voicemeeter starten, falls es nicht läuft“ unter Einstellungen → Start ein.",
   "Nothing to check until Voicemeeter is running with devices chosen.": "Nichts zu prüfen, bis Voicemeeter mit gewählten Geräten läuft.",
   "Couldn't read Windows' device list.": "Die Geräteliste von Windows konnte nicht gelesen werden.",
@@ -3781,4 +3782,7 @@ SleekI18n.add("de", "Deutsch", {
   "You're hearing the new levels now.": "Du hörst jetzt die neuen Pegel.",
   "Your mix is already balanced": "Dein Mix ist schon ausgewogen",
   "Wheel: level · Left and right click: channel · Middle click: mute": "Mausrad: Pegel · Links- und Rechtsklick: Kanal · Mittelklick: stumm",
+  "Stopped, because you picked another channel.": "Gestoppt, weil du einen anderen Kanal gewählt hast.",
+  "There's no scene “{1}”": "Es gibt keine Szene „{1}“",
+  "There are no output profiles yet": "Es gibt noch keine Ausgangsprofile",
 });

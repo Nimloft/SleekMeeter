@@ -129,7 +129,7 @@ function buildFields() {
     h += row("Dial press", `<select data-k="press">${opts([{ v: "match", t: "Match the main level" }, { v: "none", t: "Do nothing" }], settings.press || "match")}</select>`);
     h += row("Touch", `<select data-k="tap">${opts([{ v: "match", t: "Tap to match the main level" }, { v: "none", t: "Do nothing" }], settings.tap || "match")}</select>`);
     h += row("Live meter", `<input type="checkbox" data-k="showMeter" aria-label="Live meter" ${settings.showMeter !== false ? "checked" : ""}>`);
-    h += '<p class="hint">Voicemeeter Potato only. Sets this input\'s own level on one output (its gain layer), for example less game on your stream than in your headphones.</p>';
+    h += '<p class="hint">Voicemeeter Potato only. Sets this input\'s own level on one output (its gain layer), for example less game on your stream than in your headphones.</p><p class="hint">Voicemeeter Standard and Banana: use Channel level instead.</p>';
   } else if (action === "mixfor") {
     h += row("Output", `<select data-k="bus">${opts([{ v: "all", t: "All outputs" }, ...["A1", "A2", "A3", "A4", "A5", "B1", "B2", "B3"].map((x) => ({ v: x, t: x }))], settings.bus || "B3")}</select>`);
     h += '<p class="hint">Voicemeeter Potato only. Press to make the input faders set this output\'s mix, and press again to go back to all outputs.</p>';

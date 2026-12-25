@@ -61,7 +61,7 @@ When Sleekmeeter installs the new plugin, it deletes the old `com.minimalhandle.
 | **Now Playing + channel** | Dial | Album art, title, artist and elapsed/total time. Turn for channel level, press to mute and tap to play/pause (configurable). |
 | **Now Playing + tracks** | Dial | Album art, title and track time. Turn to change track, press or tap to play or pause. |
 | **Game / Chat dial** | Dial | Turn left for more game, right for more chat, like the Game / Chat slider in Sleekmeeter. Press or tap to centre. |
-| **Output mix** | Dial | Voicemeeter Potato: one input's level on one output (its gain layer), for example less game on your stream (B3) than in your headphones. Press or tap to match the input's main level. |
+| **Output mix (Potato)** | Dial | Voicemeeter Potato only (on Standard and Banana, use **Channel level**): one input's level on one output (its gain layer), for example less game on your stream (B3) than in your headphones. Press or tap to match the input's main level. |
 | **App volume** | Dial | Pick an app such as Discord or a game. Turn to change its volume, press or tap to mute it. Needs the latest Sleekmeeter. |
 | **Now Playing key** | Key | Album art, title and a progress rail on any Stream Deck. Press to play or pause, or set it to next or previous track. |
 | **Mute mic** | Key | Green mic when active, red/slashed when muted, and flashing **YOU'RE MUTED** while you talk into it muted (with the "You're muted" warning on in Sleekmeeter). Uses your first input unless you pick another channel; existing Hold to talk mode is retained. |

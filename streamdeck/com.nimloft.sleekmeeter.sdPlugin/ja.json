@@ -181,7 +181,7 @@
     }
   },
   "com.nimloft.sleekmeeter.mixdial": {
-    "Name": "出力ミックス",
+    "Name": "出力ミックス (Potato)",
     "Tooltip": "Voicemeeter Potato：回すと 1 つの出力での入力レベルを設定、押すかタップでメインレベルに合わせます。",
     "Encoder": {
       "TriggerDescription": {
@@ -280,6 +280,7 @@
     "Preset": "プリセット",
     "Choose the voice in Sleekmeeter: ⋯ → Voice and effects.": "声は Sleekmeeter の ⋯ → 声とエフェクト で選びます。",
     "Switches this mic's voice effect on or off.": "このマイクのボイスエフェクトをオン / オフします。",
+    "Voicemeeter Standard and Banana: use Channel level instead.": "Voicemeeter Standard と Banana では「チャンネルのレベル」を使ってください。",
     "Voicemeeter Potato only.": "Voicemeeter Potato 専用です。",
     "Voicemeeter Potato only": "Voicemeeter Potato 専用",
     "Voicemeeter Banana and Potato only.": "Voicemeeter Banana と Potato 専用です。",
@@ -571,7 +572,7 @@
     "WRONG KEY": "キーが違います",
     "Not playing audio": "音声なし",
     "POTATO ONLY": "POTATO 専用",
-    "Needs Voicemeeter Potato": "Voicemeeter Potato が必要",
+    "Use Channel level instead": "「チャンネルのレベル」を使用",
     "CENTRED": "中央",
     "SET UP GAME / CHAT": "ゲーム / チャットを設定",
     "Use Game / Chat in Sleekmeeter": "アプリのゲーム / チャットで",

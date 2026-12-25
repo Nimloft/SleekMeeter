@@ -670,7 +670,7 @@ $("#addReward").addEventListener("click", () => {
   }, 1000);
 });
 function syncTwitch() {
-  engine.listScenes().then((n) => { knownScenes = n; }).catch(() => {}).then(() => { renderTwitchCmds(); renderChatEvents(); renderTwitchRewards(); });
+  engine.listScenes().then(setKnownScenes).catch(() => {}).then(() => { renderTwitchCmds(); renderChatEvents(); renderTwitchRewards(); });
   stopLearn("");
   const t = TW();
   $("#twitchOn").checked = !!t.on;

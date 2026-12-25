@@ -530,7 +530,7 @@ pub fn spawn(app: AppHandle) {
                     };
                     // Only if nothing else changed the outputs since, and the old profile is still saved.
                     if still && exists {
-                        outputs::switch_with_osd(&app, &before, &format!("{device} unplugged"));
+                        let _ = outputs::switch_with_osd(&app, &before, &format!("{device} unplugged"));
                     }
                 }
             }
@@ -553,7 +553,7 @@ pub fn spawn(app: AppHandle) {
                             outputs::current(&s, &current)
                         };
                         if before.as_deref() != Some(profile.as_str()) {
-                            outputs::switch_with_osd(&app, profile, &format!("{name} connected"));
+                            let _ = outputs::switch_with_osd(&app, profile, &format!("{name} connected"));
                             switched = true;
                             came_from = before.map(|b| (name.clone(), profile.clone(), b));
                         }

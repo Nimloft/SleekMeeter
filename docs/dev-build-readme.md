@@ -13,7 +13,7 @@ published version when it becomes available.
 
 ## What to try
 
-This build is for 0.25.0-beta.1. The newest part is the mixer that explains itself:
+This build is for 0.25.0-beta.2. The newest part is the mixer that explains itself:
 
 1. **In-game mixer.** In **Settings → Controls & remote → In-game mixer**, add the shortcut and
    hold **Ctrl+Alt+G** in a borderless game. The wheel, clicks, arrow keys and a gamepad should

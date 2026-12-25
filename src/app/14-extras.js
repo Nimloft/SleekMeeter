@@ -975,7 +975,7 @@ function openDelay() {
   for (const ch of hwInputs()) mic.appendChild(new Option(displayName(ch), ch.prefix));
   mic.value = settings.myMic || "Strip[0]";
   if (mic.selectedIndex < 0) mic.selectedIndex = 0;
-  delayFound = [];
+  delayFound = []; delayBefore = null;
   paintDelay();
   if (!delayDlg.open) delayDlg.showModal();
 }
@@ -1002,7 +1002,10 @@ async function setDelays(list) {
 $("#delayApply").addEventListener("click", async () => {
   const use = delayFound.filter((r) => r.delay != null);
   try {
-    delayBefore = use.map((r) => [r.bus, r.now]);
+    // Applied more than once: "back" stays the delays from before the first time.
+    const kept = new Map(delayBefore || []);
+    for (const r of use) if (!kept.has(r.bus)) kept.set(r.bus, r.now);
+    delayBefore = [...kept];
     await setDelays(use.map((r) => [r.bus, r.delay]));
     for (const r of use) r.now = r.delay;
     paintDelay("Set. Your speakers play together now. Test again to check.");

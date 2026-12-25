@@ -655,7 +655,21 @@ const NO_TARGET = new Set(["window", "gamemixer", "duck", "record", "outputnext"
 // Actions whose second box is a list of names, not channels.
 const NAMED = { output: "Output profile", scene: "Scene", sound: "Sound", soundstopone: "Sound", vban: "VBAN command", macro: "Macro", obsscene: "OBS scene" };
 const NONE_YET = { output: "Save a profile first", scene: "Save a scene first", vban: "Save a VBAN command first", macro: "Make a macro first", obsscene: "Connect OBS first" };
-let knownScenes = [];
+let knownScenes = [], scenesLoaded = false;
+// The scenes there are, for every list that offers them. Open lists follow when that changes.
+function setKnownScenes(names) {
+  const same = scenesLoaded && names.join("|") === knownScenes.join("|");
+  knownScenes = names; scenesLoaded = true;
+  if (!same && settingsDlg.open) { renderHotkeys(); renderMacros(); renderMidi(); }
+}
+const refreshScenes = () => { engine.listScenes().then(setKnownScenes).catch(() => {}); };
+// What a row is set to but can't be picked any more (deleted, or not in this edition of
+// Voicemeeter) stays chosen and says so, instead of quietly becoming the first in the list.
+function keepTarget(tgt, h, name, gone = "deleted") {
+  if (!h.target || [...tgt.options].some((o) => o.value === h.target)) return;
+  tgt.prepend(new Option(gone ? `${name} (${gone})` : name, h.target));
+}
+const keepChannel = (tgt, h) => keepTarget(tgt, h, h.target, "gone");
 const namesFor = (action) => action === "output" ? (settings.outputProfiles || []).map((p) => p.name)
   : action === "macro" ? (settings.macros || []).map((m) => m.name).filter(Boolean)
   : action === "obsscene" ? obsState?.scenes || []
@@ -666,12 +680,12 @@ function fillTarget(tgt, h) {
   tgt.textContent = "";
   if (NAMED[h.action]) {
     tgt.setAttribute("aria-label", NAMED[h.action]);
-    let names = namesFor(h.action);
-    // OBS is often closed while you set things up: the scene you chose stays.
-    if (h.action === "obsscene" && h.target && !names.includes(h.target)) names = [h.target, ...names];
-    if (!names.length) { tgt.appendChild(new Option(NONE_YET[h.action] || "Add a sound first", "")); tgt.value = ""; return; }
+    const names = namesFor(h.action);
+    if (!names.length && !h.target) { tgt.appendChild(new Option(NONE_YET[h.action] || "Add a sound first", "")); tgt.value = ""; return; }
     for (const n of names) tgt.appendChild(new Option(n, n));
-    if (!names.includes(h.target)) h.target = names[0];
+    // OBS is often closed while you set things up, and scenes take a moment to list.
+    keepTarget(tgt, h, h.target, h.action === "obsscene" || (h.action === "scene" && !scenesLoaded) ? "" : "deleted");
+    h.target ||= names[0];
     tgt.value = h.target;
     return;
   }
@@ -683,7 +697,8 @@ function fillTarget(tgt, h) {
       for (const b of chans.filter((c) => c.kind === "bus")) group.appendChild(new Option(`${displayName(ch)} → ${b.info.id}`, `${ch.prefix}.${b.info.param}`));
       tgt.appendChild(group);
     }
-    if (![...tgt.options].some((o) => o.value === h.target)) h.target = tgt.options[0]?.value || "";
+    keepChannel(tgt, h);
+    h.target ||= tgt.options[0]?.value || "";
     tgt.value = h.target;
     return;
   }
@@ -699,7 +714,8 @@ function fillTarget(tgt, h) {
     tgt.setAttribute("aria-label", "Mixer view");
     tgt.appendChild(new Option("Everything", ""));
     for (const v of mixerViews()) { const o = new Option(v.name, v.name); o.dataset.noI18n = ""; tgt.appendChild(o); }
-    if (![...tgt.options].some((o) => o.value === h.target)) h.target = "";
+    keepTarget(tgt, h, h.target);
+    h.target ||= "";
     tgt.value = h.target;
     return;
   }
@@ -714,15 +730,16 @@ function fillTarget(tgt, h) {
     tgt.setAttribute("aria-label", "Input");
     const list = chans.filter((c) => c.kind === "strip");
     for (const ch of list) tgt.appendChild(new Option(displayName(ch), ch.prefix));
-    if (!list.some((c) => c.prefix === h.target)) h.target = list[0]?.prefix || "";
+    keepChannel(tgt, h);
+    h.target ||= list[0]?.prefix || "";
     tgt.value = h.target;
     return;
   }
   if (h.action === "micfx" || h.action === "micengine") {
     tgt.setAttribute("aria-label", "Mic");
     for (const [l, v] of micTargets()) tgt.appendChild(new Option(l, v));
-    if (![...tgt.options].some((o) => o.value === (h.target || ""))) h.target = "";
-    tgt.value = h.target || "";
+    keepChannel(tgt, h);
+    tgt.value = h.target ||= "";
     return;
   }
   if (h.action === "volumelimit") {
@@ -730,6 +747,7 @@ function fillTarget(tgt, h) {
     tgt.setAttribute("aria-label", "Channel");
     for (const ch of [...chans.filter((c) => c.kind === "bus"), ...chans.filter((c) => c.kind !== "bus")]) tgt.appendChild(new Option(displayName(ch), ch.prefix));
     if (!/^(Strip|Bus)\[/.test(h.target || "")) h.target = "Bus[0]";
+    keepChannel(tgt, h);
     tgt.value = h.target;
     return;
   }
@@ -738,7 +756,8 @@ function fillTarget(tgt, h) {
     tgt.setAttribute("aria-label", "Output");
     const outs = chans.filter((c) => c.kind === "bus");
     for (const ch of outs) tgt.appendChild(new Option(displayName(ch), ch.prefix));
-    if (!outs.some((c) => c.prefix === h.target)) h.target = outs.some((c) => c.prefix === settings.autoUpmix?.bus) ? settings.autoUpmix.bus : "Bus[0]";
+    keepChannel(tgt, h);
+    if (!h.target) h.target = outs.some((c) => c.prefix === settings.autoUpmix?.bus) ? settings.autoUpmix.bus : "Bus[0]";
     tgt.value = h.target;
     return;
   }
@@ -746,20 +765,23 @@ function fillTarget(tgt, h) {
     tgt.setAttribute("aria-label", "Channel");
     const list = h.action === "voicefx" ? hwInputs() : eqChannels();
     for (const ch of list) tgt.appendChild(new Option(displayName(ch), ch.prefix));
-    if (!list.some((c) => c.prefix === h.target)) h.target = list[0]?.prefix || "";
+    keepChannel(tgt, h);
+    h.target ||= list[0]?.prefix || "";
     tgt.value = h.target;
     return;
   }
   if (h.action === "eqpreset") {
     // "Bus[0]:My headphones": one of your own presets on one channel, grouped by channel.
     tgt.setAttribute("aria-label", "Channel and EQ preset");
-    if (!eqPresets().length) { tgt.appendChild(new Option("Save an EQ preset first", "")); tgt.value = h.target = ""; return; }
+    if (!eqPresets().length && !h.target) { tgt.appendChild(new Option("Save an EQ preset first", "")); tgt.value = h.target = ""; return; }
     for (const ch of eqChannels()) {
       const group = Object.assign(document.createElement("optgroup"), { label: displayName(ch) });
       for (const p of eqPresets()) group.appendChild(new Option(p.name, `${ch.prefix}:${p.name}`));
       tgt.appendChild(group);
     }
-    if (![...tgt.options].some((o) => o.value === h.target)) h.target = tgt.options[0]?.value || "";
+    const at = String(h.target || "").indexOf(":"), preset = String(h.target || "").slice(at + 1);
+    if (eqPresets().some((p) => p.name === preset)) keepChannel(tgt, h); else keepTarget(tgt, h, preset);
+    h.target ||= tgt.options[0]?.value || "";
     tgt.value = h.target;
     return;
   }
@@ -806,13 +828,15 @@ function fillTarget(tgt, h) {
       group.appendChild(new Option(BUS_MODE_NAMES.normal, `${ch.prefix}:normal`));
       tgt.appendChild(group);
     }
-    if (![...tgt.options].some((o) => o.value === h.target)) h.target = "Bus[0]:UpMix41";
+    keepChannel(tgt, h);
+    h.target ||= "Bus[0]:UpMix41";
     tgt.value = h.target;
     return;
   }
   tgt.setAttribute("aria-label", "Channel");
   for (const ch of chans) tgt.appendChild(new Option(displayName(ch), ch.prefix));
   if (!/^(Strip|Bus)\[/.test(h.target || "")) h.target = "Strip[0]";
+  keepChannel(tgt, h);
   tgt.value = h.target;
 }
 // Numbers some actions carry after their channel, as "Strip[0]:5" or "Strip[0]:-12:3":
@@ -867,7 +891,9 @@ function targetBox(h, changed, fill = fillTarget) {
 function switchAction(h, to) {
   const ch = /^(?:Strip|Bus)\[\d+\]/.exec(h.target || "")?.[0];
   h.action = to;
-  h.target = ch && !NAMED[to] && !COMBINED.has(to) && !NO_TARGET.has(to) ? ch : "";
+  const only = { solo: () => chans.filter((c) => c.kind === "strip"), voicefx: hwInputs, eq: eqChannels, eqab: eqChannels, autoupmix: () => chans.filter((c) => c.kind === "bus"), micfx: hwInputs, micengine: hwInputs }[to];
+  const fits = ch && !NAMED[to] && !COMBINED.has(to) && !NO_TARGET.has(to) && (!only || only().some((c) => c.prefix === ch));
+  h.target = fits ? ch : "";
 }
 // The two boxes of a row (action, what it's for). Returns them ready to put in place.
 function actionBoxes(h, actions, label, changed) {
@@ -900,7 +926,7 @@ function keysText(keys) {
 }
 function renderHotkeys() {
   paintGameMix();
-  engine.listScenes().then((n) => { if (n.join("|") !== knownScenes.join("|")) { knownScenes = n; if ((settings.hotkeys || []).some((h) => h.action === "scene")) renderHotkeys(); } }).catch(() => {});
+  refreshScenes();
   const list = $("#hotkeyList");
   list.textContent = "";
   (settings.hotkeys || []).forEach((h, idx) => {

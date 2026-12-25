@@ -87,6 +87,51 @@ impl Shape {
     }
 }
 
+/// Copy how a sound plays (trim, fades, loop, second press) to another entry, tidied up: it can
+/// come from someone else's file. What's as usual isn't written.
+pub fn copy_shape(from: &Value, to: &mut Value) {
+    let s = Shape::from_json(from);
+    for (key, secs) in [
+        ("start", s.start),
+        ("end", s.end),
+        ("fadeIn", s.fade_in),
+        ("fadeOut", s.fade_out),
+    ] {
+        if secs > 0.0 {
+            to[key] = json!((secs as f64 * 1000.0).round() / 1000.0);
+        }
+    }
+    if s.looped {
+        to["loop"] = json!(true);
+    }
+    if matches!(s.again.as_str(), "stop" | "restart") {
+        to["again"] = json!(s.again);
+    }
+}
+
+/// Notices a sound that stopped moving: Windows took its device away (unplugged, or its format
+/// changed), and nothing plays on that stream any more.
+struct Progress {
+    at: std::time::Duration,
+    since: std::time::Instant,
+}
+
+impl Progress {
+    fn new(now: std::time::Instant) -> Progress {
+        Progress {
+            at: std::time::Duration::ZERO,
+            since: now,
+        }
+    }
+    fn stuck(&mut self, at: std::time::Duration, now: std::time::Instant) -> bool {
+        if at != self.at {
+            self.at = at;
+            self.since = now;
+        }
+        now.duration_since(self.since) >= std::time::Duration::from_millis(1500)
+    }
+}
+
 /// Loudest sample in each of `count` equal parts, 0 to 1: the waveform in the editor.
 fn peaks(data: &[f32], count: usize) -> Vec<f32> {
     if data.is_empty() || count == 0 {
@@ -105,7 +150,7 @@ fn peaks(data: &[f32], count: usize) -> Vec<f32> {
 
 #[cfg(windows)]
 mod player {
-    use super::Shape;
+    use super::{Progress, Shape};
     use crate::LockExt;
     use rodio::buffer::SamplesBuffer;
     use rodio::cpal::traits::{DeviceTrait, HostTrait};
@@ -114,7 +159,7 @@ mod player {
     use std::io::BufReader;
     use std::sync::mpsc::{channel, Receiver, Sender};
     use std::sync::{Mutex, OnceLock};
-    use std::time::Duration;
+    use std::time::{Duration, Instant};
 
     /// A clip that's trimmed, faded or looped is held in memory: up to this many seconds.
     const MAX_SECS: usize = 300;
@@ -243,9 +288,56 @@ mod player {
         Ok(sink)
     }
 
+    /// The open output, and what it was opened for.
+    struct Output {
+        wanted: String,
+        /// Windows' device changes at that time (devnotify.rs).
+        changes: u64,
+        handle: OutputStreamHandle,
+        _stream: OutputStream,
+    }
+
+    fn output(wanted: &str) -> Option<Output> {
+        let changes = crate::devnotify::now();
+        match open(wanted) {
+            Ok((stream, handle)) => Some(Output {
+                wanted: wanted.to_string(),
+                changes,
+                handle,
+                _stream: stream,
+            }),
+            Err(e) => {
+                log_warn!("Soundboard: couldn't open the output device: {e}");
+                None
+            }
+        }
+    }
+
+    struct Playing {
+        name: String,
+        sink: Sink,
+        progress: Progress,
+        /// To start it once more on a new stream; gone after that.
+        again: Option<Box<Play>>,
+    }
+
+    /// Start a sound on the open output and add it to the ones playing.
+    fn add(sinks: &mut Vec<Playing>, stream: &Option<Output>, p: Box<Play>, retry: bool) {
+        let Some(out) = stream else { return };
+        match start(&out.handle, &p) {
+            Ok(sink) => sinks.push(Playing {
+                name: p.name.clone(),
+                sink,
+                progress: Progress::new(Instant::now()),
+                again: retry.then_some(p),
+            }),
+            Err(e) => log_warn!("Soundboard: couldn't play {}: {e}", p.path),
+        }
+    }
+
     fn worker(rx: Receiver<Cmd>) {
-        let mut stream: Option<(String, OutputStream, OutputStreamHandle)> = None;
-        let mut sinks: Vec<(String, Sink)> = Vec::new();
+        let mut stream: Option<Output> = None;
+        let mut sinks: Vec<Playing> = Vec::new();
         loop {
             // While something plays, look every 200 ms for what has ended.
             let cmd = if sinks.is_empty() {
@@ -256,39 +348,50 @@ mod player {
             } else {
                 rx.recv_timeout(Duration::from_millis(200)).ok()
             };
-            sinks.retain(|(_, s)| !s.empty());
+            sinks.retain(|s| !s.sink.empty());
+            // The device went away under a sound: open it again and start what was on it afresh.
+            let now = Instant::now();
+            if sinks.iter_mut().any(|s| s.progress.stuck(s.sink.get_pos(), now)) {
+                log_warn!("Soundboard: the output device stopped, opening it again");
+                stream = None;
+                let lost: Vec<Box<Play>> = sinks.drain(..).filter_map(|s| s.again).collect();
+                if let Some(first) = lost.first() {
+                    stream = output(&first.device);
+                }
+                for p in lost {
+                    add(&mut sinks, &stream, p, false);
+                }
+            }
             match cmd {
                 None => {}
                 Some(Cmd::Stop) => sinks.clear(),
                 Some(Cmd::StopOne(name)) => {
-                    sinks.retain(|(n, _)| !n.eq_ignore_ascii_case(name.trim()))
+                    sinks.retain(|s| !s.name.eq_ignore_ascii_case(name.trim()))
                 }
                 Some(Cmd::Play(p)) => {
-                    let on = sinks.iter().any(|(n, _)| *n == p.name);
+                    let on = sinks.iter().any(|s| s.name == p.name);
                     if on && matches!(p.shape.again.as_str(), "stop" | "restart") {
-                        sinks.retain(|(n, _)| *n != p.name);
+                        sinks.retain(|s| s.name != p.name);
                     }
                     if !(on && p.shape.again == "stop") {
-                        if stream.as_ref().map(|s| s.0 != p.device).unwrap_or(true) {
+                        // Opened afresh too when devices came or went since and nothing plays:
+                        // the one you chose may be back, or this one may have been away.
+                        let good = stream.as_ref().is_some_and(|s| {
+                            s.wanted == p.device
+                                && (!sinks.is_empty() || s.changes == crate::devnotify::now())
+                        });
+                        if !good {
                             sinks.clear();
-                            stream = None;
-                            match open(&p.device) {
-                                Ok((s, h)) => stream = Some((p.device.clone(), s, h)),
-                                Err(e) => {
-                                    log_warn!("Soundboard: couldn't open the output device: {e}")
-                                }
-                            }
+                            // Closed before it's opened again.
+                            drop(stream.take());
+                            stream = output(&p.device);
                         }
-                        if let Some((_, _, handle)) = stream.as_ref() {
-                            match start(handle, &p) {
-                                Ok(sink) => sinks.push((p.name.clone(), sink)),
-                                Err(e) => log_warn!("Soundboard: couldn't play {}: {e}", p.path),
-                            }
-                        }
+                        add(&mut sinks, &stream, p, true);
                     }
                 }
             }
-            let mut names: Vec<String> = sinks.iter().map(|(n, _)| n.clone()).collect();
+            let mut names: Vec<String> = sinks.iter().map(|s| s.name.clone()).collect();
+            names.sort();
             names.dedup();
             *PLAYING.locked() = names;
         }
@@ -593,6 +696,31 @@ pub fn stop_all() {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_shared_sound_keeps_how_it_plays() {
+        let mine = json!({ "name": "Boo", "path": "C:\\a.wav", "start": 1.25, "end": 3.5, "fadeIn": 0.2,
+            "fadeOut": 0.4, "loop": true, "again": "restart" });
+        let mut out = json!({ "name": "Boo" });
+        copy_shape(&mine, &mut out);
+        assert_eq!(out, json!({ "name": "Boo", "start": 1.25, "end": 3.5, "fadeIn": 0.2,
+            "fadeOut": 0.4, "loop": true, "again": "restart" }));
+        // Nothing special stays short, and nonsense from someone else's file is left out.
+        let mut plain = json!({});
+        copy_shape(&json!({ "start": -4, "fadeIn": "x", "loop": 1, "again": "explode" }), &mut plain);
+        assert_eq!(plain, json!({}));
+    }
+
+    #[test]
+    fn a_sound_that_stops_moving_is_noticed() {
+        use std::time::{Duration, Instant};
+        let (t, ms) = (Instant::now(), Duration::from_millis);
+        let mut p = Progress::new(t);
+        assert!(!p.stuck(ms(200), t + ms(200)));
+        assert!(!p.stuck(ms(1400), t + ms(1400)));
+        assert!(!p.stuck(ms(1400), t + ms(2000)));
+        assert!(p.stuck(ms(1400), t + ms(3000)));
+    }
 
     #[test]
     fn loud_and_quiet_clips_come_out_alike() {

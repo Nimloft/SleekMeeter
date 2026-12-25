@@ -148,6 +148,22 @@ fn pause(ms: u64, stop: &AtomicBool) {
     }
 }
 
+/// Do one step and wait until it's done, so the next one finds things as this one left them.
+fn step(app: &AppHandle, s: &Step, stop: &AtomicBool) -> Result<(), String> {
+    match s.action.as_str() {
+        // OBS answers whether it worked; a shortcut doesn't wait for that, a macro does.
+        "obsscene" | "obsstream" | "obsrecord" | "obsreplay" => {
+            crate::obs::control(app, &s.action, &s.target)
+        }
+        // A scene fades in and would undo a mute or a level set meanwhile.
+        "scene" | "scenenext" | "sceneprev" => {
+            actions::perform(app, &s.action, &s.target)?;
+            crate::fades::scene_settled(stop)
+        }
+        _ => actions::perform(app, &s.action, &s.target),
+    }
+}
+
 /// Start a macro, or stop it if it's running.
 pub fn run(app: &AppHandle, name: &str) -> Result<(), String> {
     let (list, times, own) = {
@@ -207,7 +223,7 @@ pub fn run(app: &AppHandle, name: &str) -> Result<(), String> {
                                 pause(s.target.trim().parse().unwrap_or(0), &stop);
                                 None
                             }
-                            _ => actions::perform(&app, &s.action, &s.target).err(),
+                            _ => step(&app, s, &stop).err(),
                         }
                     }
                 };

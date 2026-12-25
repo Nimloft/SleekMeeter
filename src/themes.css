@@ -306,6 +306,8 @@ body[data-theme="terminal"] { letter-spacing: 0; }
 }
 [data-theme="terminal"] .route::before, [data-theme="terminal"] .tog::before { content: "["; margin-right: 2px; opacity: .6; }
 [data-theme="terminal"] .route::after, [data-theme="terminal"] .tog::after { content: "]"; margin-left: 2px; opacity: .6; }
+/* No room for the brackets where Solo or Mono stands beside Mute. */
+[data-theme="terminal"].hide-solo-mono .toggles:has(:is(.solo, .mono)[aria-pressed="true"]) .tog:not(.part)::before, [data-theme="terminal"].hide-solo-mono .toggles:has(:is(.solo, .mono)[aria-pressed="true"]) .tog:not(.part)::after { content: none; }
 [data-theme="terminal"] .btn:hover, [data-theme="terminal"] .route:hover, [data-theme="terminal"] .tog:hover { background: #0a2814; box-shadow: inset 0 0 0 1px var(--ink); color: var(--ink); }
 [data-theme="terminal"] .route[aria-pressed="true"], [data-theme="terminal"] .modes .tog[aria-pressed="true"], [data-theme="terminal"] .tog.mono[aria-pressed="true"] {
   background: var(--c, var(--amber)); color: #021a0a; font-weight: 700; box-shadow: 0 0 10px color-mix(in srgb, var(--c, var(--amber)) 50%, transparent);

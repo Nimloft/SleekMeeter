@@ -1283,6 +1283,7 @@ fn run_shortcut(app: &AppHandle, action: &Value, pressed: bool) {
         std::thread::spawn(move || {
             if let Err(e) = actions::perform(&app, &kind, &target) {
                 log_warn!("Shortcut {kind}: {e}");
+                show_osd_alert(&app, "Scene", &e, "scene");
             }
         });
         return;
@@ -3824,16 +3825,24 @@ fn running_apps() -> Vec<String> {
     apps::suggestions()
 }
 
-/// Load a scene file into Voicemeeter and tell the mixer which one it was.
-fn load_scene_auto(app: &AppHandle, name: &str, because: &str) {
-    let Ok(path) = scene_path(name) else { return };
+/// Load a scene file into Voicemeeter and tell the mixer which one it was. What went wrong is
+/// logged here; the caller tells whoever asked for it.
+fn load_scene_auto(app: &AppHandle, name: &str, because: &str) -> Result<(), String> {
+    let path = scene_path(name)?;
     if !path.exists() {
-        return;
+        log_warn!("Automatic switch: {because}: there's no scene {name:?}");
+        return Err(format!("There's no scene “{name}”"));
     }
     log_info!("Automatic switch: {because} → scene {name:?}");
     match fades::load_scene(app, path, Some(json!({ "scene": name, "app": because }))) {
-        Ok(()) => hooks::fire(app, "scene", json!({ "name": name, "because": because })),
-        Err(e) => log_error!("Automatic switch to {name:?} failed: {e}"),
+        Ok(()) => {
+            hooks::fire(app, "scene", json!({ "name": name, "because": because }));
+            Ok(())
+        }
+        Err(e) => {
+            log_error!("Automatic switch to {name:?} failed: {e}");
+            Err(e)
+        }
     }
 }
 
@@ -3864,7 +3873,7 @@ struct Rule {
 /// `saved_outputs` remembers which output profile was in use before any rule changed it.
 fn enter_rule(app: &AppHandle, r: &Rule, saved_outputs: &mut Option<Option<String>>) {
     if !r.scene.is_empty() {
-        load_scene_auto(app, &r.scene, &r.label);
+        let _ = load_scene_auto(app, &r.scene, &r.label);
     }
     if !r.outputs.is_empty() {
         if saved_outputs.is_none() {
@@ -3872,7 +3881,7 @@ fn enter_rule(app: &AppHandle, r: &Rule, saved_outputs: &mut Option<Option<Strin
             let snap = app.state::<Vm>().last.locked().clone();
             *saved_outputs = Some(outputs::current(&settings, &snap));
         }
-        outputs::switch_with_osd(app, &r.outputs, &format!("{} started", r.label));
+        let _ = outputs::switch_with_osd(app, &r.outputs, &format!("{} started", r.label));
     }
     if !r.view.is_empty() {
         views::rule_began(app, &r.view);
@@ -3899,10 +3908,10 @@ fn leave_rules(
     saved_outputs: &mut Option<Option<String>>,
 ) {
     if !restore.is_empty() {
-        load_scene_auto(app, restore, because);
+        let _ = load_scene_auto(app, restore, because);
     }
     if let Some(Some(name)) = saved_outputs.take() {
-        outputs::switch_with_osd(app, &name, &format!("{because} closed"));
+        let _ = outputs::switch_with_osd(app, &name, &format!("{because} closed"));
     }
     views::rules_ended(app);
     AUTO_THEME.locked().clear();

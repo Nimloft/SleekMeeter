@@ -195,8 +195,8 @@ pub fn perform(app: &AppHandle, kind: &str, target: &str) -> Result<(), String> 
             crate::chat_balance::change(app, None, amount, relative, false)?;
         }
         "window" => crate::toggle_main(app),
-        "output" if !target.is_empty() => outputs::switch_with_osd(app, target, "shortcut"),
-        "outputnext" => outputs::cycle(app),
+        "output" if !target.is_empty() => outputs::switch_with_osd(app, target, "shortcut")?,
+        "outputnext" => outputs::cycle(app)?,
         // Which channels the mixer shows; "" is all of them.
         "view" => crate::views::show(app, target)?,
         "brb" => {
@@ -214,7 +214,7 @@ pub fn perform(app: &AppHandle, kind: &str, target: &str) -> Result<(), String> 
                     crate::scene_path(n).is_ok_and(|p| p.exists())
                 })
             };
-            crate::load_scene_auto(app, &name, "a command");
+            crate::load_scene_auto(app, &name, "a command")?;
         }
         "macro" if !target.is_empty() => {
             // One renamed since this was set up is still found.
@@ -355,7 +355,7 @@ pub fn perform(app: &AppHandle, kind: &str, target: &str) -> Result<(), String> 
                 (None, true) => 0,
                 (None, false) => n - 1,
             };
-            crate::load_scene_auto(app, &names[i], "a command");
+            crate::load_scene_auto(app, &names[i], "a command")?;
             show_osd_own_text(app, "Scene", &names[i], true, "scene", false, true);
         }
         // A theme by id, "" for the next one in the list, or "random" for a random one (from the

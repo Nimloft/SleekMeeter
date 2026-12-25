@@ -175,6 +175,64 @@ try {
     return { minutes: row.target, all: ['mediatoggle', 'mediaplay', 'mediapause', 'medianext', 'mediaprev'].every(a => NO_TARGET.has(a) && [ACTIONS, MIDI_ACTIONS, MACRO_ACTIONS].every(l => l.some(([v]) => v === a))) };`);
   assert.deepEqual(actions, { minutes: '30', all: true });
 
+  // Renamed: shortcuts and macro steps follow. Deleted: they keep the name and say so.
+  const kept = await step(`
+    document.querySelectorAll('dialog[open]').forEach(d => d.close());
+    for (const n of ['Alpha', 'Music']) await engine.saveScene(n);
+    settings.macros = [{ name: 'One', steps: [{ action: 'scene', target: 'Music' }] }, { name: 'Two', steps: [] }];
+    settings.eqPresets = [];
+    settings.hotkeys = [{ keys: 'Ctrl+1', action: 'scene', target: 'Music' }, { keys: 'Ctrl+2', action: 'macro', target: 'Two' }, { keys: 'Ctrl+3', action: 'eqpreset', target: 'Bus[0]:Old' }, { keys: 'Ctrl+4', action: 'solo', target: 'Strip[40]' }];
+    const now = () => [...settings.hotkeys.map(h => h.target), settings.macros[0].steps[0].target].join();
+    const seen = async () => { openSettings('controls'); await sleep(250); const r = [now(), document.querySelector('#hotkeyList .target select').selectedOptions[0].text]; settingsDlg.close(); return r; };
+    const out = [await seen()];
+    renameEverywhere('scene', 'Music', await engine.renameScene('Music', 'Tunes'));
+    out.push(await seen(), await seen());
+    await engine.deleteScene('Tunes'); settings.macros.pop();
+    out.push(await seen(), await seen());
+    openSettings('controls'); await sleep(250);
+    out.push([...document.querySelectorAll('#hotkeyList .target select')].map(s => s.selectedOptions[0].text));
+    const row = { action: 'mute', target: 'Strip[0]' }; switchAction(row, 'autoupmix'); out.push(row.target);
+    settingsDlg.close(); return out;`);
+  const rest = 'Two,Bus[0]:Old,Strip[40]';
+  assert.deepEqual(kept, [[`Music,${rest},Music`, 'Music'], [`Tunes,${rest},Tunes`, 'Tunes'], [`Tunes,${rest},Tunes`, 'Tunes'],
+    [`Tunes,${rest},Tunes`, 'Tunes (deleted)'], [`Tunes,${rest},Tunes`, 'Tunes (deleted)'], ['Tunes (deleted)', 'Two (deleted)', 'Old (deleted)', 'Strip[40] (gone)'], '']);
+
+  // Lining up twice: "put back" still means the delays from before the first time.
+  assert.deepEqual(await step(`
+    engine.setFloat('Option.delay[0]', 5); engine.setFloat('Option.delay[1]', 0);
+    openDelay(); $('#delayGo').click(); await sleep(1000); $('#delayApply').click(); await sleep(150);
+    delayFound = delayFound.map(r => r.delay == null ? r : { ...r, now: r.delay, delay: r.delay + 7 }); paintDelay();
+    $('#delayApply').click(); await sleep(150);
+    const twice = (await engine.getFloats(['Option.delay[0]']))[0];
+    $('#delayBack').click(); await sleep(150);
+    const back = (await engine.getFloats(['Option.delay[0]']))[0]; delayDlg.close(); return [twice, back];`), [149, 5]);
+
+  // Another channel picked while Match my voice listens: it stops and says why.
+  assert.deepEqual(await step(`
+    const mics = eqChannels().filter(c => c.kind === 'strip'); openEq(mics[0]); await sleep(150);
+    await toneListen(); const was = !!toneTimer;
+    eqWhich.value = mics[1].prefix; eqWhich.dispatchEvent(new Event('change')); await sleep(900);
+    const r = [was, !!toneTimer, $('#eqToneNote').textContent, $('#eqToneGo').textContent]; eqDlg.close(); return r;`),
+  [true, false, 'Stopped, because you picked another channel.', 'Start listening']);
+
+  // Mono on one input, with Solo and Mono hidden: its fader is as tall as the others, and the words fit.
+  const mono = await step(`
+    settings.hideSoloMono = true; document.body.classList.add('hide-solo-mono');
+    const strips = [...document.querySelectorAll('.strip:not(.bus)')], [a, b] = strips.map(s => s.querySelector('.toggles'));
+    for (const t of a.children) t.setAttribute('aria-pressed', String(!t.classList.contains('mute')));
+    await sleep(100);
+    const high = s => Math.round(s.querySelector('.fader').getBoundingClientRect().height);
+    return [high(strips[0]) - high(strips[1]), Math.round(a.offsetHeight - b.offsetHeight), [...a.children].filter(t => t.scrollWidth > t.clientWidth + 1).map(t => t.textContent)];`);
+  assert.deepEqual(mono, [0, 0, []]); await shot('mono-beside-mute');
+
+  // A channel called like one of Sleekmeeter's own words doesn't stop that word being translated.
+  assert.deepEqual(await step(`
+    SleekI18n.use('de'); SleekI18n.keep(['Speakers', 'Game'], 'channels'); await sleep(50);
+    openMixCoach(); await sleep(100);
+    const name = Object.assign(document.createElement('p'), { textContent: 'Speakers' }); document.body.append(name); await sleep(50);
+    const r = [document.querySelector('label[for=eqSpeaker]').textContent, document.querySelector('#mixCoachList option[value=game]').textContent, name.textContent];
+    name.remove(); mixCoachDlg.close(); SleekI18n.use('en'); return r;`), ['Lautsprecher', 'Spiel', 'Speakers']);
+
   assert.deepEqual(errors, [], 'No uncaught browser exceptions');
   console.log('PASS: scene undo, crash messages, sleep timer, reports, speaker delays, interface size and the guest address.');
 } finally {

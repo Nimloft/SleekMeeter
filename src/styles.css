@@ -393,6 +393,13 @@ body:not(.show-extra-buses) .route.extra:not([aria-pressed="true"]) { display: n
 /* Solo, Mono and EQ can be hidden; one that's switched on stays visible so it can be switched off.
    The output row keeps its space so the faders stay lined up with the inputs. */
 body.hide-solo-mono .toggles .tog:is(.solo, .mono):not([aria-pressed="true"]) { display: none; }
+/* The ones left stand beside Mute, not under it: every channel's fader keeps the same height. */
+body.hide-solo-mono .toggles { display: flex; gap: 4px; }
+body.hide-solo-mono .toggles .tog { flex: 1 1 auto; min-width: 0; height: 32px; }
+:root body.hide-solo-mono .strip .toggles .tog:is(.solo, .mono) { font-size: 10px; letter-spacing: 0; }
+:root body.hide-solo-mono .strip .toggles:has(:is(.solo, .mono)[aria-pressed="true"]) .mute { font-size: 11px; letter-spacing: 0; }
+:root body.hide-solo-mono .strip .toggles:has(.solo[aria-pressed="true"]):has(.mono[aria-pressed="true"]) { gap: 2px; }
+:root body.hide-solo-mono .strip .toggles:has(.solo[aria-pressed="true"]):has(.mono[aria-pressed="true"]) .tog { font-size: 9px; }
 body.hide-solo-mono .strip .modes .tog:not([aria-pressed="true"], .bus-mode) { visibility: hidden; }
 /* The bus mode under Mono and EQ (Up mix 4.1, Auto: Normal…): the row's empty second line. */
 .modes .bus-mode { grid-column: 1 / -1; padding: 0 5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; letter-spacing: 0; }

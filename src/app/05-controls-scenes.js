@@ -127,7 +127,7 @@ const freeMacroName = (base) => {
   return name;
 };
 function renderMacros() {
-  if (!knownScenes.length) engine.listScenes().then((n) => { if (n.length) { knownScenes = n; if (settingsDlg.open) renderMacros(); } }).catch(() => {});
+  refreshScenes();
   if (!macroApps.length) engine.runningApps().then((a) => { macroApps = a; }).catch(() => {});
   const box = $("#macroList");
   box.textContent = "";
@@ -240,6 +240,7 @@ function renameEverywhere(kind, from, to) {
     else if (a.action === "if") for (const not of ["", "!"]) if (a.target === `${not}${kind}:${from}`) { a.target = `${not}${kind}:${to}`; break; }
   }
   if (kind === "scene") {
+    knownScenes = knownScenes.map((n) => (n === from ? to : n));
     for (const r of obs.rules || []) swap(r, "scene");
     swap(obs, "liveScene"); swap(obs, "offScene");
     for (const v of mixerViews()) swap(v, "scene");
@@ -415,7 +416,7 @@ function startSceneRename(li, name) {
   });
 }
 async function renderScenes() {
-  const names = await engine.listScenes().catch((e) => { fail(e); return []; });
+  const names = await engine.listScenes().then((n) => { setKnownScenes(n); return n; }, (e) => { fail(e); return []; });
   list.textContent = "";
   if (!names.length) {
     list.appendChild(Object.assign(document.createElement("li"), { className: "empty", textContent: "No scenes yet. Set up your mix, name it below and save it." }));
@@ -682,7 +683,7 @@ async function openShared() {
     for (const k of ["macros", "eqPresets", "soundboard"]) settings[k] = now[k];
     shareDlg.close();
     toast(`Added: ${shareCount(r)}`);
-    knownScenes = await engine.listScenes().catch(() => knownScenes);
+    setKnownScenes(await engine.listScenes().catch(() => knownScenes));
     if (dlg.open) { renderScenes(); renderRules(); }
     if (settingsDlg.open) { renderMacros(); renderHotkeys(); renderMidi(); }
   };

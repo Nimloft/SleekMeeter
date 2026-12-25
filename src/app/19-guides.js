@@ -82,7 +82,7 @@ function paintMixCoach() {
       if (state === "ready" || state === "listening" || state === "nothing") {
         const pick = document.createElement("select");
         pick.setAttribute("aria-label", `What ${displayName(ch)} is`);
-        for (const [v, [label]] of Object.entries(MIX_ROLES)) pick.append(new Option(label, v));
+        for (const [v, [label]] of Object.entries(MIX_ROLES)) { const o = new Option(label, v); o.dataset.i18n = ""; pick.append(o); }
         pick.value = mixRole(ch);
         pick.addEventListener("change", () => { settings.mixRoles = { ...(settings.mixRoles || {}), [ch.prefix]: pick.value }; saveSettings(); });
         li.append(pick, Object.assign(document.createElement("span"), { className: "mc-heard" }));

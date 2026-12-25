@@ -175,28 +175,32 @@ pub fn dress(app: &AppHandle, snap: &mut Value) {
 }
 
 /// Switch to the next profile (shortcut).
-pub fn cycle(app: &AppHandle) {
+pub fn cycle(app: &AppHandle) -> Result<(), String> {
     let (list, snap) = {
         let s = app.state::<Settings>().0.locked().clone();
         (profiles(&s), app.state::<Vm>().last.locked().clone())
     };
     if list.is_empty() {
         show_osd_text(app, "Outputs", "No profiles", false, "headphones");
-        return;
+        return Err("There are no output profiles yet".into());
     }
     let at = list.iter().position(|p| matches(p, &snap));
     let next = &list[at.map(|i| (i + 1) % list.len()).unwrap_or(0)];
     let name = next["name"].as_str().unwrap_or("").to_string();
-    switch_with_osd(app, &name, "shortcut");
+    switch_with_osd(app, &name, "shortcut")
 }
 
 /// Apply a profile and show its name on screen (shortcuts and automatic switching).
-pub fn switch_with_osd(app: &AppHandle, name: &str, because: &str) {
+pub fn switch_with_osd(app: &AppHandle, name: &str, because: &str) -> Result<(), String> {
     match apply_named(app, name, because) {
-        Ok(_) => show_osd_own_text(app, "Outputs", name, true, "headphones", false, true),
+        Ok(_) => {
+            show_osd_own_text(app, "Outputs", name, true, "headphones", false, true);
+            Ok(())
+        }
         Err(e) => {
             show_osd_text(app, "Outputs", "Couldn't switch", false, "headphones");
             log_warn!("Switching outputs to {name:?} failed: {e}");
+            Err(e)
         }
     }
 }

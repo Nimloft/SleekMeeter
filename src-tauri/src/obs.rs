@@ -508,7 +508,9 @@ fn publish_state(app: &AppHandle, o: &Obs) {
 /// What a rule or the live/offline settings can do.
 fn act(app: &AppHandle, what: &str, scene: &str, because: &str) {
     match what {
-        "scene" if !scene.is_empty() => load_scene_auto(app, scene, because),
+        "scene" if !scene.is_empty() => {
+            let _ = load_scene_auto(app, scene, because);
+        }
         "brb-on" => brb::set(app, true),
         "brb-off" => brb::set(app, false),
         _ => {}

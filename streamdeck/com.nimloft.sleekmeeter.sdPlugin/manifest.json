@@ -1,6 +1,6 @@
 {
   "Name": "Sleekmeeter",
-  "Version": "0.25.0.0",
+  "Version": "0.25.0.1",
   "Author": "Nimloft",
   "SupportURL": "https://discord.gg/9C76hdZ5qu",
   "Description": "Studio live controls for Sleekmeeter: channel and app volume dials, live meters, and Now Playing with Windows media-session artwork and timeline.",
@@ -682,9 +682,9 @@
       ]
     },
     {
-      "Name": "Output mix",
+      "Name": "Output mix (Potato)",
       "UUID": "com.nimloft.sleekmeeter.mixdial",
-      "Icon": "imgs/actions/channel",
+      "Icon": "imgs/actions/mixdial",
       "Tooltip": "Voicemeeter Potato: turn to set one input's level on one output, for example less game on your stream. Press or tap to match the input's main level.",
       "Controllers": [
         "Encoder"
@@ -693,7 +693,7 @@
       "UserTitleEnabled": false,
       "Encoder": {
         "layout": "layouts/channel.json",
-        "Icon": "imgs/keys/channel",
+        "Icon": "imgs/keys/mixdial",
         "TriggerDescription": {
           "Rotate": "Change this output's level",
           "Push": "Match the main level",
@@ -702,7 +702,7 @@
       },
       "States": [
         {
-          "Image": "imgs/keys/channel",
+          "Image": "imgs/keys/mixdial",
           "ShowTitle": false
         }
       ]

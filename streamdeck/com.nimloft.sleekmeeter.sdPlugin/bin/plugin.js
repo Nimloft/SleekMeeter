@@ -176,13 +176,14 @@ function pulseTick() {
 // Dials with a meter ask for levels on their own fast timer; an older app has no such route.
 let levelsBusy = false;
 let levelsRetry = 0;
-const wantsLevels = () => status === 'ok' && [...contexts.values()].some(c => ['channel', 'nowplaying'].includes(c.action) && (c.settings || {}).showMeter !== false);
+const METERED = ['channel', 'nowplaying', 'mixdial'];
+const wantsLevels = () => status === 'ok' && [...contexts.values()].some(c => METERED.includes(c.action) && (c.settings || {}).showMeter !== false);
 async function levelTick() {
   if (levelsBusy || Date.now() < levelsRetry || !wantsLevels()) return;
   levelsBusy = true;
   try {
     levels = (await api('GET', '/api/levels')).levels;
-    for (const [ctx, c] of contexts) if (['channel', 'nowplaying'].includes(c.action)) render(ctx);
+    for (const [ctx, c] of contexts) if (METERED.includes(c.action)) render(ctx);
   } catch (_) {
     levels = null;
     levelsRetry = Date.now() + 30000;
@@ -397,7 +398,7 @@ function layerOf(ch, idx) {
 }
 function renderMixDial(c) {
   const s = c.settings || {}, e = drawingState(), ch = chan(s.channel), bus = s.bus || 'B1', idx = studio.busIndex(st, bus);
-  if (ch && st && !(ch.layers || []).length) return studio.renderNote('POTATO ONLY', 'Needs Voicemeeter Potato');
+  if (ch && st && !(ch.layers || []).length) return studio.renderNote('POTATO ONLY', 'Use Channel level instead');
   const v = ch ? layerOf(ch, idx) : undefined;
   return studio.renderDial(c, { ...e, chan: () => ch && { ...ch, name: `${ch.name} on ${bus}` }, gainOf: (x) => (v === undefined ? gainOf(x) : v) });
 }

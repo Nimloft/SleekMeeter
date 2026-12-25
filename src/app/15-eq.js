@@ -453,6 +453,13 @@ function openEq(ch) {
   if (settings.eqLive) eqStartLive();
 }
 eqWhich.addEventListener("change", () => {
+  // What Match my voice hears belongs to the input it listens to.
+  if (toneTimer || toneHeard) {
+    const listening = !!toneTimer;
+    toneHeard = null; toneStop();
+    $("#eqToneGo").textContent = "Start listening";
+    $("#eqToneNote").textContent = listening ? "Stopped, because you picked another channel." : "";
+  }
   eqFillSpeakers();
   eqLoad(chans.find((c) => c.prefix === eqWhich.value));
   if ($("#eqShowLive").checked) eqStartLive();
@@ -568,8 +575,8 @@ async function toneListen() {
   $("#eqToneGo").textContent = "Stop";
   $("#eqToneNote").textContent = "Starting to listen…";
   toneTimer = setInterval(async () => {
-    const r = await engine.coachTone().catch(() => null);
-    if (!r || !toneTimer) return;
+    const timer = toneTimer, r = await engine.coachTone().catch(() => null);
+    if (!r || !toneTimer || timer !== toneTimer) return;
     if (r.speechSecs >= 12 && r.enough) {
       toneHeard = r.bands;
       toneStop();

@@ -2064,7 +2064,8 @@ SleekI18n.add("pt-BR", "Português (Brasil)", {
   "Running and connected: {1} {2}.": "Aberto e conectado: {1} {2}.",
   "This Voicemeeter is newer than the one Sleekmeeter was tested with ({1}). If something doesn't work, include the Voicemeeter version when you report it.": "Este Voicemeeter é mais novo do que o usado para testar o Sleekmeeter ({1}). Se algo não funcionar, informe a versão do Voicemeeter ao relatar.",
   "Voicemeeter's remote library": "A biblioteca remota do Voicemeeter",
-  "Voicemeeter doesn't seem to be installed. Install Voicemeeter Banana or Potato.": "Parece que o Voicemeeter não está instalado. Instale o Voicemeeter Banana ou Potato.",
+  "Sleekmeeter couldn't load Voicemeeter's remote library (VoicemeeterRemote64.dll). Install Voicemeeter (Standard, Banana or Potato), then reopen Sleekmeeter.": "O Sleekmeeter não conseguiu carregar a biblioteca remota do Voicemeeter (VoicemeeterRemote64.dll). Instale o Voicemeeter (Standard, Banana ou Potato) e abra o Sleekmeeter de novo.",
+  "Voicemeeter doesn't seem to be installed. Install Voicemeeter (Standard, Banana or Potato).": "Parece que o Voicemeeter não está instalado. Instale o Voicemeeter (Standard, Banana ou Potato).",
   "Voicemeeter isn't running. Start it, or turn on \"Start Voicemeeter if it isn't running\" in Settings → Startup.": "O Voicemeeter não está aberto. Abra-o ou ative “Iniciar o Voicemeeter se não estiver aberto” em Configurações → Inicialização.",
   "Nothing to check until Voicemeeter is running with devices chosen.": "Nada a verificar até o Voicemeeter estar aberto com dispositivos escolhidos.",
   "Couldn't read Windows' device list.": "Não foi possível ler a lista de dispositivos do Windows.",
@@ -3781,4 +3782,7 @@ SleekI18n.add("pt-BR", "Português (Brasil)", {
   "You're hearing the new levels now.": "Você está ouvindo os novos níveis agora.",
   "Your mix is already balanced": "Sua mixagem já está equilibrada",
   "Wheel: level · Left and right click: channel · Middle click: mute": "Roda: nível · Clique esquerdo e direito: canal · Clique do meio: silenciar",
+  "Stopped, because you picked another channel.": "Parado, porque você escolheu outro canal.",
+  "There's no scene “{1}”": "Não há nenhuma cena “{1}”",
+  "There are no output profiles yet": "Ainda não há perfis de saída",
 });

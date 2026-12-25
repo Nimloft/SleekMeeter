@@ -2064,7 +2064,8 @@ SleekI18n.add("es", "Español", {
   "Running and connected: {1} {2}.": "En marcha y conectado: {1} {2}.",
   "This Voicemeeter is newer than the one Sleekmeeter was tested with ({1}). If something doesn't work, include the Voicemeeter version when you report it.": "Este Voicemeeter es más reciente que el que se usó para probar Sleekmeeter ({1}). Si algo no funciona, indica la versión de Voicemeeter al informarlo.",
   "Voicemeeter's remote library": "La biblioteca remota de Voicemeeter",
-  "Voicemeeter doesn't seem to be installed. Install Voicemeeter Banana or Potato.": "Parece que Voicemeeter no está instalado. Instala Voicemeeter Banana o Potato.",
+  "Sleekmeeter couldn't load Voicemeeter's remote library (VoicemeeterRemote64.dll). Install Voicemeeter (Standard, Banana or Potato), then reopen Sleekmeeter.": "Sleekmeeter no pudo cargar la biblioteca remota de Voicemeeter (VoicemeeterRemote64.dll). Instala Voicemeeter (Standard, Banana o Potato) y vuelve a abrir Sleekmeeter.",
+  "Voicemeeter doesn't seem to be installed. Install Voicemeeter (Standard, Banana or Potato).": "Parece que Voicemeeter no está instalado. Instala Voicemeeter (Standard, Banana o Potato).",
   "Voicemeeter isn't running. Start it, or turn on \"Start Voicemeeter if it isn't running\" in Settings → Startup.": "Voicemeeter no está en marcha. Ábrelo o activa «Iniciar Voicemeeter si no está abierto» en Ajustes → Inicio.",
   "Nothing to check until Voicemeeter is running with devices chosen.": "Nada que comprobar hasta que Voicemeeter esté en marcha con dispositivos elegidos.",
   "Couldn't read Windows' device list.": "No se pudo leer la lista de dispositivos de Windows.",
@@ -3781,4 +3782,7 @@ SleekI18n.add("es", "Español", {
   "You're hearing the new levels now.": "Ahora oyes los niveles nuevos.",
   "Your mix is already balanced": "Tu mezcla ya está equilibrada",
   "Wheel: level · Left and right click: channel · Middle click: mute": "Rueda: nivel · Clic izquierdo y derecho: canal · Clic central: silenciar",
+  "Stopped, because you picked another channel.": "Detenido porque elegiste otro canal.",
+  "There's no scene “{1}”": "No hay ninguna escena «{1}»",
+  "There are no output profiles yet": "Todavía no hay perfiles de salida",
 });

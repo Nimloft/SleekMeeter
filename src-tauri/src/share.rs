@@ -447,10 +447,10 @@ pub fn export(app: &AppHandle, picked: &Value) -> Result<Option<Value>, String> 
             continue;
         }
         let bytes = std::fs::read(path).map_err(|e| format!("Couldn't read {file}: {e}"))?;
-        out_sounds.push(
-            json!({ "name": name, "file": file, "volume": sound["volume"],
-            "data": STANDARD.encode(bytes) }),
-        );
+        let mut out = json!({ "name": name, "file": file, "volume": sound["volume"],
+            "data": STANDARD.encode(bytes) });
+        crate::sounds::copy_shape(sound, &mut out);
+        out_sounds.push(out);
     }
     let out_presets: Vec<Value> = s["eqPresets"]
         .as_array()
@@ -785,7 +785,9 @@ pub fn apply(app: &AppHandle, choice: BTreeMap<String, String>) -> Result<Value,
         std::fs::write(&path, bytes).map_err(|e| undo(&made, e.to_string()))?;
         made.push(path.clone());
         let volume = s["volume"].as_f64().unwrap_or(100.0).clamp(0.0, 200.0);
-        sounds.push(json!({ "name": name, "path": path.to_string_lossy(), "volume": volume }));
+        let mut sound = json!({ "name": name, "path": path.to_string_lossy(), "volume": volume });
+        crate::sounds::copy_shape(s, &mut sound);
+        sounds.push(sound);
         renamed.insert(("sound", was), name);
     }
     let snapshot = {

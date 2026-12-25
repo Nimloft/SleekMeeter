@@ -2064,7 +2064,8 @@ SleekI18n.add("fr", "Français", {
   "Running and connected: {1} {2}.": "Lancé et connecté : {1} {2}.",
   "This Voicemeeter is newer than the one Sleekmeeter was tested with ({1}). If something doesn't work, include the Voicemeeter version when you report it.": "Ce Voicemeeter est plus récent que celui avec lequel Sleekmeeter a été testé ({1}). Si quelque chose ne marche pas, indiquez la version de Voicemeeter en le signalant.",
   "Voicemeeter's remote library": "La bibliothèque de contrôle de Voicemeeter",
-  "Voicemeeter doesn't seem to be installed. Install Voicemeeter Banana or Potato.": "Voicemeeter ne semble pas installé. Installez Voicemeeter Banana ou Potato.",
+  "Sleekmeeter couldn't load Voicemeeter's remote library (VoicemeeterRemote64.dll). Install Voicemeeter (Standard, Banana or Potato), then reopen Sleekmeeter.": "Sleekmeeter n'a pas pu charger la bibliothèque distante de Voicemeeter (VoicemeeterRemote64.dll). Installez Voicemeeter (Standard, Banana ou Potato), puis rouvrez Sleekmeeter.",
+  "Voicemeeter doesn't seem to be installed. Install Voicemeeter (Standard, Banana or Potato).": "Voicemeeter ne semble pas installé. Installez Voicemeeter (Standard, Banana ou Potato).",
   "Voicemeeter isn't running. Start it, or turn on \"Start Voicemeeter if it isn't running\" in Settings → Startup.": "Voicemeeter n'est pas lancé. Démarrez-le, ou activez « Lancer Voicemeeter s'il n'est pas ouvert » dans Paramètres → Démarrage.",
   "Nothing to check until Voicemeeter is running with devices chosen.": "Rien à vérifier tant que Voicemeeter ne tourne pas avec des périphériques choisis.",
   "Couldn't read Windows' device list.": "Impossible de lire la liste des périphériques de Windows.",
@@ -3783,4 +3784,7 @@ SleekI18n.add("fr", "Français", {
   "You're hearing the new levels now.": "Vous entendez maintenant les nouveaux niveaux.",
   "Your mix is already balanced": "Votre mix est déjà équilibré",
   "Wheel: level · Left and right click: channel · Middle click: mute": "Molette : niveau · Clics gauche et droit : canal · Clic du milieu : muet",
+  "Stopped, because you picked another channel.": "Arrêté, car vous avez choisi un autre canal.",
+  "There's no scene “{1}”": "Il n'y a pas de scène « {1} »",
+  "There are no output profiles yet": "Il n'y a pas encore de profil de sortie",
 });
