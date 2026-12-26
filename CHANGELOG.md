@@ -1,31 +1,26 @@
 # Changelog
 
 ## 0.25.0-beta.2
-**Stream Deck (plugin 0.25.0.1)**
-- Install the new plugin from **Settings → Controls & remote → Stream Deck**. Your keys and dials stay as they are.
-- **Output mix** is now called **Output mix (Potato)** and has its own icon, so it's no longer mistaken for **Channel level**. On Voicemeeter Standard and Banana the dial tells you to use **Channel level** instead.
-- Fixed: the live meter on an **Output mix (Potato)** dial stayed empty unless a **Channel level** or **Now Playing + channel** dial was showing too.
+Fixes from a full review of 0.25.0-beta.1, and Stream Deck plugin 0.25.0.1.
 
-**Voicemeeter Standard**
-- Fixed: the installer and **Check my setup** said Sleekmeeter needs Voicemeeter Banana or Potato. Voicemeeter Standard works too.
-
-**Shortcuts and macros**
-- Fixed: after you renamed or deleted a scene, macro, sound, output profile or EQ preset, opening Settings could point its shortcuts, MIDI buttons and macro steps at the first one in the list. They now follow a new name, and show **(deleted)** when what they ran is gone.
+- **Voicemeeter Standard:** Fixed: the installer and **Check my setup** said Sleekmeeter needs Voicemeeter Banana or Potato. Voicemeeter Standard works too.
 - Fixed: a macro didn't wait for a scene to finish loading, so the scene could undo the next step, such as muting your mic.
-- Fixed: a macro carried on as if nothing was wrong when a scene, output profile or OBS step failed. It now says which step didn't work and why. A shortcut for a missing scene says so on screen too.
-
-**Sound and voice**
-- Fixed: sounds shared with a macro lost their trim, fades, loop and what a second press does.
-- Fixed: the soundboard could stay silent until a restart when its output device went away or changed format. It opens the device again and starts the sound over.
+- Fixed: a macro carried on as if nothing was wrong when a scene, output profile or OBS step failed. It now says which step didn't work and why. A shortcut for a scene that no longer exists says so on screen too.
+- Fixed: after you renamed or deleted a scene, macro, sound, output profile or EQ preset, opening Settings could point its shortcuts, MIDI buttons and macro steps at the first one in the list. They now follow a new name, and show **(deleted)** when what they ran is gone. A channel your Voicemeeter doesn't have shows **(gone)** instead of quietly changing to another one.
+- Fixed: sounds shared with a macro, scene or EQ preset file lost their trim, fades, loop and what a second press does.
+- Fixed: the soundboard could stay silent until a restart when its output device went away or changed format. It now opens the device again and starts the sound over.
 - Fixed: **Match my voice** said it was done, but changed nothing, if you picked another channel while it listened. It now stops and tells you.
 - Fixed: after applying **Line up speakers** twice, putting the delays back returned to the first result instead of your own delays.
-
-**Chat, phone page and looks**
 - Fixed: Twitch chat could stop until a restart after a message from someone with a long name in Japanese, Korean or another non-Latin script.
 - Fixed: a Twitch connection that died without a word was never noticed. Sleekmeeter now checks after three quiet minutes and connects again.
 - Fixed: a media player that hangs could hold up the phone page and the Stream Deck.
 - Fixed: with Solo and Mono hidden, a channel with one of them on had a shorter fader than the others. The button now sits beside **Mute**.
-- Fixed: some of Sleekmeeter's own words stayed in English when one of your channels had the same name.
+- Fixed: some of Sleekmeeter's own words, such as the input types in **Balance my mix**, stayed in English when one of your channels had the same name.
+
+**Stream Deck (plugin 0.25.0.1)**
+- Install the new plugin from **Settings → Controls & remote → Stream Deck**. Your keys and dials stay as they are.
+- **Output mix** is now called **Output mix (Potato)** and has its own icon, so it's no longer mistaken for **Channel level**. On Voicemeeter Standard and Banana the dial tells you to use **Channel level** instead.
+- Fixed: the live meter on an **Output mix (Potato)** dial stayed empty unless a **Channel level** or **Now Playing + channel** dial was showing too.
 
 ## 0.25.0-beta.1
 The first test version of 0.25, with everything since 0.24.0. Voicemeeter's own equalizer is now in Sleekmeeter, with presets and headphone corrections, and so are Potato's voice effect, full compressor and gate settings, reverb and delay. The mixer explains itself: it shows what each output gets and why a channel is silent, and helps you balance your mix. Macros run several actions in a row, OBS can be controlled from Sleekmeeter, the phone page does nearly everything the mixer does, and it comes with Stream Deck plugin 0.25.0.0.

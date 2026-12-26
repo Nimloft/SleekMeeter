@@ -637,7 +637,7 @@ mod sys {
             let mut mem: PROCESS_MEMORY_COUNTERS = std::mem::zeroed();
             mem.cb = std::mem::size_of::<PROCESS_MEMORY_COUNTERS>() as u32;
             (GetProcessMemoryInfo(child.as_raw_handle() as _, &mut mem, mem.cb) != 0)
-                .then(|| mem.WorkingSetSize as f64 / (1024.0 * 1024.0))
+                .then_some(mem.WorkingSetSize as f64 / (1024.0 * 1024.0))
         }
     }
 }

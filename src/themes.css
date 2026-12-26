@@ -3437,6 +3437,8 @@ a[data-setup-page], .about-pop-list a, .theme-more, .linkish { color: var(--acce
 /* Glass: device names and the window buttons in full white. */
 :root body[data-theme="glass"] .strip .sub, :root body[data-theme="glass"] .wc { color: #fff; }
 :root body[data-theme="aero"] .linkish { color: #0b5f99; }
+/* The light behind Glass moves, so this needs to be readable over its brightest part. */
+:root body[data-theme="glass"] .linkish { color: #e6fdff; }
 
 /* Primary buttons ("Got it", "Save"…) keep their colour on hover in themes whose key hover is a
    light background (that made white text unreadable in Clay, Riso, Aero and Bricks). They brighten
