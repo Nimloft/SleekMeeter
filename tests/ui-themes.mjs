@@ -175,8 +175,9 @@ try {
   // ?chrome shows the window buttons, as in the app.
   await send('Page.navigate', { url: `http://127.0.0.1:${port}/index.html?chrome` });
   await sleep(1200);
-  await run(`localStorage.setItem('sleekmeeter-preview-settings', JSON.stringify({usagePing:false,setupGuide:'done',theme:'graphite',themeMotion:'off'})); location.reload()`);
-  for (let i = 0; i < 50 && !(await run(`typeof chans !== 'undefined' && chans.some(ch => ch.mixerEl) && document.body.classList.contains('custom-chrome')`).catch(() => false)); i++) await sleep(100);
+  await run(`localStorage.setItem('sleekmeeter-preview-settings', JSON.stringify({usagePing:false,setupGuide:'done',theme:'graphite',themeMotion:'off'})); window.beforeReload = true; location.reload()`);
+  // Not the page from before the reload: on a slow PC it can still answer for a moment.
+  for (let i = 0; i < 50 && !(await run(`!window.beforeReload && typeof settings !== 'undefined' && typeof chans !== 'undefined' && chans.some(ch => ch.mixerEl) && document.body.classList.contains('custom-chrome')`).catch(() => false)); i++) await sleep(100);
   await run(`document.fonts.ready.then(() => true)`);
   // No fades, so each check sees the theme it asked for.
   await run(`document.head.append(Object.assign(document.createElement('style'), { textContent: '*,*::before,*::after{transition:none!important;animation:none!important}' })), 1`);

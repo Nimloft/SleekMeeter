@@ -61,8 +61,10 @@ try {
   await send('Runtime.enable'); await send('Page.enable');
   await send('Page.navigate', { url: `http://127.0.0.1:${port}/index.html?edition=3` });
   await sleep(1200);
-  await run(`localStorage.setItem('sleekmeeter-preview-settings', JSON.stringify({usagePing:false,setupGuide:'done',theme:'clay',themeMotion:'off'})); location.reload()`);
-  await waitFor(`typeof chans !== 'undefined' && chans.some(ch => ch.mixerEl)`, 'Potato mixer loads');
+  await run(`localStorage.setItem('sleekmeeter-preview-settings', JSON.stringify({usagePing:false,setupGuide:'done',theme:'clay',themeMotion:'off'})); window.beforeReload = true; location.reload()`);
+  await waitFor(`!window.beforeReload && typeof settings !== 'undefined' && typeof chans !== 'undefined' && chans.some(ch => ch.mixerEl)`, 'Potato mixer loads');
+  // Channels are sized once the fonts are in: don't measure or click before that.
+  await run(`document.fonts.ready.then(() => new Promise(ok => setTimeout(ok, 500)))`);
 
   const step = (js) => run(`(async () => { const sleep = (ms) => new Promise(ok => setTimeout(ok, ms)); ${js} })()`);
   const key = async (k, code) => { for (const type of ['keyDown', 'keyUp']) await send('Input.dispatchKeyEvent', { type, key: k, windowsVirtualKeyCode: code, modifiers: 2 }); await sleep(150); };
