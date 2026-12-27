@@ -13,7 +13,13 @@ published version when it becomes available.
 
 ## What to try
 
-This build is for 0.25.0-beta.2. The newest part is the mixer that explains itself:
+This build is for 0.25.0-beta.3. The newest part is **⋯ → Windows volumes and rates…**:
+
+1. **Volume.** Turn on **Keep the volume there**, then lower a Voicemeeter device in Windows. It should
+   go back within about 5 seconds.
+2. **Sample rate.** When you are not in a call, set 96 kHz, check you still have sound, then set 48 kHz.
+
+From the earlier 0.25 test versions, the mixer that explains itself:
 
 1. **In-game mixer.** In **Settings → Controls & remote → In-game mixer**, add the shortcut and
    hold **Ctrl+Alt+G** in a borderless game. The wheel, clicks, arrow keys and a gamepad should
@@ -28,7 +34,8 @@ This build is for 0.25.0-beta.2. The newest part is the mixer that explains itse
 
 ## What still needs hands-on testing
 
-The features above were tested against the simulator only. Not yet seen with a real Voicemeeter, a
+Setting Windows volumes and sample rates on a real PC. The mixer features above were tested against
+the simulator only. Not yet seen with a real Voicemeeter, a
 real game or a real gamepad: the in-game mixer over a game, moving a new app to a channel, and the
 levels Balance my mix suggests.
 
