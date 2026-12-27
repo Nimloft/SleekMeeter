@@ -47,7 +47,7 @@ export async function open(view) {
     const how = {
       quickDlg: () => openQuickActions(), audioEventsDlg: () => openAudioEvents(), micTuneDlg: () => openMicTune(), mixViewDlg: () => mixViewBtn.click(),
       mixMonitorDlg: () => openMonitor(), balanceDlg: () => openBalance(), obsAudioDlg: () => openObsAudio(), outputsDlg: () => document.querySelector('#settingsContent [data-tool="outputs"]').click(),
-      healthDlg: () => document.querySelector('#settingsContent [data-tool="health"]').click(), perfDlg: () => openPerf(), crackleDlg: () => openCrackle(), driversDlg: () => openDrivers(),
+      healthDlg: () => document.querySelector('#settingsContent [data-tool="health"]').click(), perfDlg: () => openPerf(), crackleDlg: () => openCrackle(), driversDlg: () => openDrivers(), winDevsDlg: () => openWinDevs(),
       coachDlg: () => openCoach(), goLiveDlg: () => document.getElementById('goLiveBtn').click(), setupDlg: () => openSetup(), optDlg: () => openOptions(), hearDlg: () => openHear(),
       eqDlg: () => openEq(), shareDlg: () => openShare(), patchDlg: () => openPatch(), obsDlg: () => openObsControls(),
       soundEditDlg: () => openSoundEditor({ name: 'Airhorn', path: 'C:\\Sounds\\airhorn.wav' }), replayDlg: async () => { RP().on = true; await saveNow(); return openReplay(); }, voiceDlg: () => openVoice(), chainDlg: () => openChain(), historyDlg: () => openHistory(), appsDlg: () => openAppVolumes(), recDlg: () => document.getElementById('recBtn').click(),

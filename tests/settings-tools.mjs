@@ -280,6 +280,44 @@ try {
   assert.equal(comparison.build, 'Build browser-preview');
   assert.match(comparison.performance, /App session lookups0\.4\/s · 16 since start/);
 
+  // Windows volumes and sample rates: Voicemeeter's devices ticked, others only when picked.
+  const winDevices = await run(`(async () => {
+    const saved = settings.windowsDevices, wait = (ms) => new Promise(done => setTimeout(done, ms));
+    const calls = [], set = engine.windowsDevicesSet;
+    const rows = () => [...document.querySelectorAll('.windev')];
+    const ticked = () => rows().filter(r => r.querySelector('input').checked).map(r => r.querySelector('b').textContent);
+    try {
+      settings.windowsDevices = null;
+      engine.windowsDevicesSet = function(ids, what) { calls.push({ count: ids.length, ...what }); return set.call(this, ids, what); };
+      await openWinDevs();
+      const first = ticked();
+      document.querySelector('#winDevSetLevel').click();
+      await wait(400);
+      const levels = (await engine.windowsDevices()).devices.filter(d => d.voicemeeter).map(d => d.level);
+      rows().at(-1).querySelector('input').click();
+      rows()[0].querySelector('input').click();
+      const lists = [settings.windowsDevices.extra.length, settings.windowsDevices.skip.length];
+      document.querySelector('#winDevRate').value = '96000';
+      document.querySelector('#winDevKeepRate').click();
+      await wait(400);
+      const kept = [settings.windowsDevices.keepRate, settings.windowsDevices.rate, settings.windowsDevices.keepLevel];
+      const why = document.querySelector('.windev-why')?.textContent;
+      winDevsDlg.close();
+      settings.windowsDevices = null;
+      await openWinDevs({ ids: ['{0.0.0.00000000}.{speakers}'], rate: 48000 });
+      const doctor = [ticked().some(n => n.startsWith('Speakers')), settings.windowsDevices.extra.length];
+      return { first, levels, lists, kept, why, calls, doctor };
+    } finally { engine.windowsDevicesSet = set; settings.windowsDevices = saved; winDevsDlg.close(); }
+  })()`);
+  assert(winDevices.first.length === 5 && winDevices.first.every(n => n.startsWith('Voicemeeter')), 'Only Voicemeeter devices are ticked at first');
+  assert(winDevices.levels.every(l => l === 100), 'Every Voicemeeter device is at 100');
+  assert.deepEqual(winDevices.lists, [1, 1], 'Ticks are saved');
+  assert.deepEqual(winDevices.kept, [true, 96000, false]);
+  assert.equal(winDevices.why, "It doesn't support this sample rate");
+  assert.deepEqual(winDevices.calls, [{ count: 5, level: 100, voicemeeter: true }, { count: 5, rate: 96000, voicemeeter: true }]);
+  assert.deepEqual(winDevices.doctor, [true, 0], "The crackle doctor's ticks aren't saved just by opening");
+  console.log('ok - Windows volumes and sample rates');
+
   // NVIDIA's mic clean-up short of GPU: strip badge, toast, Settings option, Performance.
   const gpu = await run(`(async () => {
     const c = MF().chains[0];

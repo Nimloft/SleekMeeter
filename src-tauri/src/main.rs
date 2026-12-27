@@ -105,6 +105,7 @@ mod voice;
 mod vst;
 mod watch;
 mod win;
+mod windevs;
 mod winout;
 
 use serde_json::{json, Value};
@@ -303,6 +304,30 @@ async fn audio_report_formats(app: AppHandle) -> Result<Value, String> {
     tauri::async_runtime::spawn_blocking(move || crackle::report_formats(&app))
         .await
         .map_err(|e| e.to_string())
+}
+
+/// Windows' own volume and sample rate for each device (windevs.rs).
+#[tauri::command]
+async fn windows_devices(app: AppHandle) -> Result<Value, String> {
+    tauri::async_runtime::spawn_blocking(move || windevs::status(&app))
+        .await
+        .map_err(|e| e.to_string())
+}
+
+/// Sets the volume or the sample rate of several Windows devices at once.
+#[tauri::command]
+async fn windows_devices_set(
+    app: AppHandle,
+    ids: Vec<String>,
+    level: Option<f32>,
+    rate: Option<u32>,
+    voicemeeter: bool,
+) -> Result<Value, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        windevs::apply(&app, &ids, level, rate, voicemeeter)
+    })
+    .await
+    .map_err(|e| e.to_string())?
 }
 
 /// Open a Windows page a crackle doctor button names ("playback", "recording", "power", "bluetooth").
@@ -4808,6 +4833,8 @@ fn main() {
             chat_balance_status,
             health_check,
             crackle_check,
+            windows_devices,
+            windows_devices_set,
             audio_report_formats,
             open_windows_page,
             driver_check,
@@ -5030,6 +5057,7 @@ fn main() {
                 devnotify::start();
                 spawn_window_janitor(handle.clone());
                 winout::spawn(handle.clone());
+                windevs::spawn(handle.clone());
                 usage::spawn(handle.clone());
                 routing::spawn(handle.clone());
                 routing::watch_sessions();

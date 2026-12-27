@@ -73,6 +73,8 @@
  *   vstPresetSave(id, name) / vstPresetDelete(cid, name) -> presets / vstPresetApply(id, name)   plugin presets
  *   screens() -> [{name, label}]   for Settings → Volume overlay
  *   backupsList() -> [{file, label}] / backupRestore(file) / backupBefore(why)   Voicemeeter backups
+ *   windowsDevices() -> {devices: [{id, name, capture, voicemeeter, rate, level, muted}], vmRate}: Windows' own volume and sample rate
+ *   windowsDevicesSet(ids, {level, rate, voicemeeter}) -> {changed, failed: [{name, why}]}
  *   windowsOutput() -> {state: ok|wrong|unknown, output, calls, target} / fixAudio() -> {moved, restarted} / onWindowsOutput(cb)
  *   settingsExport() -> { path, scenes, sounds, leftOut } / settingsImport() -> file name, or null   backup and restore
  *   resetLayout()   default window size and position, panel docked
@@ -126,6 +128,7 @@
     ducking: { on: false, trigger: "Strip[0]", also: [], targets: [], amount: 12, threshold: -40, attackMs: 150, releaseMs: 800, holdMs: 700, voiceAware: false, speechThreshold: 0.6 },
     autoUpmix: { on: false, source: "", bus: "", mode: "UpMix41" }, surroundMeters: false,
     autoRestart: true, btWarn: true, btd700Gaming: false, keepWindowsOutput: false, overlayScreen: "",
+    windowsDevices: { level: 100, rate: 48000, keepLevel: false, keepRate: false, skip: [], extra: [] },
     panelLayout: "rows", panelScale: 100, panelOpacity: 100, panelIcons: true, panelMute: true, panelMeters: true,
     panelRestore: false, panelDiscord: false,
     outputProfiles: [],
@@ -320,6 +323,8 @@
     onThemeAuto(cb) { return this.listen("theme-auto", (e) => cb(e.payload)); }
     healthCheck() { return this.invoke("health_check"); }
     crackleCheck() { return this.invoke("crackle_check"); }
+    windowsDevices() { return this.invoke("windows_devices"); }
+    windowsDevicesSet(ids, { level = null, rate = null, voicemeeter = false }) { return this.invoke("windows_devices_set", { ids, level, rate, voicemeeter }); }
     driverCheck() { return this.invoke("driver_check"); }
     openWindowsPage(page) { return this.invoke("open_windows_page", { page }); }
     btStatus() { return this.invoke("bt_status"); }
@@ -1299,10 +1304,37 @@
     onGoLive() { return Promise.resolve(); }
     crackleCheck() {
       return new Promise((r) => setTimeout(() => r([
-        { state: "warn", label: "Sample rates", detail: "Voicemeeter runs at 48 kHz, but Windows runs Speakers (Realtek USB Audio) (A2) at 44.1 kHz. Voicemeeter then converts that sound on the fly, a common cause of crackles. In Windows' Sound settings, open the device's Properties → Advanced and pick a 48 kHz format.", action: "page", button: "Open Sound settings", page: "playback" },
+        { state: "warn", label: "Sample rates", detail: "Voicemeeter runs at 48 kHz, but Windows runs Speakers (Realtek USB Audio) (A2) at 44.1 kHz. Voicemeeter then converts that sound on the fly, a common cause of crackles. Set them to the same rate as Voicemeeter to avoid it.", action: "devices", button: "Set sample rates…", ids: ["{0.0.0.00000000}.{speakers}"], rate: 48000 },
         { state: "warn", label: "Audio buffer", detail: "Voicemeeter's WDM buffer is 128 samples (2.7 ms). That's quick, but the PC has to keep up every few milliseconds, and when it can't you hear a crackle. 512 samples adds about 8 ms of delay and is much safer. Voicemeeter restarts its audio when this changes.", action: "set", button: "Use 512 samples", param: "Option.buffer.wdm", value: 512 },
         { state: "ok", label: "Power plan", detail: "Windows isn't on Power saver." },
       ]), 400));
+    }
+    _winDevs() {
+      if (this._winDevices) return this._winDevices;
+      const vm = (flow, i, name, extra) => ({ id: `{0.0.${flow}.00000000}.{vm${i}}`, name: `${name} (VB-Audio Voicemeeter VAIO)`, capture: !!flow, voicemeeter: true, rate: 48000, level: 100, muted: false, ...extra });
+      const other = (flow, id, name, extra) => ({ id: `{0.0.${flow}.00000000}.{${id}}`, name, capture: !!flow, voicemeeter: false, rate: 48000, level: 100, muted: false, ...extra });
+      return this._winDevices = [
+        vm(0, 1, "Voicemeeter AUX Input"), vm(0, 2, "Voicemeeter In 6", { level: 62 }), vm(0, 3, "Voicemeeter Input"),
+        vm(1, 4, "Voicemeeter Out B1"), vm(1, 5, "Voicemeeter Out B2", { rate: 44100 }),
+        other(0, "phones", "Headphones (Arctis Nova Pro Wireless)", { level: 80 }),
+        other(0, "speakers", "Speakers (Realtek USB Audio)", { rate: 44100, level: 45 }),
+        other(1, "headset", "Headset (WH-1000XM4 Hands-Free AG Audio)", { rate: 16000, muted: true }),
+      ];
+    }
+    windowsDevices() {
+      return Promise.resolve({ devices: this._winDevs().map((d) => ({ ...d })), vmRate: 48000 });
+    }
+    windowsDevicesSet(ids, { level = null, rate = null }) {
+      let changed = 0;
+      const failed = [];
+      for (const d of this._winDevs()) {
+        if (!ids.includes(d.id)) continue;
+        if (rate && d.rate === 16000 && rate !== 16000) { failed.push({ name: d.name, why: "It doesn't support this sample rate" }); continue; }
+        if ((rate && d.rate !== rate) || (level != null && (d.level !== level || (level && d.muted)))) changed++;
+        if (rate) d.rate = rate;
+        if (level != null) { d.level = level; if (level) d.muted = false; }
+      }
+      return new Promise((r) => setTimeout(() => r({ changed, failed }), 200));
     }
     driverCheck() {
       return new Promise((r) => setTimeout(() => r([

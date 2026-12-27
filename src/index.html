@@ -167,6 +167,7 @@
         <div class="menu-label" role="presentation">Voicemeeter</div>
         <button role="menuitem" type="button" data-action="show">Show Voicemeeter window</button>
         <button role="menuitem" type="button" data-action="options">Voicemeeter options…</button>
+        <button role="menuitem" type="button" data-action="windevs">Windows volumes and rates…</button>
       </div>
     </div>
     </div>
@@ -662,6 +663,34 @@
       <p class="hint" id="crackleCompareStatus" role="status"></p>
       <ul id="crackleChanges"></ul>
     </details>
+  </dialog>
+
+  <dialog class="dlg health-dlg" id="winDevsDlg" aria-labelledby="winDevsTitle">
+    <form method="dialog" class="dlg-head">
+      <h2 id="winDevsTitle">Windows volumes and sample rates</h2>
+      <button class="btn icon" value="close" aria-label="Close">
+        <svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"><path d="M5 5l10 10M15 5L5 15" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+      </button>
+    </form>
+    <p class="hint">Windows keeps its own volume and sample rate for every device, separate from Voicemeeter's. Set them here for all the ticked devices at once.</p>
+    <div class="windev-set">
+      <label for="winDevLevel">Volume</label>
+      <input type="number" id="winDevLevel" min="0" max="100" step="1" value="100">
+      <button class="btn primary" id="winDevSetLevel" type="button">Set volume</button>
+    </div>
+    <label class="check"><input type="checkbox" id="winDevKeepLevel"><span>Keep the volume there: if an app changes it, put it back</span></label>
+    <p class="hint">Setting a volume also unmutes the device in Windows. While it's kept, volume keys that change Windows' volume won't work on these devices.</p>
+    <div class="windev-set">
+      <label for="winDevRate">Sample rate</label>
+      <select id="winDevRate"></select>
+      <button class="btn primary" id="winDevSetRate" type="button">Set sample rate</button>
+    </div>
+    <label class="check"><input type="checkbox" id="winDevKeepRate"><span>Keep the sample rate: put it back after a driver or Windows update</span></label>
+    <p class="hint" id="winDevRateHint">Voicemeeter's own rate changes with its devices. Sound cuts out for a moment, and some apps need a restart to be heard again.</p>
+    <p class="hint" id="winDevMicHint" hidden>Mic clean-up only works at 48 kHz.</p>
+    <p class="hint" id="winDevStatus" role="status"></p>
+    <div id="winDevList"></div>
+    <div class="btn-row"><button class="btn" id="winDevAgain" type="button">Check again</button></div>
   </dialog>
 
   <dialog class="dlg health-dlg" id="driversDlg" aria-labelledby="driversTitle">
@@ -2116,13 +2145,14 @@
           <div class="tool-row"><button class="btn" type="button" data-tool="monitor">Listen to a mix…</button><span class="hint">Hear any output, such as your stream mix, on your headphones.</span></div>
         </div>
       </section>
-      <section data-settings-category="tools" data-settings-keywords="setup guide wizard templates vban network another pc voicemeeter options sample rate buffer">
+      <section data-settings-category="tools" data-settings-keywords="setup guide wizard templates vban network another pc voicemeeter options sample rate buffer windows device volume level 100 96 khz format">
         <h3>Set up and network</h3>
         <div class="tool-list">
           <div class="tool-row"><button class="btn" type="button" data-tool="setup">Setup guide…</button><span class="hint">Step-by-step setup for headphones, mic, games, chat and streaming.</span></div>
           <div class="tool-row"><button class="btn" type="button" data-tool="templates">Setup templates…</button><span class="hint">Ready-made routing to apply, or save and share your own.</span></div>
           <div class="tool-row"><button class="btn" type="button" data-tool="vban">VBAN network audio…</button><span class="hint">Send audio to and from another PC, or control its Voicemeeter.</span></div>
           <div class="tool-row"><button class="btn" type="button" data-tool="options">Voicemeeter options…</button><span class="hint">Voicemeeter's sample rate, buffers and other engine settings.</span></div>
+          <div class="tool-row"><button class="btn" type="button" data-tool="windevs">Windows volumes and rates…</button><span class="hint">Set Windows' own volume and sample rate on every device at once, and keep them there.</span></div>
         </div>
       </section>
       <section data-settings-category="tools" data-settings-keywords="check health crackle pops dropouts events history cut out spectrum frequency level history guided test obs tracks performance restart engine">

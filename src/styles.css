@@ -1277,6 +1277,17 @@ body:has(#appTray:not([hidden])) .toast { bottom: 58px; }
 .health-list li[data-state="bad"] .mark { background: var(--red); color: #fff; }
 .health-list b { display: block; }
 .health-list span.detail { color: var(--ink-2); }
+.windev-set { display: grid; grid-template-columns: 150px 110px auto; align-items: center; justify-content: start; gap: 10px; margin: 14px 0 8px; }
+.windev-set input { height: 32px; min-width: 0; width: 100%; padding: 0 10px; border: 0; border-radius: 6px; background: var(--field); color: var(--ink); font: inherit; font-variant-numeric: tabular-nums; }
+#winDevsDlg .check + .hint { margin-top: 10px; }
+.windev-group { border: 0; margin: 12px 0; padding: 0; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
+.windev-group legend { padding: 0 0 6px; font-weight: 700; }
+.windev { display: grid; grid-template-columns: 20px 1fr auto; gap: 10px; align-items: center; padding: 8px 12px; border-radius: 8px; background: var(--key); }
+.windev b { display: block; font-weight: 600; overflow-wrap: anywhere; }
+.windev .detail { display: block; color: var(--ink-2); }
+.windev-now { display: flex; flex-direction: column; align-items: flex-end; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.windev-now .off { font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
+.windev-why { display: block; font-weight: 600; }
 .health-list .busy { grid-template-columns: 1fr; color: var(--ink-2); background: none; padding-left: 0; }
 
 /* ---------- performance ---------- */

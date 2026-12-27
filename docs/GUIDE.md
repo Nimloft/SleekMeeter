@@ -26,6 +26,7 @@ Everything Sleekmeeter does and where to find it. For a quick overview, see the 
   - [Devices that come back](#devices-that-come-back)
   - [If Voicemeeter crashes](#if-voicemeeter-crashes)
   - [Fix my audio](#fix-my-audio)
+  - [Windows volumes and sample rates](#windows-volumes-and-sample-rates)
   - [Crackle doctor](#crackle-doctor)
   - [Driver check](#driver-check)
   - [Bluetooth headset warning](#bluetooth-headset-warning)
@@ -161,7 +162,7 @@ The header and **⋯** menu hold the tools you open rather than set:
 | **⋯ → Set up** | Setup guide, Setup templates, VBAN network audio |
 | **⋯ → Audio troubleshooting** | Crackle doctor, Driver check, Audio Event History, Level history (its on/off switch is at the top of its window), Spectrum analyzer, Restart audio engine |
 | **⋯ → Mixer layout** | Mixer views, Show or hide all device names, Focused mixer, Reset channel order, Keep the window in place (also in Settings → Mixer layout) |
-| **⋯ → Voicemeeter** | Show Voicemeeter's window, Voicemeeter options |
+| **⋯ → Voicemeeter** | Show Voicemeeter's window, Voicemeeter options, Windows volumes and rates |
 
 ### Themes
 
@@ -384,11 +385,21 @@ When Voicemeeter disappears without being closed, Sleekmeeter starts it again an
 
 Plug devices in, especially in a different order, and Windows may start playing sound straight to one of them instead of to Voicemeeter. Apps then skip the mixer and its channels go quiet. Sleekmeeter notices when Windows' sound output isn't one of Voicemeeter's inputs and shows a red **Fix my audio** button in the header and in **Check my setup**. One click switches Windows back to the Voicemeeter input it was using and restarts the audio engine. Turn on **Settings → Audio devices → Keep Windows sound on Voicemeeter** to have this happen by itself. Windows' device for calls is checked and switched too, so apps like Discord also go through the mixer.
 
+### Windows volumes and sample rates
+
+Windows keeps its own volume and sample rate for every audio device, separate from Voicemeeter's, and Voicemeeter Potato alone adds 16 devices. **⋯ → Windows volumes and rates…** shows them all in one list and sets them together, instead of one **Properties** window at a time.
+
+- **Set volume** gives every ticked device the same Windows volume, usually 100, and unmutes it.
+- **Set sample rate** switches every ticked device, and Voicemeeter itself, to the same rate. The bit depth stays as it is where the device allows it. A device that can't run at that rate is left alone and the list says so. Sound cuts out for a moment, and some apps need a restart to be heard again. Mic clean-up only works at 48 kHz.
+- **Keep the volume there** puts a volume back within a few seconds when an app changes it. **Keep the sample rate** puts the rate back after a Voicemeeter or Windows update resets it. **Audio Event History** shows which device changed and when. If something keeps changing a device's rate back, Sleekmeeter stops after three tries in five minutes.
+
+Voicemeeter's own devices are ticked to start with. Your headphones, speakers and mics aren't: tick them if you want them included, but take care, 100 can be very loud. While a volume is kept, keyboard volume keys that change Windows' volume won't work on that device.
+
 ### Crackle doctor
 
 Crackles, pops and dropouts in Voicemeeter usually come from a handful of settings. **⋯ → Crackle doctor…** checks them on your PC and explains each one in plain words, with a button where there's a fix:
 
-- **Sample rates:** a device Windows runs at a different rate than Voicemeeter (44.1 kHz against 48 kHz, say), so Voicemeeter has to convert its sound on the fly. **Open Sound settings** takes you to the right tab; pick the same rate under the device's **Properties → Advanced**.
+- **Sample rates:** a device Windows runs at a different rate than Voicemeeter (44.1 kHz against 48 kHz, say), so Voicemeeter has to convert its sound on the fly. **Set sample rates…** opens [Windows volumes and rates](#windows-volumes-and-sample-rates) with those devices ticked.
 - **Audio buffer:** Voicemeeter's buffer set very small. **Use 512 samples** (1024 for MME) sets a safer size (Voicemeeter restarts its audio for a moment).
 - **Power plan:** Windows' Power saver plan, which slows the processor down between bursts of work. **Open Power options** takes you there.
 - **Bluetooth:** outputs that play over Bluetooth, and a Bluetooth headset that's been dropped to call quality (see below).

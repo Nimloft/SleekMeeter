@@ -173,6 +173,7 @@ fn sanitize(v: &mut Value) {
             "musicGuardEngaged",
             "partMute",
             "vstQuarantine",
+            "windowsDevices",
             "migrationEpoch",
             "discordToken",
             "autoLevelOwn",

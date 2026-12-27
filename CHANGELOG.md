@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.25.0-beta.3
+- **Windows volumes and sample rates:** Windows keeps its own volume and sample rate for every device, and changing them meant opening each device's Properties. **⋯ → Windows volumes and rates…** sets them on all of Voicemeeter's devices at once, for example 100 and 96 kHz, and on your other devices if you tick them. Voicemeeter's own sample rate changes along with them.
+- **Keep them there:** Sleekmeeter can put a Windows volume back when an app changes it, and a sample rate back after a driver or Windows update. **Audio Event History** shows which device it was. Both are off until you turn them on.
+- **Crackle doctor:** when a device runs at another sample rate than Voicemeeter, **Set sample rates…** now fixes it from Sleekmeeter instead of sending you to Windows' Sound settings.
+
 ## 0.25.0-beta.2
 Fixes from a full review of 0.25.0-beta.1, and Stream Deck plugin 0.25.0.1.
 

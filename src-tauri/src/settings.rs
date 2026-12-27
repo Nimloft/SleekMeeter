@@ -185,6 +185,10 @@ pub fn defaults() -> Value {
         "btd700Gaming": false,
         // Put Windows' sound output back on Voicemeeter when plugging in a device moves it.
         "keepWindowsOutput": false,
+        // Windows' own volume (0-100) and sample rate for its devices (windevs.rs): what the window
+        // last used, and whether to keep them there. Voicemeeter's devices except the ids in
+        // `skip`, plus the others in `extra`.
+        "windowsDevices": { "level": 100, "rate": 48000, "keepLevel": false, "keepRate": false, "skip": [], "extra": [] },
         // Volume overlay screen: "" = the mixer's screen, "primary", or a screen's name.
         "overlayScreen": "",
         // Tray panel: "rows" or "columns" (vertical faders), size and opacity in %, and what it shows.

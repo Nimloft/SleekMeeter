@@ -352,6 +352,11 @@ async function runCrackle() {
     const mark = Object.assign(document.createElement("span"), { className: "mark", textContent: it.state === "ok" ? "✓" : it.state === "warn" ? "!" : "×" });
     const body = document.createElement("div");
     body.append(Object.assign(document.createElement("b"), { textContent: it.label }), Object.assign(document.createElement("span"), { className: "detail", textContent: it.detail }));
+    if (it.action === "devices") {
+      const btn = Object.assign(document.createElement("button"), { className: "btn primary", type: "button", textContent: it.button });
+      btn.addEventListener("click", () => { crackleDlg.close(); openWinDevs({ ids: it.ids, rate: it.rate }); });
+      body.appendChild(btn);
+    }
     if ((it.action === "set" && it.param) || (it.action === "page" && it.page)) {
       const btn = Object.assign(document.createElement("button"), { className: it.action === "set" ? "btn primary" : "btn", type: "button", textContent: it.button || "Fix it" });
       btn.addEventListener("click", async () => {
@@ -375,6 +380,121 @@ async function runCrackle() {
 function openCrackle() { if (!crackleDlg.open) crackleDlg.showModal(); runCrackle(); }
 $("#crackleAgain").addEventListener("click", runCrackle);
 crackleDlg.addEventListener("click", (e) => { if (e.target === crackleDlg) crackleDlg.close(); });
+
+/* ---------- Windows' own volume and sample rate, for every device at once (windevs.rs) ---------- */
+const winDevsDlg = $("#winDevsDlg"), winDevLevel = $("#winDevLevel"), winDevRate = $("#winDevRate");
+const WD_DEFAULT = { level: 100, rate: 48000, keepLevel: false, keepRate: false };
+function WD() {
+  const w = (settings.windowsDevices ||= {});
+  for (const [k, v] of Object.entries(WD_DEFAULT)) w[k] ??= v;
+  w.skip ||= []; w.extra ||= [];
+  return w;
+}
+let winDevs = [], winDevPicked = new Set(), winDevFailed = new Map(), winDevBusy = false;
+for (const r of [44100, 48000, 88200, 96000, 176400, 192000]) winDevRate.appendChild(new Option(`${r / 1000} kHz`, r));
+// Voicemeeter's devices are ticked unless you untick them; the others only when you tick them.
+const winDevSaved = (d) => (d.voicemeeter ? !WD().skip.includes(d.id) : WD().extra.includes(d.id));
+function winDevTick(d, on) {
+  if (on) winDevPicked.add(d.id); else winDevPicked.delete(d.id);
+  const key = d.voicemeeter ? "skip" : "extra", listed = d.voicemeeter ? !on : on;
+  WD()[key] = WD()[key].filter((id) => id !== d.id).concat(listed ? [d.id] : []);
+}
+function paintWinDevs() {
+  const list = $("#winDevList"), level = +winDevLevel.value, rate = +winDevRate.value;
+  const at = document.activeElement?.dataset?.dev;
+  list.textContent = "";
+  for (const [title, own] of [["Voicemeeter's devices", true], ["Other devices", false]]) {
+    const group = winDevs.filter((d) => d.voicemeeter === own);
+    if (!group.length) continue;
+    const box = Object.assign(document.createElement("fieldset"), { className: "windev-group" });
+    box.appendChild(Object.assign(document.createElement("legend"), { textContent: title }));
+    if (!own) box.appendChild(Object.assign(document.createElement("p"), { className: "hint", textContent: "Take care with headphones and speakers: 100 can be very loud." }));
+    for (const d of group) {
+      const row = Object.assign(document.createElement("label"), { className: "windev" });
+      const tick = Object.assign(document.createElement("input"), { type: "checkbox", checked: winDevPicked.has(d.id) });
+      tick.dataset.dev = d.id;
+      tick.addEventListener("change", () => { winDevTick(d, tick.checked); saveSettings(); paintWinDevs(); });
+      const text = document.createElement("span");
+      text.append(Object.assign(document.createElement("b"), { textContent: d.name }), Object.assign(document.createElement("span"), { className: "detail", textContent: d.capture ? "Recording device" : "Playback device" }));
+      const why = winDevFailed.get(d.name);
+      if (why) text.appendChild(Object.assign(document.createElement("span"), { className: "windev-why", textContent: why }));
+      const now = Object.assign(document.createElement("span"), { className: "windev-now" });
+      const value = (shown, off) => { const el = Object.assign(document.createElement("span"), { textContent: shown }); if (off && tick.checked) el.className = "off"; now.appendChild(el); };
+      if (d.rate) value(`${d.rate / 1000} kHz`, d.rate !== rate);
+      if (d.muted) value("Muted", true);
+      else if (d.level != null) value(`${d.level}%`, d.level !== level);
+      row.append(tick, text, now);
+      box.appendChild(row);
+    }
+    list.appendChild(box);
+  }
+  if (at) [...list.querySelectorAll("input")].find((i) => i.dataset.dev === at)?.focus({ preventScroll: true });
+  $("#winDevMicHint").hidden = rate === 48000;
+  $("#winDevSetLevel").disabled = $("#winDevSetRate").disabled = winDevBusy || !winDevs.some((d) => winDevPicked.has(d.id));
+}
+async function loadWinDevs() {
+  const res = await engine.windowsDevices();
+  winDevs = res.devices || [];
+  keepNames("windevs", winDevs.map((d) => d.name));
+  return res;
+}
+async function applyWinDevs(what) {
+  if (winDevBusy) return;
+  const status = $("#winDevStatus");
+  winDevBusy = true;
+  winDevFailed = new Map();
+  status.textContent = "Changing…";
+  paintWinDevs();
+  try {
+    const picked = winDevs.filter((d) => winDevPicked.has(d.id));
+    const res = await engine.windowsDevicesSet(picked.map((d) => d.id), { ...what, voicemeeter: picked.some((d) => d.voicemeeter) });
+    winDevFailed = new Map(res.failed.map((f) => [f.name, f.why]));
+    Object.assign(WD(), what);
+    saveSettings();
+    const own = winDevFailed.get("Voicemeeter");
+    status.textContent = own ? "Voicemeeter didn't change its own sample rate. Set it in Voicemeeter options."
+      : res.failed.length ? `${res.failed.length} of ${picked.length} devices couldn't be changed. The list says why.`
+      : res.changed ? "Done. Every ticked device is set." : "Every ticked device was already set.";
+    await loadWinDevs();
+  } catch (e) { status.textContent = ""; fail(e); }
+  winDevBusy = false;
+  paintWinDevs();
+}
+const winDevLevelNow = () => { const v = winDevLevel.value === "" ? 100 : Math.max(0, Math.min(100, Math.round(+winDevLevel.value || 0))); winDevLevel.value = v; return v; };
+$("#winDevSetLevel").addEventListener("click", () => applyWinDevs({ level: winDevLevelNow() }));
+$("#winDevSetRate").addEventListener("click", () => applyWinDevs({ rate: +winDevRate.value }));
+winDevLevel.addEventListener("change", () => { winDevLevelNow(); paintWinDevs(); });
+winDevRate.addEventListener("change", paintWinDevs);
+// Turning "keep" on sets the devices first, so what's kept is what the window shows.
+for (const [id, key, what] of [["#winDevKeepLevel", "keepLevel", () => ({ level: winDevLevelNow() })], ["#winDevKeepRate", "keepRate", () => ({ rate: +winDevRate.value })]]) {
+  $(id).addEventListener("change", async (e) => {
+    const on = e.target.checked;
+    if (on) for (const d of winDevs) winDevTick(d, winDevPicked.has(d.id)); // ticks the crackle doctor made count now
+    if (on && winDevs.some((d) => winDevPicked.has(d.id))) await applyWinDevs(what());
+    else if (on) Object.assign(WD(), what());
+    WD()[key] = on;
+    saveSettings();
+  });
+}
+// `ids` and `rate`: what the crackle doctor found, ticked for this visit only.
+async function openWinDevs({ ids = null, rate = 0 } = {}) {
+  winDevs = []; winDevFailed = new Map();
+  $("#winDevStatus").textContent = "";
+  $("#winDevKeepLevel").checked = WD().keepLevel;
+  $("#winDevKeepRate").checked = WD().keepRate;
+  winDevLevel.value = WD().level;
+  if (!winDevsDlg.open) winDevsDlg.showModal();
+  try {
+    const { vmRate } = await loadWinDevs();
+    winDevPicked = new Set(winDevs.filter((d) => winDevSaved(d) || ids?.includes(d.id)).map((d) => d.id));
+    winDevRate.value = rate || (WD().keepRate ? WD().rate : vmRate) || WD().rate;
+    if (!winDevRate.value) winDevRate.value = 48000;
+    if (!winDevs.length) $("#winDevStatus").textContent = "Windows didn't list any devices.";
+  } catch (e) { fail(e); }
+  paintWinDevs();
+}
+$("#winDevAgain").addEventListener("click", () => loadWinDevs().then(paintWinDevs).catch(fail));
+winDevsDlg.addEventListener("click", (e) => { if (e.target === winDevsDlg) winDevsDlg.close(); });
 
 /* ---------- Driver check ---------- */
 const driversDlg = $("#driversDlg");
@@ -729,6 +849,7 @@ function quickActions() {
     ["Device fallbacks", "Tools", "outputs backup device priority headphones unplugged", openOutputFallback],
     ["Guided audio test", "Tools", "tone test game chat stream mic comparison", openGuidedTest],
     ["Voicemeeter options", "Tools", "sample rate buffer exclusive swift delay", openOptions],
+    ["Windows volumes and sample rates", "Tools", "device level 100 48 96 khz format sound control panel properties all keep", () => openWinDevs()],
     ["Restart audio engine", "Tools", "fix audio reset voicemeeter engine", () => engine.setFloat("Command.Restart", 1).then(() => toast("Restarting audio engine")).catch(fail)],
     ["Soundboard", "Stream", "sounds airhorn clips", () => $("#soundsBtn").click()],
     ["OBS controls", "Stream", "obs scene switch start stop streaming recording", openObsControls],
@@ -770,7 +891,7 @@ const settingsTools = {
   fallbacks: () => openOutputFallback(), scenes: () => $("#scenesBtn").click(), balance: () => openBalance(),
   sleep: () => openSleep(), delay: () => openDelay(), reports: () => openReports(),
   pairmix: () => openPairMix(), monitor: () => openMonitor(),
-  setup: () => openSetup(), templates: () => openTemplates(), vban: () => openVban(), options: () => openOptions(),
+  setup: () => openSetup(), templates: () => openTemplates(), vban: () => openVban(), options: () => openOptions(), windevs: () => openWinDevs(),
   health: () => openHealth(), crackle: () => openCrackle(), drivers: () => openDrivers(), events: () => openAudioEvents(), spectrum: () => openSpectrum(),
   history: () => openHistory(), guided: () => openGuidedTest(), obs: () => openObsAudio(), perf: () => openPerf(),
 };

@@ -29,7 +29,7 @@ fn with_page(mut it: Value, button: &str, page: &str) -> Value {
     it
 }
 
-fn khz(rate: u32) -> String {
+pub fn khz(rate: u32) -> String {
     let k = rate as f64 / 1000.0;
     if k.fract() == 0.0 {
         format!("{k:.0} kHz")
@@ -206,23 +206,26 @@ pub fn run(app: &AppHandle) -> Vec<Value> {
                 },
             ));
         } else {
-            let recording = used
+            let ids: Vec<String> = used
                 .iter()
-                .any(|u| u.endpoint.capture && u.endpoint.rate.is_some_and(|r| r != rate));
-            out.push(with_page(
-                item(
-                    "warn",
-                    "Sample rates",
-                    &format!(
-                        "Voicemeeter runs at {}, but Windows runs {}. Voicemeeter then converts that sound on the fly, a common cause of crackles. In Windows' Sound settings, open the device's Properties → Advanced and pick a {} format.",
-                        khz(rate),
-                        wrong.join(", "),
-                        khz(rate)
-                    ),
+                .filter(|u| u.endpoint.rate.is_some_and(|r| r != rate))
+                .map(|u| u.endpoint.id())
+                .collect();
+            let mut it = item(
+                "warn",
+                "Sample rates",
+                &format!(
+                    "Voicemeeter runs at {}, but Windows runs {}. Voicemeeter then converts that sound on the fly, a common cause of crackles. Set them to the same rate as Voicemeeter to avoid it.",
+                    khz(rate),
+                    wrong.join(", ")
                 ),
-                "Open Sound settings",
-                if recording { "recording" } else { "playback" },
-            ));
+            );
+            // Opens the Windows devices window (windevs.rs) with these ticked.
+            it["action"] = json!("devices");
+            it["button"] = json!("Set sample rates…");
+            it["ids"] = json!(ids);
+            it["rate"] = json!(rate);
+            out.push(it);
         }
     }
 

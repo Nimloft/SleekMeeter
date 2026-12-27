@@ -124,6 +124,7 @@ function menuAction(a) {
   if (a === "show") engine.showWindow().catch(fail);
   if (a === "restart") engine.setFloat("Command.Restart", 1).then(() => toast("Restarting audio engine")).catch(fail);
   if (a === "options") openOptions();
+  if (a === "windevs") openWinDevs();
   if (a === "setup") openSetup();
   if (a === "eq") openEq();
   if (a === "mixhistory") openMixHistory();
