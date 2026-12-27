@@ -263,11 +263,10 @@ pub fn run(app: &AppHandle) -> Vec<Value> {
         Some("wrong") => {
             let main = output["output"].as_str().unwrap_or("another device");
             let calls = output["calls"].as_str().unwrap_or("another device");
-            let is_voicemeeter = |n: &str| n.to_lowercase().contains("voicemeeter");
             let mut it = item(
                 "bad",
                 "Windows sound output",
-                &if is_voicemeeter(main) {
+                &if output["mainWrong"] != true {
                     format!("Windows sends calls to {calls}, not Voicemeeter, so apps like Discord skip the mixer.")
                 } else {
                     format!("Windows sends sound to {main}, not Voicemeeter, so apps skip the mixer and its channels stay quiet. This often happens after plugging devices in.")

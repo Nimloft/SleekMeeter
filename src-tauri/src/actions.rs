@@ -194,6 +194,14 @@ pub fn perform(app: &AppHandle, kind: &str, target: &str) -> Result<(), String> 
             };
             crate::chat_balance::change(app, None, amount, relative, false)?;
         }
+        "outbala" | "outbalb" | "outbalcentre" => {
+            let (amount, relative) = match kind {
+                "outbala" => (-10, true),
+                "outbalb" => (10, true),
+                _ => (0, false),
+            };
+            crate::output_balance::change(app, None, amount, relative)?;
+        }
         "window" => crate::toggle_main(app),
         "output" if !target.is_empty() => outputs::switch_with_osd(app, target, "shortcut")?,
         "outputnext" => outputs::cycle(app)?,

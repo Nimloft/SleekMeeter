@@ -3,8 +3,16 @@
 ## 0.25.0-beta.3
 - **Windows volumes and sample rates:** Windows keeps its own volume and sample rate for every device, and changing them meant opening each device's Properties. **⋯ → Windows volumes and rates…** sets them on all of Voicemeeter's devices at once, for example 100 and 96 kHz, and on your other devices if you tick them. Voicemeeter's own sample rate changes along with them. Mic clean-up only works at 48 kHz, and the window reminds you when you pick another rate.
 - **Keep them there:** Sleekmeeter can put a Windows volume back when an app changes it, and a sample rate back after a driver or Windows update. **Audio Event History** shows which device it was. If something keeps changing a sample rate back, Sleekmeeter stops after three tries in five minutes. Both are off until you turn them on.
+- **Windows default devices:** pick the default output, the output for calls, the default mic and the mic for calls in **⋯ → Windows volumes and rates…**, and **Set now** makes Windows use them. **Keep them there** puts them back when Sleekmeeter starts, and whenever an update or another app changes one. It's off until you turn it on.
+- **Fix my audio** and **Keep Windows sound on Voicemeeter** now go by the default devices you picked, and no longer move calls to the same device as everything else when only one of them was wrong.
+- **Output balance:** one slider between two outputs, such as headphones on A1 and speakers on A2. It turns down the one you move away from, and the centre puts both back to the volume they had. Open it from **⋯ → Output balance…**, pin it above the outputs, or use a shortcut. For Voicemeeter Banana and Potato.
 - **Crackle doctor:** when a device runs at another sample rate than Voicemeeter, **Set sample rates…** now fixes it from Sleekmeeter instead of sending you to Windows' Sound settings.
 - **Glass theme:** **Show hidden** is easier to read.
+- Fixed: in French and Brazilian Portuguese, the word next to a switched-off **Limiter** in a channel's settings broke over two lines. It now says **Off**.
+
+**Stream Deck (plugin 0.25.0.2)**
+- Install the new plugin from **Settings → Controls & remote → Stream Deck**. Your keys and dials stay as they are.
+- New: the **Output balance dial**. Turn toward the output you want louder, and press or tap to centre.
 
 ## 0.25.0-beta.2
 Fixes from a full review of 0.25.0-beta.1, and Stream Deck plugin 0.25.0.1.

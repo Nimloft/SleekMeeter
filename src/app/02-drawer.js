@@ -406,8 +406,10 @@ function buildDrawerBody() {
     // Voicemeeter's input limiter (Banana and Potato): at +12 dB it's off. Step 0.1, as Voicemeeter
     // stores it: a coarser step would snap the slider and its readout off the real value.
     if (ch.data && ch.data.limit != null) {
-      rangeField(dyn, { id: "fLimit", label: "Limiter", param: "Limit", min: -40, max: 12, step: 0.1, reset: 12,
+      const limiter = rangeField(dyn, { id: "fLimit", label: "Limiter", param: "Limit", min: -40, max: 12, step: 0.1, reset: 12,
         format: (v) => (v >= 12 ? "Off" : fmtDb(v) + " dB") });
+      // The value has room for a short word: "Off" stays as it is where its translation is long ("Désactivé").
+      limiter.nextElementSibling.toggleAttribute("data-no-i18n", SleekI18n.t("Off").length > 5);
     }
     // Potato's gain layers: this input's own level on each output.
     if (ch.data && (ch.data.layers || []).length) {

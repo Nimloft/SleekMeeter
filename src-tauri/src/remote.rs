@@ -44,6 +44,9 @@ const ALLOWED: &[&str] = &[
     "chatgame",
     "chatchat",
     "chatcentre",
+    "outbala",
+    "outbalb",
+    "outbalcentre",
     "discordmute",
     "discorddeaf",
     "vban",
@@ -527,6 +530,8 @@ fn state_json(app: &AppHandle) -> Value {
         // Game / Chat: -100 (all game) to 100 (all chat), and whether its inputs are chosen.
         "balance": crate::chat_balance::status(app)["position"].as_i64().unwrap_or(0),
         "balanceSet": balance_set,
+        // Output balance: { available, set, position, a, b } (output_balance.rs).
+        "outputBalance": crate::output_balance::api_state(app, snap["edition"].as_i64().unwrap_or(0)),
         // Mics with clean-up or plugins set up, and whether each is on: { "Strip[0]": { "on" } }.
         "micFx": crate::micfx::api_state(app),
         "soundLimit": crate::soundfx::limits_state(&app.state::<Settings>().0.locked()["soundFx"]),
@@ -742,6 +747,12 @@ fn handle(app: &AppHandle, c: &Cfg, stream: &mut TcpStream) {
         ("POST", "/api/balance") => {
             let amount = body["amount"].as_i64().unwrap_or(0).clamp(-200, 200) as i32;
             crate::chat_balance::change(app, None, amount, true, false)
+                .map(|v| json!({ "position": v["position"] }))
+        }
+        // Output balance from a dial: { "amount": 5 } moves it toward the second output.
+        ("POST", "/api/outputbalance") => {
+            let amount = body["amount"].as_i64().unwrap_or(0).clamp(-200, 200) as i32;
+            crate::output_balance::change(app, None, amount, true)
                 .map(|v| json!({ "position": v["position"] }))
         }
         ("POST", "/api/action") => {

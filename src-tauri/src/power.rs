@@ -104,7 +104,7 @@ fn recover(app: &AppHandle, fix_windows: bool, away: u64) {
         return;
     }
     if fix_windows && settings::flag(&app.state::<Settings>().0.locked(), "keepWindowsOutput") {
-        if let Err(e) = crate::winout::fix() {
+        if let Err(e) = crate::winout::fix(app) {
             log_warn!("After sleep: couldn't put Windows' sound back on Voicemeeter: {e}");
         }
     }

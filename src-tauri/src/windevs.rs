@@ -320,7 +320,7 @@ pub fn apply(
 }
 
 /// Whether `id` may have its rate put back once more, counting this time.
-fn may_fix(done: &mut HashMap<String, Vec<Instant>>, id: &str, now: Instant) -> bool {
+pub fn may_fix(done: &mut HashMap<String, Vec<Instant>>, id: &str, now: Instant) -> bool {
     let times = done.entry(id.to_string()).or_default();
     times.retain(|t| now.duration_since(*t) < WINDOW);
     if times.len() >= MAX_AUTO {

@@ -141,6 +141,7 @@
         <button role="menuitem" type="button" data-action="coach">Mic coach…</button>
         <button role="menuitem" type="button" data-action="hear">Hear yourself…</button>
         <button role="menuitem" type="button" data-action="balance">Game / Chat balance…</button>
+        <button role="menuitem" type="button" data-action="outbalance" hidden>Output balance…</button>
         <button role="menuitem" type="button" data-action="delay" hidden>Line up speakers…</button>
         <button role="menuitem" type="button" data-action="sleep">Sleep timer…</button>
         <hr role="separator">
@@ -203,6 +204,10 @@
         <h2 id="outputsTitle">Outputs</h2>
         <div class="view-wrap" id="viewWrap"><button class="view-btn" id="viewBtn" type="button" aria-haspopup="menu" aria-expanded="false" title="Mixer views: which channels show, and in what order"><svg viewBox="0 0 20 20" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M4 4v12M10 4v12M16 4v12"/><path d="M2.5 12h3M8.5 7h3M14.5 11h3" stroke-width="2.6"/></svg><span id="viewName">Everything</span></button></div>
         <button class="linkish" type="button" data-reveal="bus" hidden></button>
+      </div>
+      <div class="balance-scale balance-pin" id="outBalPin" hidden>
+        <span id="outBalPinA"></span><input id="outBalPinValue" type="range" min="-100" max="100" value="0" aria-label="Pinned output balance"><span id="outBalPinB"></span>
+        <button id="outBalPinReset" type="button" class="btn">Centre</button>
       </div>
       <div class="strips" id="outputs"></div>
     </section>
@@ -524,6 +529,26 @@
     <p class="hint" id="mixMonitorStatus" role="status"></p>
   </dialog>
 
+  <dialog class="dlg health-dlg" id="outBalDlg" aria-labelledby="outBalTitle">
+    <form method="dialog" class="dlg-head">
+      <h2 id="outBalTitle">Output balance</h2>
+      <button class="btn" value="close">Close</button>
+    </form>
+    <p class="hint">One slider between two outputs, such as your headphones and your speakers. It turns down the one you move away from and never makes anything louder.</p>
+    <div class="route-inspect-controls">
+      <label>Left output <select id="outBalA"></select></label>
+      <label>Right output <select id="outBalB"></select></label>
+    </div>
+    <div class="balance-scale">
+      <span id="outBalNameA"></span><input type="range" id="outBalValue" min="-100" max="100" value="0" aria-label="Output balance"><span id="outBalNameB"></span>
+    </div>
+    <p id="outBalStatus" class="hint" role="status">Centred</p>
+    <p id="outBalProblem" class="hint" role="status"></p>
+    <div class="btn-row"><button class="btn" id="outBalReset" type="button">Restore centre</button></div>
+    <p class="hint">The centre is the volume each output had. If you, a scene or a rule moves the output that's turned down, its new volume counts and the slider goes back to the centre.</p>
+    <label class="check"><input id="outBalPinToggle" type="checkbox"><span>Pin the slider above the outputs</span></label>
+  </dialog>
+
   <dialog class="dlg health-dlg" id="balanceDlg" aria-labelledby="balanceTitle">
     <form method="dialog" class="dlg-head">
       <h2 id="balanceTitle">Game / Chat balance</h2>
@@ -672,6 +697,19 @@
         <svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"><path d="M5 5l10 10M15 5L5 15" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
       </button>
     </form>
+    <section class="windefs" aria-labelledby="winDefTitle">
+      <h3 id="winDefTitle">Default devices</h3>
+      <p class="hint">Windows uses these when an app doesn't pick its own device. Updates and some apps change them.</p>
+      <div class="windef"><label for="winDef-play">Default output</label><select id="winDef-play" data-def="play"></select><span class="windef-note" id="winDefNote-play" hidden></span></div>
+      <div class="windef"><label for="winDef-calls">Output for calls</label><select id="winDef-calls" data-def="calls"></select><span class="windef-note" id="winDefNote-calls" hidden></span></div>
+      <div class="windef"><label for="winDef-mic">Default mic</label><select id="winDef-mic" data-def="mic"></select><span class="windef-note" id="winDefNote-mic" hidden></span></div>
+      <div class="windef"><label for="winDef-micCalls">Mic for calls</label><select id="winDef-micCalls" data-def="micCalls"></select><span class="windef-note" id="winDefNote-micCalls" hidden></span></div>
+      <div class="btn-row"><button class="btn primary" id="winDefSet" type="button">Set now</button></div>
+      <label class="check"><input type="checkbox" id="winDefKeep"><span>Keep them there: put them back if something changes them</span></label>
+      <p class="hint">Fix my audio puts these back too. Turn off other apps that switch devices, such as SoundSwitch.</p>
+      <p class="hint" id="winDefStatus" role="status"></p>
+    </section>
+    <h3>Volumes and sample rates</h3>
     <p class="hint">Windows keeps its own volume and sample rate for every device, separate from Voicemeeter's. Set them here for all the ticked devices at once.</p>
     <div class="windev-set">
       <label for="winDevLevel">Volume</label>
@@ -2129,7 +2167,7 @@
           <div class="tool-row"><button class="btn" type="button" data-tool="hear">Hear yourself…</button><span class="hint">Record a few seconds and play back how you sound.</span></div>
         </div>
       </section>
-      <section data-settings-category="tools" data-settings-keywords="apps volume routing audio flow outputs profiles fallbacks scenes rules game chat balance personal stream mix monitor listen">
+      <section data-settings-category="tools" data-settings-keywords="apps volume routing audio flow outputs profiles fallbacks scenes rules game chat balance headphones speakers personal stream mix monitor listen">
         <h3>Mixing and routing</h3>
         <div class="tool-list">
           <div class="tool-row"><button class="btn" type="button" data-tool="apps">Apps · Volumes…</button><span class="hint">Each app's volume, and which channel it plays through.</span></div>
@@ -2139,6 +2177,7 @@
           <div class="tool-row"><button class="btn" type="button" data-tool="fallbacks">Device fallbacks…</button><span class="hint">What an output switches to when its device goes away.</span></div>
           <div class="tool-row"><button class="btn" type="button" data-tool="scenes">Scenes…</button><span class="hint">Save and load whole mixer setups, and switch them automatically.</span></div>
           <div class="tool-row"><button class="btn" type="button" data-tool="balance">Game / Chat balance…</button><span class="hint">One slider between game and voice chat, like a headset's ChatMix.</span></div>
+          <div class="tool-row"><button class="btn" type="button" data-tool="outbalance">Output balance…</button><span class="hint">One slider between two outputs, such as headphones and speakers (Banana and Potato).</span></div>
           <div class="tool-row"><button class="btn" type="button" data-tool="delay">Line up speakers…</button><span class="hint">Measures how late each output is with your mic, and sets their delays.</span></div>
           <div class="tool-row"><button class="btn" type="button" data-tool="sleep">Sleep timer…</button><span class="hint">Fades your sound out, mutes it and pauses the music after a while.</span></div>
           <div class="tool-row"><button class="btn" type="button" data-tool="pairmix">Personal / Stream mix…</button><span class="hint">Set what you hear and what your stream hears separately (Potato).</span></div>
@@ -2152,7 +2191,7 @@
           <div class="tool-row"><button class="btn" type="button" data-tool="templates">Setup templates…</button><span class="hint">Ready-made routing to apply, or save and share your own.</span></div>
           <div class="tool-row"><button class="btn" type="button" data-tool="vban">VBAN network audio…</button><span class="hint">Send audio to and from another PC, or control its Voicemeeter.</span></div>
           <div class="tool-row"><button class="btn" type="button" data-tool="options">Voicemeeter options…</button><span class="hint">Voicemeeter's sample rate, buffers and other engine settings.</span></div>
-          <div class="tool-row"><button class="btn" type="button" data-tool="windevs">Windows volumes and rates…</button><span class="hint">Set Windows' own volume and sample rate on every device at once, and keep them there.</span></div>
+          <div class="tool-row"><button class="btn" type="button" data-tool="windevs">Windows volumes and rates…</button><span class="hint">Set Windows' default devices, volumes and sample rates, and keep them there.</span></div>
         </div>
       </section>
       <section data-settings-category="tools" data-settings-keywords="check health crackle pops dropouts events history cut out spectrum frequency level history guided test obs tracks performance restart engine">

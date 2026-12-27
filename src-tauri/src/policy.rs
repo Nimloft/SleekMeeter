@@ -224,13 +224,20 @@ mod imp {
     /// Windows' default playback device for one role (0 = everything, 1 = media, 2 = calls),
     /// as `{0.0.0.00000000}.{guid}`.
     pub fn default_device(role: i32) -> Option<String> {
-        use windows::Win32::Media::Audio::{eRender, ERole, IMMDeviceEnumerator, MMDeviceEnumerator};
+        default_device_of(false, role)
+    }
+
+    /// The same for recording devices with `capture`.
+    pub fn default_device_of(capture: bool, role: i32) -> Option<String> {
+        use windows::Win32::Media::Audio::{
+            eCapture, eRender, ERole, IMMDeviceEnumerator, MMDeviceEnumerator,
+        };
         use windows::Win32::System::Com::{CoCreateInstance, CoTaskMemFree, CLSCTX_ALL};
         with_com(|| unsafe {
             let enumerator: IMMDeviceEnumerator =
                 CoCreateInstance(&MMDeviceEnumerator, None, CLSCTX_ALL).ok()?;
             let raw = enumerator
-                .GetDefaultAudioEndpoint(eRender, ERole(role))
+                .GetDefaultAudioEndpoint(if capture { eCapture } else { eRender }, ERole(role))
                 .ok()?
                 .GetId()
                 .ok()?;
@@ -258,12 +265,7 @@ mod imp {
         Ok(Com(out))
     }
 
-    /// Make `endpoint` Windows' default playback device for everything, media and calls.
-    pub fn set_default_device(endpoint: &str) -> Result<(), String> {
-        set_default_roles(endpoint, &[0, 1, 2])
-    }
-
-    /// Make `endpoint` Windows' default playback device for these roles only.
+    /// Make `endpoint` Windows' default playback or recording device for these roles only.
     pub fn set_default_roles(endpoint: &str, roles: &[i32]) -> Result<(), String> {
         with_com(|| unsafe {
             let config = policy_config()?;
@@ -456,7 +458,7 @@ fn mix_format(f: &[u8]) -> Vec<u8> {
 #[cfg(windows)]
 #[allow(unused_imports)]
 pub use imp::{
-    app_device, default_device, endpoint_of, set_app_device, set_default_device,
+    app_device, default_device, default_device_of, endpoint_of, set_app_device,
     set_default_roles, set_device_rate, Moved,
 };
 
@@ -484,8 +486,8 @@ pub fn set_app_device(_pid: u32, _endpoint: &str) -> Result<Moved, String> {
 }
 
 #[cfg(not(windows))]
-pub fn set_default_device(_endpoint: &str) -> Result<(), String> {
-    Err("Only available on Windows".into())
+pub fn default_device_of(_capture: bool, _role: i32) -> Option<String> {
+    None
 }
 
 #[cfg(not(windows))]

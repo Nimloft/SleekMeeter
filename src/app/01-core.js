@@ -1234,6 +1234,7 @@ function applyState(st) {
   $("#balancePin").hidden = SIDE || !connected || !settings.chatBalancePinned || !settings.chatBalance;
   if (!st.connected || !st.strips) {
     if (balanceDlg.open) paintBalance();
+    paintOutBal();
     scheduleRouteTrace();
     if (outputsDlg.open) paintOutputDevices();
     return;
@@ -1294,6 +1295,7 @@ function applyState(st) {
     paintBalance();
   }
   if (!wasConnected && !SIDE) refreshBalanceStatus();
+  if (!SIDE) followOutBal(!wasConnected);
   applyRecorder(st.recorder);
   applyOutputs(st);
   applyBrb(st);

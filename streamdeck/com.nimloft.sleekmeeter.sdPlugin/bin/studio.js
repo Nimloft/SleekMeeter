@@ -352,9 +352,24 @@ function renderBalanceDial(c,e) {
   const p=clamp(Math.round(Number.isFinite(e.balance)?e.balance:st.balance),-100,100),color=p<0?C.amber:p>0?C.blue:C.cyan;
   const heading=s.showText!==false?text(T('GAME'),12,22,10,p<0?C.amber:C.subtle)+text(T('CHAT'),188,22,10,p>0?C.blue:C.subtle,'end')+text(T('BALANCE'),100,22,9,C.muted,'middle'):'';
   const value=text(p===0?T('Centre'):`${T(p<0?'Game':'Chat')} ${Math.abs(p)}`,100,62,28,C.ink,'middle',450);
-  const half=88,w=Math.abs(p)/100*half,x=p<0?100-w:100;
-  const track=`<rect x="12" y="78" width="176" height="6" rx="3" fill="#28303c"/><rect x="${x.toFixed(1)}" y="78" width="${w.toFixed(1)}" height="6" rx="3" fill="${color}"/><path d="M100 74v14" stroke="#b6c1d0" stroke-width="1.2"/>`;
-  return base(200,100,heading+value+track,color);
+  return base(200,100,heading+value+centreBar(p,color),color);
+}
+// A bar that fills out from the centre, for -100 to 100.
+function centreBar(p,color){const w=Math.abs(p)/100*88,x=p<0?100-w:100;return `<rect x="12" y="78" width="176" height="6" rx="3" fill="#28303c"/><rect x="${x.toFixed(1)}" y="78" width="${w.toFixed(1)}" height="6" rx="3" fill="${color}"/><path d="M100 74v14" stroke="#b6c1d0" stroke-width="1.2"/>`;}
+// Output balance dial: the two outputs' own names at the ends, and which one is louder.
+function renderOutBalanceDial(c,e) {
+  const s=c.settings||{},st=e.st;
+  if(e.status!=='ok'||!st)return renderNote('SLEEKMEETER OFFLINE','Check the connection');
+  const o=st.outputBalance;
+  if(!o)return renderNote('UPDATE SLEEKMEETER','Output balance needs a newer app');
+  if(!o.available)return renderNote('BANANA OR POTATO ONLY','This Voicemeeter has one A output');
+  if(!o.set)return renderNote('SET UP OUTPUT BALANCE','Use Output balance in Sleekmeeter');
+  const name=key=>{const b=(st.buses||[]).find(x=>x.key===key);return (b&&b.name)||`A${Number(String(key).slice(4,-1))+1}`;};
+  const a=name(o.a),b=name(o.b),p=clamp(Math.round(Number.isFinite(e.outBalance)?e.outBalance:o.position||0),-100,100),color=p<0?C.amber:p>0?C.blue:C.cyan;
+  const heading=s.showText!==false?text(fit(a.toUpperCase(),12),12,22,10,p<0?C.amber:C.subtle)+text(fit(b.toUpperCase(),12),188,22,10,p>0?C.blue:C.subtle,'end'):'';
+  const louder=fit(p<0?a:b,10);
+  const value=text(p===0?T('Centre'):`${louder} ${Math.abs(p)}`,100,62,p!==0&&louder.length>6?20:28,C.ink,'middle',450);
+  return base(200,100,heading+value+centreBar(p,color),color);
 }
 function renderNote(line1,line2){return base(200,100,text(T(line1),12,43,12,C.amber)+text(T(line2),12,64,11,C.subtle),C.amber);}
 /* Potato: an output's place in an input's gain layers. A1… come first, then B1…. */
@@ -400,4 +415,4 @@ function followRenames(action,settings,st){
   }
   return changed?next:null;
 }
-module.exports={setWords,followRenames,THEMES,BUS_MODES,busModeName,renderDuckDial,balanceLabel,renderBalanceDial,busIndex,partOutputs,outputsLabel,renderNote,renderKey,renderDial,renderNowPlaying,renderNowPlayingKey,renderTrackDial,renderAppDial,time,profileSettings};
+module.exports={setWords,followRenames,THEMES,BUS_MODES,busModeName,renderDuckDial,balanceLabel,renderBalanceDial,renderOutBalanceDial,busIndex,partOutputs,outputsLabel,renderNote,renderKey,renderDial,renderNowPlaying,renderNowPlayingKey,renderTrackDial,renderAppDial,time,profileSettings};

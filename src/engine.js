@@ -71,10 +71,13 @@
  *   vstPickFolder() -> path | null   a folder of plugins for vstScan to search too (settings.vstFolders)
  *   micFxToggle(target) -> on / micFxCompare(id, on) / micFxListen(id, on) -> on   switch, compare, hear a mic
  *   vstPresetSave(id, name) / vstPresetDelete(cid, name) -> presets / vstPresetApply(id, name)   plugin presets
+ *   outputBalanceSet({a: "Bus[0]", b: "Bus[1]"}, position) / outputBalanceStatus() / onOutputBalance(cb) -> {position, levels?, selection?, edition?}   one slider between two outputs, -100 (only a) to 100 (only b)
  *   screens() -> [{name, label}]   for Settings → Volume overlay
  *   backupsList() -> [{file, label}] / backupRestore(file) / backupBefore(why)   Voicemeeter backups
  *   windowsDevices() -> {devices: [{id, name, capture, voicemeeter, rate, level, muted}], vmRate}: Windows' own volume and sample rate
  *   windowsDevicesSet(ids, {level, rate, voicemeeter}) -> {changed, failed: [{name, why}]}
+ *   windowsDefaults() -> {now: {play, calls, mic, micCalls: {id, name}}, chosen: {play…: id | null}}: Windows' default devices
+ *   windowsDefaultsSet({play, calls, mic, micCalls}) -> {changed: [names], failed: [{key, name, why}]} / onWindowsDefaults(cb) cb({put})
  *   windowsOutput() -> {state: ok|wrong|unknown, output, calls, target} / fixAudio() -> {moved, restarted} / onWindowsOutput(cb)
  *   settingsExport() -> { path, scenes, sounds, leftOut } / settingsImport() -> file name, or null   backup and restore
  *   resetLayout()   default window size and position, panel docked
@@ -129,6 +132,7 @@
     autoUpmix: { on: false, source: "", bus: "", mode: "UpMix41" }, surroundMeters: false,
     autoRestart: true, btWarn: true, btd700Gaming: false, keepWindowsOutput: false, overlayScreen: "",
     windowsDevices: { level: 100, rate: 48000, keepLevel: false, keepRate: false, skip: [], extra: [] },
+    windowsDefaults: { keep: false },
     panelLayout: "rows", panelScale: 100, panelOpacity: 100, panelIcons: true, panelMute: true, panelMeters: true,
     panelRestore: false, panelDiscord: false,
     outputProfiles: [],
@@ -319,12 +323,18 @@
     chatBalanceSet(selection, position, useMain = false) { return this.invoke("chat_balance_set", { selection, position, useMain }); }
     chatBalanceStatus() { return this.invoke("chat_balance_status"); }
     onChatBalance(cb) { return this.listen("chat-balance", (e) => cb(e.payload)); }
+    outputBalanceSet(selection, position) { return this.invoke("output_balance_set", { selection, position }); }
+    outputBalanceStatus() { return this.invoke("output_balance_status"); }
+    onOutputBalance(cb) { return this.listen("output-balance", (e) => cb(e.payload)); }
     onObsStatus(cb) { return this.listen("obs-status", (e) => cb(e.payload)); }
     onThemeAuto(cb) { return this.listen("theme-auto", (e) => cb(e.payload)); }
     healthCheck() { return this.invoke("health_check"); }
     crackleCheck() { return this.invoke("crackle_check"); }
     windowsDevices() { return this.invoke("windows_devices"); }
     windowsDevicesSet(ids, { level = null, rate = null, voicemeeter = false }) { return this.invoke("windows_devices_set", { ids, level, rate, voicemeeter }); }
+    windowsDefaults() { return this.invoke("windows_defaults"); }
+    windowsDefaultsSet(choices) { return this.invoke("windows_defaults_set", { choices }); }
+    onWindowsDefaults(cb) { return this.listen("windows-defaults", (e) => cb(e.payload)); }
     driverCheck() { return this.invoke("driver_check"); }
     openWindowsPage(page) { return this.invoke("open_windows_page", { page }); }
     btStatus() { return this.invoke("bt_status"); }
@@ -551,6 +561,8 @@
           if (ed < 2 || (patch[2] && +patch[2] > (ed === 3 ? 5 : 3)) || (patch[3] && +patch[3] >= count) || (patch[1] === "PostFxInsert" && ed < 3)) return null;
           return (this._opts || {})[n] ?? 0;
         }
+        const out = /^Bus\[(\d)\]\.Gain$/.exec(n);
+        if (out) return this.state.buses[+out[1]]?.gain ?? null;
         if (/^(Bus\[|Fx\.)/.test(n)) return this.soundParam(n) ?? null;
         const m = /^Strip\[(\d)\]\.(.+)$/.exec(n);
         const strip = m && this.state.strips[+m[1]];
@@ -969,6 +981,29 @@
       this.balanceListener?.(this.balance);
       return this.balance;
     }
+    // Like output_balance.rs: a fader something else moved ends the balance, and its volume counts.
+    async outBalNow() {
+      const b = this.outBal;
+      if (!b) return null;
+      const now = await this.getFloats([b.selection.a, b.selection.b].map((k) => `${k}.Gain`)), quiet = b.position > 0 ? 0 : 1;
+      return Math.abs(now[quiet] - b.levels[quiet]) <= .15 ? b : null;
+    }
+    async outputBalanceStatus() { return (await this.outBalNow()) || { position: 0 }; }
+    onOutputBalance(cb) { this.outBalListener = cb; return Promise.resolve(); }
+    async outputBalanceSet(selection, position) {
+      const live = await this.outBalNow(), names = [selection.a, selection.b].map((k) => `${k}.Gain`);
+      const current = await this.getFloats(names);
+      const centre = current.map((v, i) => live && Math.abs(v - live.levels[i]) <= .15 ? live.centre[i] : v);
+      const levels = centre.map((v, i) => {
+        const amount = Math.max(0, i === 0 ? position : -position);
+        return amount === 100 ? -60 : Math.max(-60, v - amount * .3);
+      });
+      for (const [i, name] of names.entries()) await this.setFloat(name, levels[i]);
+      this.outBal = position ? { selection, position, levels, centre, edition: this.layout.edition } : null;
+      const result = this.outBal || { position: 0, levels };
+      this.outBalListener?.(result);
+      return result;
+    }
     onAppRouteReset() { return Promise.resolve(); }
     onAppsChanged() { return Promise.resolve(); }
     onMixerView(cb) { this._mixerView = cb; return Promise.resolve(); }
@@ -1336,6 +1371,28 @@
       }
       return new Promise((r) => setTimeout(() => r({ changed, failed }), 200));
     }
+    windowsDefaults() {
+      const d = this._winDevs(), at = (this._winDefaults ||= { play: d[2].id, calls: d[2].id, mic: d[3].id, micCalls: d[7].id });
+      const now = {}, chosen = {}, saved = this.settings.windowsDefaults || {};
+      for (const k of Object.keys(at)) {
+        now[k] = { id: at[k], name: d.find((x) => x.id === at[k])?.name };
+        chosen[k] = d.find((x) => x.id === saved[k]?.id)?.id || null;
+      }
+      return Promise.resolve({ now, chosen });
+    }
+    async windowsDefaultsSet(choices) {
+      await this.windowsDefaults();
+      const changed = [], failed = [];
+      for (const k of ["play", "calls", "mic", "micCalls"]) {
+        const c = choices[k];
+        if (!c) continue;
+        if (!this._winDevs().some((d) => d.id === c.id)) { failed.push({ key: k, name: c.name, why: "It isn't connected" }); continue; }
+        if (this._winDefaults[k] !== c.id && !changed.includes(c.name)) changed.push(c.name);
+        this._winDefaults[k] = c.id;
+      }
+      return { changed, failed };
+    }
+    onWindowsDefaults(cb) { this._onWinDefaults = cb; return Promise.resolve(); }
     driverCheck() {
       return new Promise((r) => setTimeout(() => r([
         { state: "ok", label: "VB-Audio Voicemeeter VAIO", detail: "Version 3.5.2.0, from 2026-11-06. Working. Its sound devices in Windows: 8 playback, 8 recording.", ours: true },

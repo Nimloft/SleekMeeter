@@ -203,6 +203,22 @@ try {
   assert.deepEqual(balance, { always: false, never: true, setupWithout: true, setupWith: false }, 'Game / Chat button follows its setting');
   console.log('ok - Game / Chat button option');
 
+  // The limiter's "Off" fits on one line in every language.
+  const limiter = await run(`(async () => {
+    const was = SleekI18n.current(), seen = {};
+    for (const code of ['en', 'de', 'fr', 'es', 'ja', 'pt-BR']) {
+      await SleekI18n.use(code); openDrawer(chans[5]);
+      [...document.querySelectorAll('#drawer [role=tab]')][1].click();
+      await new Promise(ok => setTimeout(ok, 150));
+      const out = document.querySelector('#fLimit').nextElementSibling;
+      seen[code] = [out.textContent, out.scrollWidth <= out.clientWidth && out.offsetHeight < 1.6 * parseFloat(getComputedStyle(out).lineHeight)];
+    }
+    await SleekI18n.use(was); closeDrawer();
+    return seen;
+  })()`);
+  assert.deepEqual(limiter, { en: ['Off', true], de: ['Aus', true], fr: ['Off', true], es: ['No', true], ja: ['オフ', true], 'pt-BR': ['Off', true] }, 'The limiter value fits');
+  console.log('ok - the limiter value fits in every language');
+
   const support = await run(`(async () => {
     const oldRemote = settings.remote, oldDiscord = settings.discord, oldEvents = engine.audioEvents;
     const write = navigator.clipboard.writeText;
@@ -317,6 +333,59 @@ try {
   assert.deepEqual(winDevices.calls, [{ count: 5, level: 100, voicemeeter: true }, { count: 5, rate: 96000, voicemeeter: true }]);
   assert.deepEqual(winDevices.doctor, [true, 0], "The crackle doctor's ticks aren't saved just by opening");
   console.log('ok - Windows volumes and sample rates');
+
+  // Windows' default devices: filled in from Windows, saved by Set now, kept, and missing ones named.
+  const winDefaults = await run(`(async () => {
+    const saved = settings.windowsDefaults, wait = (ms) => new Promise(done => setTimeout(done, ms));
+    const el = (k) => document.querySelector('#winDef-' + k), status = () => document.querySelector('#winDefStatus').textContent;
+    const pick = async (k, name) => { el(k).value = [...el(k).options].find(o => o.text.startsWith(name)).value; el(k).dispatchEvent(new Event('change')); await wait(100); };
+    const shown = () => ['play', 'calls', 'mic', 'micCalls'].map(k => el(k).selectedOptions[0].text.split(' (')[0]);
+    const now = async () => Object.values((await engine.windowsDefaults()).now).map(d => d.name.split(' (')[0]);
+    try {
+      settings.windowsDefaults = { keep: false };
+      await openWinDevs();
+      const first = shown(), onlyMics = [...el('mic').options].every(o => !o.text.includes('Input') && !o.text.startsWith('Headphones'));
+      await pick('calls', 'Voicemeeter In 6');
+      const note = document.querySelector('#winDefNote-calls').textContent;
+      const unsaved = settings.windowsDefaults.calls === undefined;
+      await pick('micCalls', 'Voicemeeter Out B1');
+      document.querySelector('#winDefSet').click();
+      await wait(100);
+      const set = [await now(), status(), settings.windowsDefaults.keep];
+      document.querySelector('#winDefKeep').click();
+      await wait(100);
+      const kept = [settings.windowsDefaults.keep, status()];
+      await pick('play', 'Voicemeeter AUX');
+      const straightAway = (await now())[0];
+      winDevsDlg.close();
+      await openWinDevs();
+      const again = shown();
+      winDevsDlg.close();
+      settings.windowsDefaults = { play: { id: 'gone', name: 'Old headset' }, calls: null, mic: null, micCalls: null, keep: false };
+      await openWinDevs();
+      const missing = shown();
+      document.querySelector('#winDefSet').click();
+      await wait(100);
+      const why = document.querySelector('#winDefNote-play').textContent;
+      await pick('play', "Don't change");
+      document.querySelector('#winDefKeep').click();
+      await wait(100);
+      const none = [status(), settings.windowsDefaults.keep, document.querySelector('#winDefKeep').checked];
+      return { first, onlyMics, note, unsaved, set, kept, straightAway, again, missing, why, none };
+    } finally { settings.windowsDefaults = saved; winDevsDlg.close(); }
+  })()`);
+  const [vmIn, in6, b1] = ['Voicemeeter Input', 'Voicemeeter In 6', 'Voicemeeter Out B1'];
+  assert.deepEqual(winDefaults.first, [vmIn, vmIn, b1, 'Headset'], 'Starts with what Windows uses');
+  assert(winDefaults.onlyMics && winDefaults.unsaved);
+  assert(winDefaults.note.startsWith('Windows uses Voicemeeter Input'));
+  assert.deepEqual(winDefaults.set, [[vmIn, in6, b1, b1], 'Done. Windows uses the devices you picked.', false]);
+  assert.deepEqual(winDefaults.kept, [true, 'Windows already used the devices you picked.']);
+  assert.equal(winDefaults.straightAway, 'Voicemeeter AUX Input', 'While kept, a new pick is set at once');
+  assert.deepEqual(winDefaults.again, ['Voicemeeter AUX Input', in6, b1, b1]);
+  assert.deepEqual(winDefaults.missing, ['Old headset', "Don't change", "Don't change", "Don't change"]);
+  assert.equal(winDefaults.why, "It isn't connected");
+  assert.deepEqual(winDefaults.none, ['Choose at least one device first.', false, false]);
+  console.log('ok - Windows default devices');
 
   // NVIDIA's mic clean-up short of GPU: strip badge, toast, Settings option, Performance.
   const gpu = await run(`(async () => {

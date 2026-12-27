@@ -66,6 +66,7 @@ mod migration;
 mod notes;
 mod nvhost;
 mod obs;
+mod output_balance;
 mod outputs;
 mod partial_scene;
 mod partmute;
@@ -105,6 +106,7 @@ mod voice;
 mod vst;
 mod watch;
 mod win;
+mod windefaults;
 mod windevs;
 mod winout;
 
@@ -328,6 +330,22 @@ async fn windows_devices_set(
     })
     .await
     .map_err(|e| e.to_string())?
+}
+
+/// Windows' default devices, and which working device each saved choice means (windefaults.rs).
+#[tauri::command]
+async fn windows_defaults(app: AppHandle) -> Result<Value, String> {
+    tauri::async_runtime::spawn_blocking(move || windefaults::status(&app))
+        .await
+        .map_err(|e| e.to_string())
+}
+
+/// Makes these Windows' default devices: { play, calls, mic, micCalls }, each { id, name } or null.
+#[tauri::command]
+async fn windows_defaults_set(choices: Value) -> Result<Value, String> {
+    tauri::async_runtime::spawn_blocking(move || windefaults::apply(&choices, |_| true))
+        .await
+        .map_err(|e| e.to_string())
 }
 
 /// Open a Windows page a crackle doctor button names ("playback", "recording", "power", "bluetooth").
@@ -1096,6 +1114,7 @@ fn settings_set(app: AppHandle, value: Value) -> Result<Value, String> {
         "vstQuarantine",
         "micFxLive",
         "chatBalanceLive",
+        "outputBalanceLive",
         "discordToken",
         "ruleDays",
         "deviceEqLive",
@@ -1313,12 +1332,20 @@ fn run_shortcut(app: &AppHandle, action: &Value, pressed: bool) {
         });
         return;
     }
-    if matches!(kind, "chatgame" | "chatchat" | "chatcentre") {
+    if matches!(
+        kind,
+        "chatgame" | "chatchat" | "chatcentre" | "outbala" | "outbalb" | "outbalcentre"
+    ) {
         let app = app.clone();
         let kind = kind.to_owned();
         std::thread::spawn(move || {
             if let Err(e) = actions::perform(&app, &kind, &target) {
-                show_osd_text(&app, "Game / Chat", &e, false, "chat");
+                let (title, icon) = if kind.starts_with("outbal") {
+                    ("Output balance", "speaker")
+                } else {
+                    ("Game / Chat", "chat")
+                };
+                show_osd_text(&app, title, &e, false, icon);
             }
         });
         return;
@@ -3262,6 +3289,25 @@ fn chat_balance_status(app: AppHandle) -> Value {
     chat_balance::status(&app)
 }
 
+/// Move the slider between two outputs (output_balance.rs): -100 is all `a`, 100 all `b`.
+#[tauri::command]
+async fn output_balance_set(
+    app: AppHandle,
+    selection: output_balance::Selection,
+    position: i32,
+) -> Result<Value, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        output_balance::change(&app, Some(selection), position, false)
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+fn output_balance_status(app: AppHandle) -> Value {
+    output_balance::status(&app)
+}
+
 /// Whether Windows' default sound output is one of Voicemeeter's inputs.
 /// The go-live check (golive.rs).
 #[tauri::command]
@@ -4831,10 +4877,14 @@ fn main() {
             obs_audio_check,
             chat_balance_set,
             chat_balance_status,
+            output_balance_set,
+            output_balance_status,
             health_check,
             crackle_check,
             windows_devices,
             windows_devices_set,
+            windows_defaults,
+            windows_defaults_set,
             audio_report_formats,
             open_windows_page,
             driver_check,
@@ -5058,6 +5108,7 @@ fn main() {
                 spawn_window_janitor(handle.clone());
                 winout::spawn(handle.clone());
                 windevs::spawn(handle.clone());
+                windefaults::spawn(handle.clone());
                 usage::spawn(handle.clone());
                 routing::spawn(handle.clone());
                 routing::watch_sessions();

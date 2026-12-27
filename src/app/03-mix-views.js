@@ -566,6 +566,111 @@ $("#balanceMixer").addEventListener("click", openBalance);
 $("#balanceMix").hidden = SIDE;
 $("#balanceMix").addEventListener("click", openBalance);
 
+/* ---------- Output balance: one slider between two outputs (output_balance.rs) ---------- */
+const outBalDlg = $("#outBalDlg"), outBalSlider = $("#outBalValue"), outBalPin = $("#outBalPinValue");
+const outBalPickers = [$("#outBalA"), $("#outBalB")];
+let outBalLive = null, outBalBusy = false, outBalQueued = null, outBalTimer = 0, outBalAsked = 0;
+const outBalOutputs = () => chans.filter((c) => c.kind === "bus" && isHw(c));
+// The two outputs: the ones being balanced, the saved ones, or the first two that play somewhere.
+function outBalPick() {
+  const list = outBalOutputs(), saved = outBalLive?.selection || settings.outputBalance || {};
+  const has = (key) => list.some((c) => c.prefix === key);
+  if (has(saved.a) && has(saved.b) && saved.a !== saved.b) return { a: saved.a, b: saved.b };
+  const [a, b] = [...list.filter((c) => c.data?.device), ...list.filter((c) => !c.data?.device)];
+  return { a: a?.prefix || "", b: b?.prefix || "" };
+}
+const outBalChannels = () => { const pick = outBalPick(); return [pick.a, pick.b].map((key) => chans.find((c) => c.prefix === key)); };
+function openOutBal() {
+  if (!connected || layout.edition < 2) { toast("This needs Voicemeeter Banana or Potato"); return; }
+  $("#outBalPinToggle").checked = !!settings.outputBalancePinned;
+  paintOutBal();
+  if (!outBalDlg.open) outBalDlg.showModal();
+  refreshOutBal();
+}
+function paintOutBal() {
+  if (SIDE) return;
+  const usable = connected && layout && layout.edition >= 2;
+  $("#outBalPin").hidden = !usable || !settings.outputBalancePinned;
+  if (!usable) { outBalSlider.disabled = outBalPin.disabled = true; return; }
+  if ($("#outBalPin").hidden && !outBalDlg.open) return;
+  const pair = outBalChannels();
+  if (!pair.every(Boolean)) return;
+  const list = outBalOutputs(), options = list.map((c) => [c.prefix, `${c.info.id} · ${displayName(c)}`]);
+  for (const [i, el] of outBalPickers.entries()) {
+    if ([...el.options].map((o) => o.value + o.text).join() !== options.map((o) => o.join("")).join()) el.replaceChildren(...options.map(([value, name]) => new Option(name, value)));
+    el.value = pair[i].prefix;
+    el.disabled = !!outBalLive || outBalBusy || outBalQueued !== null;
+  }
+  const names = pair.map(displayName);
+  for (const [i, ids] of [["#outBalNameA", "#outBalPinA"], ["#outBalNameB", "#outBalPinB"]].entries()) for (const id of ids) { const el = $(id); if (el.textContent !== names[i]) el.textContent = el.title = names[i]; }
+  const at = outBalQueued ?? (outBalBusy ? +outBalSlider.value : outBalLive?.position ?? 0);
+  outBalSlider.value = outBalPin.value = at;
+  const name = names[at < 0 ? 1 : 0];
+  const status = !at ? "Centred" : Math.abs(at) === 100 ? `${name} at minimum` : `${name} −${(Math.abs(at) * .3).toFixed(1)} dB`;
+  if ($("#outBalStatus").textContent !== status) $("#outBalStatus").textContent = status;
+  outBalPin.title = status;
+  for (const el of [outBalSlider, outBalPin]) { el.disabled = false; el.setAttribute("aria-valuetext", status); }
+  const silent = pair.find((c) => !c.data?.device), muted = pair.find((c) => c.data?.mute);
+  const problem = silent ? `Choose a playback device for ${displayName(silent)} in Outputs.` : muted ? `Unmute ${displayName(muted)} to hear the balance.` : "";
+  if ($("#outBalProblem").textContent !== problem) $("#outBalProblem").textContent = problem;
+  $("#outBalReset").disabled = $("#outBalPinReset").disabled = !at;
+}
+function acceptOutBal(result) {
+  outBalLive = result.position && result.selection ? result : null;
+  paintOutBal();
+}
+function refreshOutBal() {
+  outBalAsked = performance.now();
+  engine.outputBalanceStatus().then((result) => { if (!outBalBusy && outBalQueued === null) acceptOutBal(result); }).catch(() => {});
+}
+// Something else moved the output that's turned down: ask whether the balance still holds.
+function followOutBal(fresh) {
+  if (layout.edition < 2) { outBalLive = null; return paintOutBal(); }
+  const b = outBalLive, quiet = b && (b.position > 0 ? 0 : 1);
+  const ch = b && chans.find((c) => c.prefix === [b.selection.a, b.selection.b][quiet]);
+  const moved = ch?.data && Math.abs(ch.data.gain - b.levels[quiet]) > .15;
+  if (fresh || (moved && !outBalBusy && outBalQueued === null && performance.now() - outBalAsked > 700)) refreshOutBal();
+  paintOutBal();
+}
+function queueOutBal(position) {
+  outBalQueued = position;
+  paintOutBal();
+  if (outBalBusy || outBalTimer) return;
+  outBalTimer = setTimeout(async () => {
+    outBalTimer = 0;
+    const next = outBalQueued, pick = outBalPick();
+    outBalQueued = null;
+    outBalBusy = true;
+    try {
+      const result = await engine.outputBalanceSet(pick, next);
+      outBalLive = result.position ? result : null;
+      if (settings.outputBalance?.a !== pick.a || settings.outputBalance?.b !== pick.b) { settings.outputBalance = pick; saveSettings(); }
+    } catch (e) { fail(e); }
+    outBalBusy = false;
+    if (outBalQueued !== null) queueOutBal(outBalQueued); else paintOutBal();
+  }, 60);
+}
+for (const [i, el] of outBalPickers.entries()) el.addEventListener("change", () => {
+  const pick = outBalPick(), was = [pick.a, pick.b], other = 1 - i;
+  // Picking the output on the other side swaps the two.
+  const now = [...was];
+  now[i] = el.value;
+  if (now[i] === was[other]) now[other] = was[i];
+  settings.outputBalance = { a: now[0], b: now[1] };
+  saveSettings();
+  paintOutBal();
+});
+for (const el of [outBalSlider, outBalPin]) el.addEventListener("input", () => queueOutBal(+el.value));
+for (const id of ["#outBalReset", "#outBalPinReset"]) $(id).addEventListener("click", () => queueOutBal(0));
+$("#outBalPinToggle").addEventListener("change", (e) => {
+  settings.outputBalancePinned = e.target.checked;
+  settings.outputBalance = outBalPick();
+  saveSettings();
+  paintOutBal();
+});
+outBalDlg.addEventListener("click", (e) => { if (e.target === outBalDlg) outBalDlg.close(); });
+engine.onOutputBalance((result) => { if (!outBalBusy && outBalQueued === null && layout) acceptOutBal(result); }).catch(() => {});
+
 /* ---------- offline overlay ---------- */
 const launchBtn = $("#launchBtn");
 function showOffline(kind) {

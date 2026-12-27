@@ -189,6 +189,9 @@ pub fn defaults() -> Value {
         // last used, and whether to keep them there. Voicemeeter's devices except the ids in
         // `skip`, plus the others in `extra`.
         "windowsDevices": { "level": 100, "rate": 48000, "keepLevel": false, "keepRate": false, "skip": [], "extra": [] },
+        // Windows' default devices (windefaults.rs): "play", "calls", "mic" and "micCalls", each
+        // { id, name }, or null to leave it alone, and whether to keep them there.
+        "windowsDefaults": { "keep": false },
         // Volume overlay screen: "" = the mixer's screen, "primary", or a screen's name.
         "overlayScreen": "",
         // Tray panel: "rows" or "columns" (vertical faders), size and opacity in %, and what it shows.

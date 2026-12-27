@@ -390,6 +390,7 @@ function WD() {
   w.skip ||= []; w.extra ||= [];
   return w;
 }
+const WDEF_KEYS = ["play", "calls", "mic", "micCalls"];
 let winDevs = [], winDevPicked = new Set(), winDevFailed = new Map(), winDevBusy = false;
 for (const r of [44100, 48000, 88200, 96000, 176400, 192000]) winDevRate.appendChild(new Option(`${r / 1000} kHz`, r));
 // Voicemeeter's devices are ticked unless you untick them; the others only when you tick them.
@@ -435,7 +436,7 @@ function paintWinDevs() {
 async function loadWinDevs() {
   const res = await engine.windowsDevices();
   winDevs = res.devices || [];
-  keepNames("windevs", winDevs.map((d) => d.name));
+  keepNames("windevs", [...winDevs.map((d) => d.name), ...WDEF_KEYS.map((k) => settings.windowsDefaults?.[k]?.name)].filter(Boolean));
   return res;
 }
 async function applyWinDevs(what) {
@@ -476,10 +477,92 @@ for (const [id, key, what] of [["#winDevKeepLevel", "keepLevel", () => ({ level:
     saveSettings();
   });
 }
+/* Windows' default devices (windefaults.rs). Until you save a choice, the lists show what Windows uses. */
+const winDefSel = (k) => $(`#winDef-${k}`);
+let winDefPick = {}, winDefNow = {}, winDefFailed = {}, winDefBusy = false;
+const sameId = (a, b) => !!a && !!b && a.toLowerCase() === b.toLowerCase();
+function paintWinDefs() {
+  for (const k of WDEF_KEYS) {
+    const sel = winDefSel(k), pick = winDefPick[k], now = winDefNow[k];
+    const list = winDevs.filter((d) => d.capture === k.startsWith("mic"));
+    sel.replaceChildren(new Option("Don't change", ""), ...list.map((d) => new Option(d.name, d.id)));
+    const found = pick && list.find((d) => sameId(d.id, pick.id));
+    if (pick && !found) sel.add(new Option(`${pick.name} (not connected)`, pick.id));
+    sel.value = found ? found.id : pick ? pick.id : "";
+    sel.disabled = winDefBusy;
+    const note = $(`#winDefNote-${k}`);
+    note.textContent = winDefFailed[k] || (pick && now?.name && !sameId(now.id, pick.id) ? `Windows uses ${now.name} now` : "");
+    note.hidden = !note.textContent;
+  }
+  $("#winDefSet").disabled = $("#winDefKeep").disabled = winDefBusy;
+}
+async function loadWinDefs(fresh = false) {
+  const { now, chosen } = await engine.windowsDefaults();
+  winDefNow = now;
+  if (fresh) {
+    const saved = settings.windowsDefaults || {};
+    for (const k of WDEF_KEYS) {
+      const id = saved[k] === undefined ? now[k]?.id : saved[k] && (chosen[k] || saved[k].id);
+      const d = winDevs.find((x) => sameId(x.id, id));
+      winDefPick[k] = d ? { id: d.id, name: d.name } : saved[k] || null;
+    }
+  }
+  paintWinDefs();
+}
+async function applyWinDefs() {
+  const status = $("#winDefStatus");
+  if (winDefBusy) return false;
+  if (!WDEF_KEYS.some((k) => winDefPick[k])) { status.textContent = "Choose at least one device first."; return false; }
+  winDefBusy = true; winDefFailed = {};
+  status.textContent = "Changing…";
+  paintWinDefs();
+  let ok = false;
+  try {
+    settings.windowsDefaults = { ...settings.windowsDefaults, ...winDefPick };
+    saveSettings();
+    const res = await engine.windowsDefaultsSet({ ...winDefPick });
+    for (const f of res.failed) winDefFailed[f.key] = f.why;
+    status.textContent = res.failed.length ? "Not every device could be set. The list says why."
+      : res.changed.length ? "Done. Windows uses the devices you picked." : "Windows already used the devices you picked.";
+    ok = true;
+    await loadWinDefs();
+  } catch (e) { status.textContent = ""; fail(e); }
+  winDefBusy = false;
+  paintWinDefs();
+  return ok;
+}
+for (const k of WDEF_KEYS) winDefSel(k).addEventListener("change", () => {
+  const d = winDevs.find((x) => x.id === winDefSel(k).value);
+  winDefPick[k] = d ? { id: d.id, name: d.name } : null;
+  winDefFailed = {};
+  $("#winDefStatus").textContent = "";
+  if (!settings.windowsDefaults?.keep) return paintWinDefs();
+  if (WDEF_KEYS.some((x) => winDefPick[x])) return applyWinDefs();
+  // Nothing left to keep.
+  settings.windowsDefaults = { ...winDefPick, keep: false };
+  $("#winDefKeep").checked = false;
+  saveSettings();
+  paintWinDefs();
+});
+$("#winDefSet").addEventListener("click", applyWinDefs);
+$("#winDefKeep").addEventListener("change", async (e) => {
+  const on = e.target.checked && await applyWinDefs();
+  e.target.checked = on;
+  settings.windowsDefaults = { ...settings.windowsDefaults, keep: on };
+  saveSettings();
+});
+if (!SIDE) engine.onWindowsDefaults((r) => {
+  toast(`Windows changed a default device, so Sleekmeeter put back ${r.put}`);
+  if (winDevsDlg.open) loadWinDefs().catch(() => {});
+}).catch(() => {});
+
 // `ids` and `rate`: what the crackle doctor found, ticked for this visit only.
 async function openWinDevs({ ids = null, rate = 0 } = {}) {
   winDevs = []; winDevFailed = new Map();
-  $("#winDevStatus").textContent = "";
+  $("#winDevStatus").textContent = $("#winDefStatus").textContent = "";
+  winDefPick = {}; winDefFailed = {};
+  $("#winDefKeep").checked = !!settings.windowsDefaults?.keep;
+  paintWinDefs();
   $("#winDevKeepLevel").checked = WD().keepLevel;
   $("#winDevKeepRate").checked = WD().keepRate;
   winDevLevel.value = WD().level;
@@ -490,10 +573,11 @@ async function openWinDevs({ ids = null, rate = 0 } = {}) {
     winDevRate.value = rate || (WD().keepRate ? WD().rate : vmRate) || WD().rate;
     if (!winDevRate.value) winDevRate.value = 48000;
     if (!winDevs.length) $("#winDevStatus").textContent = "Windows didn't list any devices.";
+    await loadWinDefs(true);
   } catch (e) { fail(e); }
   paintWinDevs();
 }
-$("#winDevAgain").addEventListener("click", () => loadWinDevs().then(paintWinDevs).catch(fail));
+$("#winDevAgain").addEventListener("click", () => loadWinDevs().then(() => { paintWinDevs(); winDefFailed = {}; return loadWinDefs(); }).catch(fail));
 winDevsDlg.addEventListener("click", (e) => { if (e.target === winDevsDlg) winDevsDlg.close(); });
 
 /* ---------- Driver check ---------- */
@@ -850,6 +934,7 @@ function quickActions() {
     ["Guided audio test", "Tools", "tone test game chat stream mic comparison", openGuidedTest],
     ["Voicemeeter options", "Tools", "sample rate buffer exclusive swift delay", openOptions],
     ["Windows volumes and sample rates", "Tools", "device level 100 48 96 khz format sound control panel properties all keep", () => openWinDevs()],
+    ["Windows default devices", "Tools", "output playback recording mic communications calls soundswitch keep", () => openWinDevs()],
     ["Restart audio engine", "Tools", "fix audio reset voicemeeter engine", () => engine.setFloat("Command.Restart", 1).then(() => toast("Restarting audio engine")).catch(fail)],
     ["Soundboard", "Stream", "sounds airhorn clips", () => $("#soundsBtn").click()],
     ["OBS controls", "Stream", "obs scene switch start stop streaming recording", openObsControls],
@@ -858,6 +943,7 @@ function quickActions() {
     ["Go-live check", "Stream", "obs live mic stream test", () => $("#goLiveBtn").click()],
     [settings.simpleMode ? "Restore full mixer" : "Turn on Focused mixer", "Tools", "simple mode layout routing", () => setSimple(!settings.simpleMode), "Tools:Focused mixer"],
   ];
+  if (connected && layout.edition >= 2) actions.push(["Output balance", "Tools", "headphones speakers a1 a2 slider volume between crossfade", openOutBal]);
   if (connected && layout.edition >= 2) actions.push(["Line up speakers", "Tools", "delay latency sync bluetooth tv echo measure", () => openDelay()]);
   if (connected) for (const [action, name] of ACTIONS) if (action.startsWith("media") && action !== "mediaplay" && action !== "mediapause") actions.push([name, "Tools", "spotify song media track", () => engine.actionRun(action, "").catch(fail)]);
   if (RP().on) actions.push(["Listen back to a replay", "Stream", "instant replay trim clip save", openReplay]);
@@ -888,7 +974,7 @@ const settingsTools = {
   eq: () => openEq(), voice: () => openVoice(),
   chain: () => openChain(), coach: () => openCoach(), hear: () => openHear(),
   apps: () => openAppVolumes(), flow: () => openAppVolumes("flow"), outputs: () => $("#outputsBtn").click(),
-  fallbacks: () => openOutputFallback(), scenes: () => $("#scenesBtn").click(), balance: () => openBalance(),
+  fallbacks: () => openOutputFallback(), scenes: () => $("#scenesBtn").click(), balance: () => openBalance(), outbalance: () => openOutBal(),
   sleep: () => openSleep(), delay: () => openDelay(), reports: () => openReports(),
   pairmix: () => openPairMix(), monitor: () => openMonitor(),
   setup: () => openSetup(), templates: () => openTemplates(), vban: () => openVban(), options: () => openOptions(), windevs: () => openWinDevs(),

@@ -140,6 +140,7 @@ const renderDial = (c) => {
   if (c.action === 'appvolume') return studio.renderAppDial(c, { status: appsStatus, app: appOf((c.settings || {}).exe) });
   if (c.action === 'mixdial') return renderMixDial(c);
   if (c.action === 'balancedial') return studio.renderBalanceDial(c, drawingState());
+  if (c.action === 'outbalancedial') return studio.renderOutBalanceDial(c, { ...drawingState(), outBalance: outBalanceOf() });
   if (c.action === 'duckdial') return studio.renderDuckDial(c, drawingState());
   return studio.renderDial(c, drawingState());
 };
@@ -486,6 +487,49 @@ function pressBalance(context, s) {
   return moveBalance(context, mode === 'game' ? -step : step);
 }
 
+/* ------------------------------------------------------------------ Output balance */
+// The slider between two outputs: -100 is only the left one, 100 only the right one. Works like
+// Game / Chat above, with its own turns waiting to be sent.
+let outLocal = null, outPending = 0, outSending = false;
+const outBalanceReady = () => !!(st && st.outputBalance && st.outputBalance.set);
+function outBalanceOf() {
+  if (outLocal && Date.now() < outLocal.until) return outLocal.v;
+  const p = st && st.outputBalance && st.outputBalance.position;
+  return Number.isFinite(p) ? p : 0;
+}
+async function sendOutBalance(context) {
+  if (outSending || !outPending) return;
+  outSending = true;
+  const amount = outPending;
+  outPending = 0;
+  try {
+    await api('POST', '/api/outputbalance', { amount });
+  } catch (e) {
+    outLocal = null;
+    outPending = 0;
+    showAlert(context);
+    if (e.status === 401) status = 'key';
+  }
+  outSending = false;
+  if (outPending) sendOutBalance(context); else setTimeout(poll, 120);
+}
+function moveOutBalance(context, delta) {
+  if (!outBalanceReady()) { showAlert(context); return; }
+  const now = outBalanceOf(), next = clamp(Math.round(now + delta), -100, 100);
+  if (next === now) return;
+  outLocal = { v: next, until: Date.now() + 1500 };
+  outPending += next - now;
+  renderAll();
+  sendOutBalance(context);
+}
+function centreOutBalance(context) {
+  if (!outBalanceReady()) { showAlert(context); return; }
+  outLocal = { v: 0, until: Date.now() + 1500 };
+  outPending = 0;
+  renderAll();
+  act(context, 'outbalcentre');
+}
+
 /* ------------------------------------------------------------------ media and app dials */
 function mediaCommand(context, what, source) {
   if (!media.command(what, source)) showAlert(context);
@@ -764,6 +808,7 @@ function onMessage(raw) {
       else if (c && c.action === 'appvolume') rotateApp(ctx, c, (m.payload && m.payload.ticks) || 0);
       else if (c && c.action === 'mixdial') rotateLayer(ctx, c, (m.payload && m.payload.ticks) || 0);
       else if (c && c.action === 'balancedial') moveBalance(ctx, ((m.payload && m.payload.ticks) || 0) * (Number((c.settings || {}).step) || 5));
+      else if (c && c.action === 'outbalancedial') moveOutBalance(ctx, ((m.payload && m.payload.ticks) || 0) * (Number((c.settings || {}).step) || 5));
       break;
     }
     case 'dialDown': {
@@ -771,6 +816,7 @@ function onMessage(raw) {
       if (c && c.action === 'appvolume') { if (((c.settings || {}).press || 'mute') === 'mute') toggleAppMute(ctx, c); break; }
       if (c && c.action === 'mixdial') { if (((c.settings || {}).press || 'match') === 'match') matchMain(ctx, c); break; }
       if (c && c.action === 'balancedial') { if (((c.settings || {}).press || 'centre') === 'centre') centreBalance(ctx); break; }
+      if (c && c.action === 'outbalancedial') { if (((c.settings || {}).press || 'centre') === 'centre') centreOutBalance(ctx); break; }
       if (c && c.action === 'duckdial') { if (((c.settings || {}).press || 'toggle') === 'toggle') act(ctx, 'duck'); break; }
       if (c && ['channel', 'nowplaying'].includes(c.action)) { held.set(ctx, false); break; }
       if (!c || c.action !== 'trackdial') break;
@@ -791,6 +837,7 @@ function onMessage(raw) {
       if (c && c.action === 'appvolume') { if (((c.settings || {}).tap || 'mute') === 'mute') toggleAppMute(ctx, c); break; }
       if (c && c.action === 'mixdial') { if (((c.settings || {}).tap || 'match') === 'match') matchMain(ctx, c); break; }
       if (c && c.action === 'balancedial') { if (((c.settings || {}).tap || 'centre') === 'centre') centreBalance(ctx); break; }
+      if (c && c.action === 'outbalancedial') { if (((c.settings || {}).tap || 'centre') === 'centre') centreOutBalance(ctx); break; }
       if (c && c.action === 'duckdial') { if (((c.settings || {}).tap || 'toggle') === 'toggle') act(ctx, 'duck'); break; }
       if (!c || !['channel', 'nowplaying', 'trackdial'].includes(c.action)) break;
       const s = c.settings || {};

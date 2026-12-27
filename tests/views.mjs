@@ -46,7 +46,7 @@ export async function open(view) {
     const d = document.getElementById(arg);
     const how = {
       quickDlg: () => openQuickActions(), audioEventsDlg: () => openAudioEvents(), micTuneDlg: () => openMicTune(), mixViewDlg: () => mixViewBtn.click(),
-      mixMonitorDlg: () => openMonitor(), balanceDlg: () => openBalance(), obsAudioDlg: () => openObsAudio(), outputsDlg: () => document.querySelector('#settingsContent [data-tool="outputs"]').click(),
+      mixMonitorDlg: () => openMonitor(), balanceDlg: () => openBalance(), outBalDlg: () => openOutBal(), obsAudioDlg: () => openObsAudio(), outputsDlg: () => document.querySelector('#settingsContent [data-tool="outputs"]').click(),
       healthDlg: () => document.querySelector('#settingsContent [data-tool="health"]').click(), perfDlg: () => openPerf(), crackleDlg: () => openCrackle(), driversDlg: () => openDrivers(), winDevsDlg: () => openWinDevs(),
       coachDlg: () => openCoach(), goLiveDlg: () => document.getElementById('goLiveBtn').click(), setupDlg: () => openSetup(), optDlg: () => openOptions(), hearDlg: () => openHear(),
       eqDlg: () => openEq(), shareDlg: () => openShare(), patchDlg: () => openPatch(), obsDlg: () => openObsControls(),

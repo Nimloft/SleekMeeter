@@ -912,9 +912,10 @@ input[type="range"]::-moz-range-thumb { width: 16px; height: 22px; border: 0; bo
 .balance-scale { display: flex; align-items: center; gap: 10px; margin: 16px 0 6px; }
 .balance-scale input { flex: 1; min-width: 0; }
 #balanceMixer { height: 24px; padding-inline: 8px; font-size: var(--s-1); }
-#balanceRoute:empty { display: none; }
+#balanceRoute:empty, #outBalProblem:empty { display: none; }
 .balance-pin { margin: 0 6px 9px; max-width: 390px; }
 .balance-pin .btn { height: 24px; padding-inline: 8px; }
+#outBalPin > span, #outBalNameA, #outBalNameB { max-width: 30%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #balanceApplied:empty, #balanceSetupStatus:empty, #balanceSignal:empty { display: none; }
 .mx-role { display: block; font-size: var(--s-1); color: var(--muted); }
 .mix-paired .mx-sl { width: 45px; }
@@ -1280,6 +1281,12 @@ body:has(#appTray:not([hidden])) .toast { bottom: 58px; }
 .windev-set { display: grid; grid-template-columns: 150px 110px auto; align-items: center; justify-content: start; gap: 10px; margin: 14px 0 8px; }
 .windev-set input { height: 32px; min-width: 0; width: 100%; padding: 0 10px; border: 0; border-radius: 6px; background: var(--field); color: var(--ink); font: inherit; font-variant-numeric: tabular-nums; }
 #winDevsDlg .check + .hint { margin-top: 10px; }
+#winDevsDlg h3 { margin: 18px 0 6px; font-size: inherit; font-weight: 700; }
+.windefs { margin-bottom: 22px; }
+.windef { display: grid; grid-template-columns: 150px minmax(0, 1fr); align-items: center; gap: 4px 10px; margin: 8px 0; }
+.windef select { width: 100%; min-width: 0; text-overflow: ellipsis; }
+.windefs .btn-row { margin: 12px 0; }
+.windef-note { grid-column: 2; color: var(--ink-2); overflow-wrap: anywhere; }
 .windev-group { border: 0; margin: 12px 0; padding: 0; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
 .windev-group legend { padding: 0 0 6px; font-weight: 700; }
 .windev { display: grid; grid-template-columns: 20px 1fr auto; gap: 10px; align-items: center; padding: 8px 12px; border-radius: 8px; background: var(--key); }

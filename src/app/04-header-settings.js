@@ -89,8 +89,8 @@ const setMenu = (open, last = false) => {
   moreMenu.hidden = !open;
   moreBtn.setAttribute("aria-expanded", String(open));
   if (open) {
-    // One output has nothing to line up with.
-    $('#moreMenu [data-action="delay"]').hidden = !connected || layout.edition < 2;
+    // One output has nothing to line up with, or balance against.
+    for (const a of ["delay", "outbalance"]) $(`#moreMenu [data-action="${a}"]`).hidden = !connected || layout.edition < 2;
     const items = menuItems();
     (last ? items[items.length - 1] : items[0])?.focus();
   }
@@ -132,6 +132,7 @@ function menuAction(a) {
   if (a === "views") openViews();
   if (a === "voice") openVoice();
   if (a === "balance") openBalance();
+  if (a === "outbalance") openOutBal();
   if (a === "hear") openHear();
   if (a === "sleep") openSleep();
   if (a === "delay") openDelay();
@@ -637,6 +638,7 @@ const ACTIONS = [["mute", "Mute or unmute"], ["ptt", "Push to talk (hold)"], ["p
   ["micfx", "Mic clean-up on or off"], ["micengine", "Noise removal: NVIDIA or CPU"], ["volumelimit", "Volume limit on or off"],
   ["autoupmix", "Auto upmix on or off"], ["busmode", "Switch an output's bus mode"], ["chatgame", "Game / Chat toward game"],
   ["chatchat", "Game / Chat toward chat"], ["chatcentre", "Game / Chat restore centre"],
+  ["outbala", "Output balance toward the left output"], ["outbalb", "Output balance toward the right output"], ["outbalcentre", "Output balance restore centre"],
   ["eq", "Equalizer on or off"], ["eqpreset", "Load an EQ preset"], ["eqab", "Switch between EQ A and B"], ["voicefx", "Voice effect on or off"],
   ["macrobutton", "Press a Macro Button"],
   ["mediatoggle", "Music: play or pause"], ["mediaplay", "Music: play"], ["mediapause", "Music: pause"], ["medianext", "Music: next track"], ["mediaprev", "Music: previous track"],
@@ -648,11 +650,11 @@ const micTargets = () => {
   return [["Every mic", ""], ...chans.filter((ch) => { const m = /^Strip\[(\d+)\]$/.exec(ch.prefix); return m && +m[1] < hw; }).map((ch) => [displayName(ch), ch.prefix])];
 };
 // Bus modes and auto upmix: Banana and Potato only (Standard has no bus modes).
-const offerAction = (v, now) => v === now || (v === "voicefx" ? layout.edition === 3 : layout.edition >= 2 || !["autoupmix", "busmode", "eq", "eqpreset", "eqab"].includes(v));
+const offerAction = (v, now) => v === now || (v === "voicefx" ? layout.edition === 3 : layout.edition >= 2 || !["autoupmix", "busmode", "eq", "eqpreset", "eqab", "outbala", "outbalb", "outbalcentre"].includes(v));
 // Actions whose second box holds something other than one channel ("Bus[0]:My EQ", "12:toggle").
 const COMBINED = new Set(["view", "busmode", "eqpreset", "macrobutton", "routeon", "routeoff", "obsstream", "obsrecord", "obsreplay", "wait", "if", "sleeptimer"]);
 // Actions that aren't about one channel.
-const NO_TARGET = new Set(["window", "gamemixer", "duck", "record", "outputnext", "brb", "brbon", "brboff", "soundstop", "replay", "musicguard", "chatgame", "chatchat", "chatcentre", "discordmute", "discorddeaf", "endif", "mediatoggle", "mediaplay", "mediapause", "medianext", "mediaprev"]);
+const NO_TARGET = new Set(["window", "gamemixer", "duck", "record", "outputnext", "brb", "brbon", "brboff", "soundstop", "replay", "musicguard", "chatgame", "chatchat", "chatcentre", "outbala", "outbalb", "outbalcentre", "discordmute", "discorddeaf", "endif", "mediatoggle", "mediaplay", "mediapause", "medianext", "mediaprev"]);
 // Actions whose second box is a list of names, not channels.
 const NAMED = { output: "Output profile", scene: "Scene", sound: "Sound", soundstopone: "Sound", vban: "VBAN command", macro: "Macro", obsscene: "OBS scene" };
 const NONE_YET = { output: "Save a profile first", scene: "Save a scene first", vban: "Save a VBAN command first", macro: "Make a macro first", obsscene: "Connect OBS first" };

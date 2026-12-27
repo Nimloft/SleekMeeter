@@ -199,6 +199,11 @@ function buildFields() {
     h += row("Dial press", `<select data-k="press">${opts([{ v: "centre", t: "Back to centre" }, { v: "none", t: "Do nothing" }], settings.press || "centre")}</select>`);
     h += row("Touch", `<select data-k="tap">${opts([{ v: "centre", t: "Tap to centre" }, { v: "none", t: "Do nothing" }], settings.tap || "centre")}</select>`);
     h += `<p class="hint">Turn left for more game and right for more chat, the way the Game / Chat slider in Sleekmeeter works. Choose your game and chat inputs first with the Game / Chat button above the inputs in Sleekmeeter.</p>`;
+  } else if (action === "outbalancedial") {
+    h += row("Dial step", `<select data-k="step">${opts([{ v: "2", t: "2 per click" }, { v: "5", t: "5 per click" }, { v: "10", t: "10 per click" }], String(settings.step || "5"))}</select>`);
+    h += row("Dial press", `<select data-k="press">${opts([{ v: "centre", t: "Back to centre" }, { v: "none", t: "Do nothing" }], settings.press || "centre")}</select>`);
+    h += row("Touch", `<select data-k="tap">${opts([{ v: "centre", t: "Tap to centre" }, { v: "none", t: "Do nothing" }], settings.tap || "centre")}</select>`);
+    h += `<p class="hint">Turn toward the output you want to hear more, for example your headphones or your speakers. The other one gets quieter. Choose the two outputs first in Sleekmeeter: ⋯ → Output balance. Voicemeeter Banana and Potato only.</p>`;
   } else if (action === "replay") {
     h += `<p class="hint">Saves the last seconds of your stream to Music\\Sleekmeeter replays. Turn it on first in Sleekmeeter: Settings → Streaming → Instant replay. The key shows a tick when the replay is saved.</p>`;
   } else if (action === "musicguard") {

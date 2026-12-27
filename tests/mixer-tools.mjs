@@ -252,6 +252,41 @@ try {
     for (const t of ['Comp 3', 'Gate 2', 'Clean-up', 'Limit']) line.append(Object.assign(document.createElement('button'), { className: 'fx-tag', textContent: t }));
     fitFxLine({ fxLine: line }); const seen = [...line.children].filter((t) => !t.hidden).map((t) => t.textContent); line.remove(); return seen;`), ['4 effects']);
 
+  // Output balance: one slider between two outputs.
+  const outBal = await step(`
+    const gains = async () => (await engine.getFloats(['Bus[0].Gain', 'Bus[1].Gain'])).map((v) => Math.round(v * 10) / 10);
+    const slide = async (el, v) => { el.value = v; el.dispatchEvent(new Event('input')); await sleep(350); return gains(); };
+    await engine.setFloat('Bus[0].Gain', -4); await engine.setFloat('Bus[1].Gain', -10); await sleep(300);
+    menuAction('outbalance'); await sleep(150);
+    const [a, b] = [$('#outBalA'), $('#outBalB')], r = {};
+    a.value = 'Bus[0]'; a.dispatchEvent(new Event('change')); b.value = 'Bus[1]'; b.dispatchEvent(new Event('change'));
+    r.picked = [a.value, b.value];
+    b.value = 'Bus[0]'; b.dispatchEvent(new Event('change'));
+    r.swapped = [a.value, b.value];
+    a.value = 'Bus[0]'; a.dispatchEvent(new Event('change'));
+    r.left = await slide(outBalSlider, -50);
+    r.locked = a.disabled && b.disabled;
+    r.right = await slide(outBalSlider, 100);
+    r.centre = await slide(outBalSlider, 0);
+    // The pinned slider is the same one.
+    $('#outBalPinToggle').click(); outBalDlg.close(); await sleep(100);
+    r.pinned = !$('#outBalPin').hidden && $('#outBalPin').offsetHeight > 0;
+    r.pin = await slide(outBalPin, -50);
+    r.other = await (async () => { await engine.setFloat('Bus[0].Gain', -8); await sleep(1200); return [+outBalPin.value, ...await gains()]; })();
+    // A scene or a hand moves the output that's turned down: its volume counts, and the old one stays gone.
+    await engine.setFloat('Bus[1].Gain', -30); await sleep(1500);
+    r.moved = [+outBalPin.value, ...await gains()];
+    r.after = await slide(outBalPin, 20);
+    $('#outBalPinReset').click(); await sleep(350);
+    r.reset = await gains();
+    r.saved = settings.outputBalance;
+    r.offered = [offerAction('outbala'), NO_TARGET.has('outbalcentre')];
+    settings.outputBalancePinned = false; paintOutBal();
+    return r;`);
+  assert.deepEqual(outBal, { picked: ['Bus[0]', 'Bus[1]'], swapped: ['Bus[1]', 'Bus[0]'], left: [-4, -25], locked: true, right: [-60, -10], centre: [-4, -10],
+    pinned: true, pin: [-4, -25], other: [-50, -8, -25], moved: [0, -8, -30], after: [-14, -30], reset: [-8, -30], saved: { a: 'Bus[0]', b: 'Bus[1]' }, offered: [true, true] }, 'Output balance');
+  assert.deepEqual(errors, [], 'Output balance: no page errors');
+
   await send('Page.navigate', { url: `http://127.0.0.1:${port}/gamemix.html` });
   await waitFor("typeof showGameMix === 'function'", 'The in-game mixer page loads');
   assert.deepEqual(await run(`(() => {
@@ -262,7 +297,7 @@ try {
   })()`), [10, 1, 'Muted', true, true]);
 
   assert.deepEqual(errors, [], 'No uncaught browser exceptions');
-  console.log('PASS: feeds, silent channels, the right-click menu, mix tabs, Balance my mix, the in-game mixer, new apps, views, history, A/B, several channels and the header.');
+  console.log('PASS: Output balance, feeds, silent channels, the right-click menu, mix tabs, Balance my mix, the in-game mixer, new apps, views, history, A/B, several channels and the header.');
 } finally {
   if (socket?.readyState === WebSocket.OPEN) socket.send(JSON.stringify({ id: 999999, method: 'Browser.close' }));
   socket?.close(); await endEdge(edge, `${output}/profile`); server.close();

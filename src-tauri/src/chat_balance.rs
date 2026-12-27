@@ -28,7 +28,7 @@ struct Balance {
 
 static LIVE: Mutex<Option<Balance>> = Mutex::new(None);
 
-fn index(key: &str, kind: &str) -> Option<usize> {
+pub fn index(key: &str, kind: &str) -> Option<usize> {
     key.strip_prefix(kind)?
         .strip_prefix('[')?
         .strip_suffix(']')?
@@ -36,7 +36,7 @@ fn index(key: &str, kind: &str) -> Option<usize> {
         .ok()
 }
 
-fn near(a: f32, b: f32) -> bool {
+pub fn near(a: f32, b: f32) -> bool {
     (a - b).abs() <= 0.15
 }
 
@@ -219,7 +219,7 @@ pub fn change(
     )
 }
 
-fn target_levels(centre: [f32; 2], position: i32) -> [f32; 2] {
+pub fn target_levels(centre: [f32; 2], position: i32) -> [f32; 2] {
     // Full travel isolates one side. The centre always restores the user's original levels.
     std::array::from_fn(|i| {
         let amount = if i == 0 {

@@ -7,7 +7,7 @@
 
 use crate::LockExt;
 
-use crate::{routing, settings, Settings, Vm};
+use crate::{routing, settings, windefaults, Settings, Vm};
 use serde_json::{json, Value};
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
@@ -38,7 +38,7 @@ pub fn quiet(for_: Duration) {
     }
 }
 
-fn wait_quiet() {
+pub fn wait_quiet() {
     loop {
         let until = *QUIET_UNTIL.locked();
         match until.map(|t| t.saturating_duration_since(Instant::now())) {
@@ -119,70 +119,110 @@ fn target(devices: &[Value]) -> Option<(String, String)> {
         .or_else(|| named(&|_, name| is_voicemeeter(name)))
 }
 
-fn connected(app: &AppHandle) -> bool {
+pub fn connected(app: &AppHandle) -> bool {
     app.state::<Vm>().last.locked()["connected"]
         .as_bool()
         .unwrap_or(false)
 }
 
-/// `{ state, output, calls, target }`. `state` is "ok", "wrong" (a default isn't one of
-/// Voicemeeter's inputs) or "unknown" (Voicemeeter isn't running, or Windows didn't answer).
+/// `{ state, output, calls, mainWrong, callsWrong, target }`. `state` is "ok", "wrong" (a default
+/// is neither one of Voicemeeter's inputs nor the device picked for it, windefaults.rs) or "unknown" (Voicemeeter isn't running, or Windows didn't answer).
 pub fn status(app: &AppHandle) -> Value {
     let Some((main, calls)) = default_ids().filter(|_| connected(app)) else {
         return json!({ "state": "unknown" });
     };
-    describe(&routing::devices(), &main, &calls)
+    describe(
+        &routing::devices(),
+        &main,
+        &calls,
+        &windefaults::outputs(app),
+    )
 }
 
-fn describe(devices: &[Value], main: &str, calls: &str) -> Value {
+fn describe(devices: &[Value], main: &str, calls: &str, chosen: &[Option<String>; 2]) -> Value {
+    let picked = |i: usize, id: &str| {
+        chosen[i]
+            .as_ref()
+            .is_some_and(|c| c.eq_ignore_ascii_case(id))
+    };
+    let (main_picked, calls_picked) = (picked(0, main), picked(1, calls));
     let (output, calls) = (name_of(devices, main), name_of(devices, calls));
     if is_voicemeeter(&output) {
         *LAST_GOOD.locked() = Some(main.to_string());
     }
     // Calls count too: everything should go through the mixer, Discord included.
-    let wrong = !is_voicemeeter(&output) || !is_voicemeeter(&calls);
+    let main_wrong = !is_voicemeeter(&output) && !main_picked;
+    let calls_wrong = !is_voicemeeter(&calls) && !calls_picked;
     json!({
-        "state": if wrong { "wrong" } else { "ok" },
+        "state": if main_wrong || calls_wrong { "wrong" } else { "ok" },
+        "mainWrong": main_wrong,
+        "callsWrong": calls_wrong,
         "output": output,
         "calls": calls,
-        "target": target(devices).map(|(_, name)| name),
+        "target": chosen_or_target(devices, &chosen[0]).map(|(_, name)| name),
     })
 }
 
-fn set_default(id: &str) -> Result<(), String> {
+/// The device picked for this, else the Voicemeeter input to use.
+fn chosen_or_target(devices: &[Value], chosen: &Option<String>) -> Option<(String, String)> {
+    chosen
+        .as_ref()
+        .map(|id| (id.clone(), name_of(devices, id)))
+        .or_else(|| target(devices))
+}
+
+fn set_default(id: &str, roles: &[i32]) -> Result<(), String> {
     if !routing::valid_device(id) {
         return Err("That isn't a playback device".into());
     }
-    crate::policy::set_default_device(id).map_err(|e| {
+    crate::policy::set_default_roles(id, roles).map_err(|e| {
         log_warn!("Sound output: {e}");
         "Windows didn't accept the change. Pick Voicemeeter Input in Windows' sound settings instead".to_string()
     })
 }
 
 /// Put Windows' sound output back on Voicemeeter if it has moved. Returns the device it chose,
-/// or None when nothing needed changing.
-pub fn fix() -> Result<Option<String>, String> {
+/// or None when nothing needed changing. Sound and calls are separate: one that's fine stays.
+pub fn fix(app: &AppHandle) -> Result<Option<String>, String> {
     let (main, calls) = default_ids().ok_or("Couldn't read Windows' sound output")?;
     let devices = routing::devices();
-    let st = describe(&devices, &main, &calls);
+    let chosen = windefaults::outputs(app);
+    let st = describe(&devices, &main, &calls, &chosen);
     if st["state"] == "ok" {
         return Ok(None);
     }
-    let (id, name) = target(&devices)
-        .ok_or("Windows doesn't list any Voicemeeter input. Is Voicemeeter installed?")?;
-    set_default(&id)?;
-    *LAST_GOOD.locked() = Some(id);
-    log_info!(
-        "Set Windows' sound output back to {name} (was {})",
-        st["output"].as_str().unwrap_or("")
-    );
-    Ok(Some(name))
+    let mut moved = None;
+    // Calls first, so the name returned is the main output's when both moved.
+    for (wrong, i, roles, was) in [
+        ("callsWrong", 1, &[2][..], "calls"),
+        ("mainWrong", 0, &[0, 1][..], "output"),
+    ] {
+        if st[wrong] != true {
+            continue;
+        }
+        let (id, name) = chosen_or_target(&devices, &chosen[i])
+            .ok_or("Windows doesn't list any Voicemeeter input. Is Voicemeeter installed?")?;
+        set_default(&id, roles)?;
+        log_info!(
+            "Set Windows' sound ({was}) back to {name} (was {})",
+            st[was].as_str().unwrap_or("")
+        );
+        if i == 0 && is_voicemeeter(&name) {
+            *LAST_GOOD.locked() = Some(id);
+        }
+        moved = Some(name);
+    }
+    Ok(moved)
 }
 
-/// "Fix my audio": Windows' output back on Voicemeeter, then restart the audio engine, which
+/// "Fix my audio": the default devices you picked and Windows' output back, then restart the audio engine, which
 /// also brings back a device Voicemeeter lost while things were plugged in.
 pub fn fix_all(app: &AppHandle) -> Result<Value, String> {
-    let moved = fix()?;
+    let restored = windefaults::restore(app);
+    let moved = match fix(app)? {
+        Some(name) => Some(name),
+        None => (!restored.is_empty()).then(|| restored.join(", ")),
+    };
     let restarted = match app.state::<Vm>().api.clone() {
         Some(api) => api.set_float("Command.Restart", 1.0).is_ok(),
         None => false,
@@ -259,7 +299,7 @@ pub fn spawn(app: AppHandle) {
                 std::thread::sleep(SETTLE);
             }
             fixes.push(Instant::now());
-            match fix() {
+            match fix(&app) {
                 Ok(Some(name)) => {
                     crate::audio_events::record(
                         &app,
@@ -299,15 +339,24 @@ mod tests {
     fn any_voicemeeter_input_counts_and_others_dont() {
         *LAST_GOOD.locked() = None;
         let d = devices();
-        assert_eq!(describe(&d, AUX, AUX)["state"], "ok");
-        let st = describe(&d, PHONES, AUX);
+        let none = [None, None];
+        assert_eq!(describe(&d, AUX, AUX, &none)["state"], "ok");
+        let st = describe(&d, PHONES, AUX, &none);
         assert_eq!(st["state"], "wrong");
         assert_eq!(st["output"], "Headphones (Arctis Nova Pro Wireless)");
         assert_eq!(
-            describe(&d, AUX, PHONES)["state"],
+            describe(&d, AUX, PHONES, &none)["state"],
             "wrong",
             "calls count too"
         );
+        assert_eq!(st["mainWrong"], true);
+        assert_eq!(st["callsWrong"], false, "calls stay where they are");
+        // A headset picked for calls is right there, and only there.
+        let picked = [Some(AUX.to_string()), Some(PHONES.to_string())];
+        assert_eq!(describe(&d, AUX, PHONES, &picked)["state"], "ok");
+        let st = describe(&d, PHONES, PHONES, &picked);
+        assert_eq!((&st["mainWrong"], &st["callsWrong"]), (&json!(true), &json!(false)));
+        assert_eq!(st["target"], "Voicemeeter AUX Input (VB-Audio Voicemeeter VAIO)", "back to the picked one");
         puts_back_the_voicemeeter_input_last_used();
     }
 
@@ -319,7 +368,7 @@ mod tests {
             target(&d).unwrap().1,
             "Voicemeeter Input (VB-Audio Voicemeeter VAIO)"
         );
-        describe(&d, &AUX.to_uppercase(), AUX);
+        describe(&d, &AUX.to_uppercase(), AUX, &[None, None]);
         assert_eq!(
             target(&d).unwrap().1,
             "Voicemeeter AUX Input (VB-Audio Voicemeeter VAIO)"

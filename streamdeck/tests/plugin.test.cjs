@@ -18,10 +18,10 @@ function fixture(extra = {}) {
 test('every manifest action produces a live key or dial', () => {
   const manifest = JSON.parse(fs.readFileSync(path.join(plugin, 'manifest.json')));
   assert.equal(manifest.UUID, uuid);
-  assert.equal(manifest.Actions.length, 40);
+  assert.equal(manifest.Actions.length, 41);
   for (const action of manifest.Actions) {
     const c = { action: action.UUID.slice(uuid.length + 1), settings: { channel: 'Strip[0]', scene: 'Gaming', sound: 'Air horn', output: 'Headphones' } };
-    const svg = decode(c.action === 'nowplaying' ? studio.renderNowPlaying(c, fixture()) : c.action === 'trackdial' ? studio.renderTrackDial(c) : c.action === 'appvolume' ? studio.renderAppDial(c, { status: 'ok' }) : c.action === 'nowplayingkey' ? studio.renderNowPlayingKey(c) : c.action === 'balancedial' ? studio.renderBalanceDial(c, fixture()) : c.action === 'duckdial' ? studio.renderDuckDial(c, fixture()) : ['channel', 'mixdial'].includes(c.action) ? studio.renderDial(c, fixture()) : studio.renderKey(c, fixture()));
+    const svg = decode(c.action === 'nowplaying' ? studio.renderNowPlaying(c, fixture()) : c.action === 'trackdial' ? studio.renderTrackDial(c) : c.action === 'appvolume' ? studio.renderAppDial(c, { status: 'ok' }) : c.action === 'nowplayingkey' ? studio.renderNowPlayingKey(c) : c.action === 'balancedial' ? studio.renderBalanceDial(c, fixture()) : c.action === 'outbalancedial' ? studio.renderOutBalanceDial(c, fixture()) : c.action === 'duckdial' ? studio.renderDuckDial(c, fixture()) : ['channel', 'mixdial'].includes(c.action) ? studio.renderDial(c, fixture()) : studio.renderKey(c, fixture()));
     assert.match(svg, /<svg /, action.Name);
     assert.match(svg, action.Controllers.includes('Encoder') ? /width="200" height="100"/ : /width="144" height="144"/);
     assert.doesNotMatch(svg, /NaN|undefined/);
@@ -314,6 +314,49 @@ test('replay, music off stream and Game / Chat send the right requests', async (
   assert.ok(events.some(e => e.event === 'setFeedback' && e.context === 'bd'));
   p.onMessage(JSON.stringify({ event: 'dialDown', context: 'bd', payload: {} }));
   assert.deepEqual(calls.at(-1).body, { action: 'chatcentre', target: '' });
+});
+
+test('the output balance dial shows both outputs, steps, stops at the ends and centres', async () => {
+  const buses = [{ key: 'Bus[0]', name: 'Headphones' }, { key: 'Bus[1]', name: 'Desk <1>' }];
+  const state = (outputBalance) => ({ connected: true, strips: [], buses, outputBalance });
+  const dial = (o, extra = {}) => decode(studio.renderOutBalanceDial({ settings: {} }, fixture({ st: state(o), ...extra })));
+  const set = { available: true, set: true, position: 0, a: 'Bus[0]', b: 'Bus[1]' };
+  assert.match(dial(undefined), /UPDATE SLEEKMEETER/);
+  assert.match(dial({ available: false }), /BANANA OR POTATO/);
+  assert.match(dial({ available: true, set: false }), /SET UP OUTPUT/);
+  assert.match(dial(set, { status: 'offline' }), /OFFLINE/);
+  assert.match(dial(set), /HEADPHONES[\s\S]*DESK &lt;1&gt;[\s\S]*>Centre</);
+  assert.match(dial({ ...set, position: -40 }), />Headphones 40</);
+  assert.match(dial({ ...set, position: 25 }), />Desk &lt;1&gt; 25</);
+  const calls = [], events = [], timers = [];
+  const localRequire = createRequire(path.join(plugin, 'bin/plugin.js'));
+  const sandbox = {
+    require: name => name === './media-session' ? { MediaSession: class { start() {} stop() {} snapshot() { return { available: false }; } command() { return true; } } } : localRequire(name),
+    process: { argv: ['node', 'plugin.js'], exit() {} }, console: { error() {} }, URL, AbortController,
+    setTimeout: (fn, ms) => { timers.push({ fn, ms }); return timers.length; }, clearTimeout() {}, setInterval: () => 1, clearInterval() {},
+    fetch: async (url, options) => { calls.push({ url, body: options.body && JSON.parse(options.body) }); return { ok: true, json: async () => ({}) }; },
+  };
+  vm.createContext(sandbox);
+  vm.runInContext(source + '\nthis.testPlugin = { onMessage, outBalanceOf, setState(s) { st=s; status="ok"; }, setSocket(s) { ws=s; } };', sandbox);
+  const p = sandbox.testPlugin, send = (event, payload = {}) => p.onMessage(JSON.stringify({ event, context: 'od', payload }));
+  const posts = () => calls.filter(c => c.body);
+  p.setSocket({ open: true, send: value => events.push(JSON.parse(value)) });
+  p.setState(state({ available: true, set: false }));
+  p.onMessage(JSON.stringify({ event: 'willAppear', action: uuid + '.outbalancedial', context: 'od', payload: { controller: 'Encoder', settings: { step: '10' } } }));
+  p.setState(state({ available: true, set: false }));
+  send('dialRotate', { ticks: 1 });
+  assert.equal(posts().length, 0, 'nothing is sent before it is set up');
+  assert.ok(events.some(e => e.event === 'showAlert' && e.context === 'od'));
+  p.setState(state({ ...set, position: 80 }));
+  send('dialRotate', { ticks: 5 });
+  assert.match(posts().at(-1).url, /\/api\/outputbalance$/);
+  assert.deepEqual(posts().at(-1).body, { amount: 20 }, 'stops at 100');
+  assert.equal(p.outBalanceOf(), 100, 'the dial shows the new position straight away');
+  await new Promise(r => setTimeout(r, 20));
+  p.setState(state({ ...set, position: 100 }));
+  send('dialDown');
+  assert.deepEqual(posts().at(-1).body, { action: 'outbalcentre', target: '' });
+  assert.equal(p.outBalanceOf(), 0);
 });
 
 test('new keys show Discord, go-live, loudness, theme and fix states', () => {

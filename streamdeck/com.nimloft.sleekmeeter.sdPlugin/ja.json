@@ -210,6 +210,17 @@
       }
     }
   },
+  "com.nimloft.sleekmeeter.outbalancedial": {
+    "Name": "出力バランスダイヤル",
+    "Tooltip": "ヘッドホンとスピーカーなど、2 つの出力のバランスを取ります。大きくしたい方へ回すと、もう一方が小さくなります。押すかタップで中央に戻ります。Voicemeeter Banana と Potato 用。",
+    "Encoder": {
+      "TriggerDescription": {
+        "Rotate": "どちらかの出力を大きく",
+        "Push": "中央に戻す",
+        "Touch": "中央に戻す"
+      }
+    }
+  },
   "Localization": {
     "{1} dB per click": "1 目盛りで {1} dB",
     "{1}% per click": "1 目盛りで {1}%",
@@ -654,6 +665,14 @@
     "LFE ONLY": "LFE のみ",
     "REAR ONLY": "リアのみ",
     "LEFT ONLY": "左のみ",
-    "RIGHT ONLY": "右のみ"
+    "RIGHT ONLY": "右のみ",
+    "Turn toward the output you want to hear more, for example your headphones or your speakers.": "ヘッドホンやスピーカーなど、大きく聞きたい出力の方へ回します。",
+    "The other one gets quieter.": "もう一方は小さくなります。",
+    "Choose the two outputs first in Sleekmeeter: ⋯ → Output balance.": "先に Sleekmeeter の ⋯ → 出力バランス で 2 つの出力を選んでください。",
+    "Output balance needs a newer app": "新しいアプリが必要です",
+    "BANANA OR POTATO ONLY": "BANANA / POTATO 専用",
+    "This Voicemeeter has one A output": "A 出力が 1 つだけです",
+    "SET UP OUTPUT BALANCE": "出力バランスを設定",
+    "Use Output balance in Sleekmeeter": "⋯ → 出力バランス"
   }
 }

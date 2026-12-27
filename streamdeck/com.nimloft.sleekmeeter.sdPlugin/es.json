@@ -210,6 +210,17 @@
       }
     }
   },
+  "com.nimloft.sleekmeeter.outbalancedial": {
+    "Name": "Dial de balance de salidas",
+    "Tooltip": "Equilibra dos salidas, por ejemplo auriculares y altavoces. Gira hacia la que quieras más alta; la otra baja. Pulsa o toca para centrar. Voicemeeter Banana y Potato.",
+    "Encoder": {
+      "TriggerDescription": {
+        "Rotate": "Más de una salida o de la otra",
+        "Push": "Volver al centro",
+        "Touch": "Volver al centro"
+      }
+    }
+  },
   "Localization": {
     "{1} dB per click": "{1} dB por clic",
     "{1}% per click": "{1} % por clic",
@@ -654,6 +665,14 @@
     "LFE ONLY": "SOLO LFE",
     "REAR ONLY": "SOLO TRASERO",
     "LEFT ONLY": "SOLO IZQUIERDA",
-    "RIGHT ONLY": "SOLO DERECHA"
+    "RIGHT ONLY": "SOLO DERECHA",
+    "Turn toward the output you want to hear more, for example your headphones or your speakers.": "Gira hacia la salida que quieras oír más, por ejemplo tus auriculares o tus altavoces.",
+    "The other one gets quieter.": "La otra baja.",
+    "Choose the two outputs first in Sleekmeeter: ⋯ → Output balance.": "Elige antes las dos salidas en Sleekmeeter: ⋯ → Balance de salidas.",
+    "Output balance needs a newer app": "Necesita una app más reciente",
+    "BANANA OR POTATO ONLY": "SOLO BANANA O POTATO",
+    "This Voicemeeter has one A output": "Aquí solo hay una salida A",
+    "SET UP OUTPUT BALANCE": "CONFIGURA EL BALANCE",
+    "Use Output balance in Sleekmeeter": "⋯ → Balance de salidas"
   }
 }
