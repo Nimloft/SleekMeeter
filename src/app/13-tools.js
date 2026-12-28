@@ -556,8 +556,27 @@ if (!SIDE) engine.onWindowsDefaults((r) => {
   if (winDevsDlg.open) loadWinDefs().catch(() => {});
 }).catch(() => {});
 
+// Asked once, on a small card: which devices should Windows use? Nothing changes until they choose.
+const winDefCard = $("#winDefCard");
+function winDefAnswered() {
+  winDefCard.hidden = true;
+  if (settings.windowsDefaultsAsked) return;
+  settings.windowsDefaultsAsked = true;
+  saveSettings();
+}
+function offerWinDefs() {
+  if (SIDE || settings.windowsDefaultsAsked) return;
+  // Waits for Voicemeeter, and for its turn behind other questions.
+  if (!connected || !newAppCard.hidden || document.querySelector("dialog[open]")) { setTimeout(offerWinDefs, 2000); return; }
+  winDefCard.hidden = false;
+}
+$("#winDefCheck").addEventListener("click", () => openWinDevs());
+$("#winDefLater").addEventListener("click", winDefAnswered);
+winDefCard.addEventListener("keydown", (e) => { if (e.key === "Escape") { e.stopPropagation(); winDefAnswered(); } });
+
 // `ids` and `rate`: what the crackle doctor found, ticked for this visit only.
 async function openWinDevs({ ids = null, rate = 0 } = {}) {
+  winDefAnswered();
   winDevs = []; winDevFailed = new Map();
   $("#winDevStatus").textContent = $("#winDefStatus").textContent = "";
   winDefPick = {}; winDefFailed = {};
@@ -933,7 +952,7 @@ function quickActions() {
     ["Device fallbacks", "Tools", "outputs backup device priority headphones unplugged", openOutputFallback],
     ["Guided audio test", "Tools", "tone test game chat stream mic comparison", openGuidedTest],
     ["Voicemeeter options", "Tools", "sample rate buffer exclusive swift delay", openOptions],
-    ["Windows volumes and sample rates", "Tools", "device level 100 48 96 khz format sound control panel properties all keep", () => openWinDevs()],
+    ["Windows sound devices", "Tools", "device level 100 48 96 khz format sound control panel properties all keep", () => openWinDevs()],
     ["Windows default devices", "Tools", "output playback recording mic communications calls soundswitch keep", () => openWinDevs()],
     ["Restart audio engine", "Tools", "fix audio reset voicemeeter engine", () => engine.setFloat("Command.Restart", 1).then(() => toast("Restarting audio engine")).catch(fail)],
     ["Soundboard", "Stream", "sounds airhorn clips", () => $("#soundsBtn").click()],

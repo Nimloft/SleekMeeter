@@ -17,7 +17,7 @@ The mixer window's code, split by area. `index.html` loads the parts in number o
 | `10-streaming.js` | Be right back, OBS and its controls, soundboard, instant replay, Twitch and YouTube chat, going live, loudness, Sleekmeeter Remote |
 | `11-history.js` | Level history, mic clip warning |
 | `12-mic.js` | Mic clean-up and plugins, Voicemeeter options, hear yourself, setup guide, mic chain, mic tune-up |
-| `13-tools.js` | Check my setup, Windows sound output, crackle doctor, Windows volumes and sample rates, mic coach, backups, Quick Actions, Audio Event History ("My sound just cut out") |
+| `13-tools.js` | Check my setup, Windows sound output, crackle doctor, Windows sound devices, mic coach, backups, Quick Actions, Audio Event History ("My sound just cut out") |
 | `14-extras.js` | Spectrum analyzer, VBAN, setup templates, Discord, webhooks and MQTT, sleep recovery, language, interface size, sleep timer, after-stream reports, lining up speakers |
 | `15-eq.js` | Equalizer: the parametric EQ window, EQ presets, Equalizer APO import, headphone search, EQ per device, Match my voice |
 | `16-voice.js` | Voice and effects (Potato): voice effect, compressor, gate, noise, reverb and delay |

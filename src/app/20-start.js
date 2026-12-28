@@ -398,7 +398,9 @@ async function init() {
   fitHeader();
   checkForUpdate();
   scheduleLoud();
-  offerWhatsNew().then(offerSetup).then(offerStreamDeck).then(offerUsage);
+  // A fresh install has the setup guide to go through; it gets this question next time.
+  const fresh = settings.setupGuide === "pending";
+  offerWhatsNew().then(offerSetup).then(offerStreamDeck).then(offerUsage).then(() => { if (!fresh) offerWinDefs(); });
   // Show the window once the first frame with the real layout is drawn.
   requestAnimationFrame(() => requestAnimationFrame(() => engine.uiReady().catch(() => {})));
   // Names are measured with the real font once it has loaded.

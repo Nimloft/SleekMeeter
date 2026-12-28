@@ -182,7 +182,7 @@ function suggestChannel(app, list) {
   return kind ? by(kind) : null;
 }
 function checkNewApps() {
-  if (!asksNewApps() || !connected || settings.setupGuide === "pending") return;
+  if (!asksNewApps() || !connected || settings.setupGuide === "pending" || !winDefCard.hidden) return;
   const seen = trayRunning.filter((a) => a.pids?.length && !neverAsk(a.exe));
   if (!Array.isArray(settings.knownApps)) return rememberApp(...seen.map((a) => a.exe));
   if (newApp && !seen.some((a) => a.exe === newApp.exe)) closeNewApp();

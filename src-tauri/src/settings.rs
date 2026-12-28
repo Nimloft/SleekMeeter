@@ -192,6 +192,8 @@ pub fn defaults() -> Value {
         // Windows' default devices (windefaults.rs): "play", "calls", "mic" and "micCalls", each
         // { id, name }, or null to leave it alone, and whether to keep them there.
         "windowsDefaults": { "keep": false },
+        // The card that asks once whether to check them has been answered.
+        "windowsDefaultsAsked": false,
         // Volume overlay screen: "" = the mixer's screen, "primary", or a screen's name.
         "overlayScreen": "",
         // Tray panel: "rows" or "columns" (vertical faders), size and opacity in %, and what it shows.

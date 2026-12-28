@@ -387,6 +387,30 @@ try {
   assert.deepEqual(winDefaults.none, ['Choose at least one device first.', false, false]);
   console.log('ok - Windows default devices');
 
+  // Asked once, on a card that changes nothing by itself.
+  const asked = await run(`(async () => {
+    const saved = [settings.windowsDefaults, settings.windowsDefaultsAsked], set = engine.windowsDefaultsSet;
+    let sets = 0;
+    try {
+      engine.windowsDefaultsSet = function(c) { sets++; return set.call(this, c); };
+      settingsDlg.close();
+      const ask = () => { settings.windowsDefaultsAsked = false; offerWinDefs(); return !winDefCard.hidden; };
+      const shown = ask();
+      document.querySelector('#winDefLater').click();
+      const later = [winDefCard.hidden, settings.windowsDefaultsAsked];
+      offerWinDefs();
+      const again = !winDefCard.hidden;
+      ask();
+      document.querySelector('#winDefCheck').click();
+      const opened = [winDevsDlg.open, winDefCard.hidden, settings.windowsDefaultsAsked];
+      await new Promise(done => setTimeout(done, 100));
+      winDevsDlg.close();
+      return { shown, later, again, opened, sets };
+    } finally { engine.windowsDefaultsSet = set; [settings.windowsDefaults, settings.windowsDefaultsAsked] = saved; winDefCard.hidden = true; winDevsDlg.close(); }
+  })()`);
+  assert.deepEqual(asked, { shown: true, later: [true, true], again: false, opened: [true, true, true], sets: 0 });
+  console.log('ok - Windows default devices are asked about once');
+
   // NVIDIA's mic clean-up short of GPU: strip badge, toast, Settings option, Performance.
   const gpu = await run(`(async () => {
     const c = MF().chains[0];

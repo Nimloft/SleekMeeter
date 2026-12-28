@@ -168,7 +168,7 @@
         <div class="menu-label" role="presentation">Voicemeeter</div>
         <button role="menuitem" type="button" data-action="show">Show Voicemeeter window</button>
         <button role="menuitem" type="button" data-action="options">Voicemeeter options…</button>
-        <button role="menuitem" type="button" data-action="windevs">Windows volumes and rates…</button>
+        <button role="menuitem" type="button" data-action="windevs">Windows sound devices…</button>
       </div>
     </div>
     </div>
@@ -225,6 +225,12 @@
     <div class="new-app-head"><span class="app-av" id="newAppIcon" aria-hidden="true"></span><p id="newAppText"></p></div>
     <div class="btn-row" id="newAppChannels"></div>
     <div class="new-app-foot"><button class="linkish" id="newAppLeave" type="button">Leave it where it is</button><button class="linkish" id="newAppNever" type="button">Don't ask about new apps</button></div>
+  </div>
+
+  <div class="new-app" id="winDefCard" role="dialog" aria-labelledby="winDefCardTitle" hidden>
+    <p><b id="winDefCardTitle">Which devices should Windows use?</b></p>
+    <p>Updates and some apps change your default output and mic. Check them once, and Sleekmeeter can put them back.</p>
+    <div class="btn-row"><button class="btn primary" id="winDefCheck" type="button">Check my devices</button><button class="btn" id="winDefLater" type="button">Not now</button></div>
   </div>
 
   <section class="app-tray full-only" id="appTray" hidden aria-label="Apps">
@@ -692,7 +698,7 @@
 
   <dialog class="dlg health-dlg" id="winDevsDlg" aria-labelledby="winDevsTitle">
     <form method="dialog" class="dlg-head">
-      <h2 id="winDevsTitle">Windows volumes and sample rates</h2>
+      <h2 id="winDevsTitle">Windows sound devices</h2>
       <button class="btn icon" value="close" aria-label="Close">
         <svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"><path d="M5 5l10 10M15 5L5 15" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
       </button>
@@ -2191,7 +2197,7 @@
           <div class="tool-row"><button class="btn" type="button" data-tool="templates">Setup templates…</button><span class="hint">Ready-made routing to apply, or save and share your own.</span></div>
           <div class="tool-row"><button class="btn" type="button" data-tool="vban">VBAN network audio…</button><span class="hint">Send audio to and from another PC, or control its Voicemeeter.</span></div>
           <div class="tool-row"><button class="btn" type="button" data-tool="options">Voicemeeter options…</button><span class="hint">Voicemeeter's sample rate, buffers and other engine settings.</span></div>
-          <div class="tool-row"><button class="btn" type="button" data-tool="windevs">Windows volumes and rates…</button><span class="hint">Set Windows' default devices, volumes and sample rates, and keep them there.</span></div>
+          <div class="tool-row"><button class="btn" type="button" data-tool="windevs">Windows sound devices…</button><span class="hint">Set Windows' default devices, volumes and sample rates, and keep them there.</span></div>
         </div>
       </section>
       <section data-settings-category="tools" data-settings-keywords="check health crackle pops dropouts events history cut out spectrum frequency level history guided test obs tracks performance restart engine">

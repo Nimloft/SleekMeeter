@@ -1878,6 +1878,7 @@ body:not(.is-mini, .is-panel) .bar [data-tucked] { display: none !important; }
 }
 .new-app-head { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
 .new-app-head p { margin: 0; }
+.new-app > p { margin: 0 0 8px; }
 .new-app .app-av { width: 30px; height: 30px; flex: none; border-radius: 7px; display: grid; place-items: center; font-weight: 700; background: var(--key); }
 .new-app .app-av img { width: 26px; height: 26px; display: block; }
 .new-app .btn { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }

@@ -26,7 +26,7 @@ Everything Sleekmeeter does and where to find it. For a quick overview, see the 
   - [Devices that come back](#devices-that-come-back)
   - [If Voicemeeter crashes](#if-voicemeeter-crashes)
   - [Fix my audio](#fix-my-audio)
-  - [Windows volumes and sample rates](#windows-volumes-and-sample-rates)
+  - [Windows sound devices](#windows-sound-devices)
   - [Crackle doctor](#crackle-doctor)
   - [Driver check](#driver-check)
   - [Bluetooth headset warning](#bluetooth-headset-warning)
@@ -162,7 +162,7 @@ The header and **⋯** menu hold the tools you open rather than set:
 | **⋯ → Set up** | Setup guide, Setup templates, VBAN network audio |
 | **⋯ → Audio troubleshooting** | Crackle doctor, Driver check, Audio Event History, Level history (its on/off switch is at the top of its window), Spectrum analyzer, Restart audio engine |
 | **⋯ → Mixer layout** | Mixer views, Show or hide all device names, Focused mixer, Reset channel order, Keep the window in place (also in Settings → Mixer layout) |
-| **⋯ → Voicemeeter** | Show Voicemeeter's window, Voicemeeter options, Windows volumes and rates |
+| **⋯ → Voicemeeter** | Show Voicemeeter's window, Voicemeeter options, Windows sound devices |
 
 ### Themes
 
@@ -385,13 +385,13 @@ When Voicemeeter disappears without being closed, Sleekmeeter starts it again an
 
 ### Fix my audio
 
-Plug devices in, especially in a different order, and Windows may start playing sound straight to one of them instead of to Voicemeeter. Apps then skip the mixer and its channels go quiet. Sleekmeeter notices when Windows' sound output isn't one of Voicemeeter's inputs and shows a red **Fix my audio** button in the header and in **Check my setup**. One click switches Windows back to the Voicemeeter input it was using and restarts the audio engine. Turn on **Settings → Audio devices → Keep Windows sound on Voicemeeter** to have this happen by itself. Windows' device for calls is checked and switched too, so apps like Discord also go through the mixer. If you picked [default devices](#windows-volumes-and-sample-rates) for Sleekmeeter to set, both use those instead, and **Fix my audio** puts your mics back too.
+Plug devices in, especially in a different order, and Windows may start playing sound straight to one of them instead of to Voicemeeter. Apps then skip the mixer and its channels go quiet. Sleekmeeter notices when Windows' sound output isn't one of Voicemeeter's inputs and shows a red **Fix my audio** button in the header and in **Check my setup**. One click switches Windows back to the Voicemeeter input it was using and restarts the audio engine. Turn on **Settings → Audio devices → Keep Windows sound on Voicemeeter** to have this happen by itself. Windows' device for calls is checked and switched too, so apps like Discord also go through the mixer. If you picked [default devices](#windows-sound-devices) for Sleekmeeter to set, both use those instead, and **Fix my audio** puts your mics back too.
 
-### Windows volumes and sample rates
+### Windows sound devices
 
-Windows keeps its own volume and sample rate for every audio device, separate from Voicemeeter's, and Voicemeeter Potato alone adds 16 devices. **⋯ → Windows volumes and rates…** shows them all in one list and sets them together, instead of one **Properties** window at a time.
+Windows has its own default devices, and keeps its own volume and sample rate for every audio device, separate from Voicemeeter's, and Voicemeeter Potato alone adds 16 devices. **⋯ → Windows sound devices…** shows them all in one list and sets them together, instead of one **Properties** window at a time.
 
-**Default devices**, at the top, are the ones Windows uses when an app doesn't pick its own: the default output, the output for calls, the default mic and the mic for calls. The lists start with what Windows uses now.
+**Default devices**, at the top, are the ones Windows uses when an app doesn't pick its own: the default output, the output for calls, the default mic and the mic for calls. The lists start with what Windows uses now. After an update, Sleekmeeter asks once whether you want to check them, and changes nothing until you choose.
 
 - **Set now** makes Windows use the four you picked. Choose **Don't change** for one Sleekmeeter should leave alone.
 - **Keep them there** puts them back when Sleekmeeter starts, after sleep, and a few seconds after an update or another app changes one, while Voicemeeter is running. To change one yourself, change it in this window. If something keeps changing one back, Sleekmeeter stops after three tries in five minutes, so turn off other apps that switch devices, such as SoundSwitch.
@@ -409,7 +409,7 @@ Voicemeeter's own devices are ticked to start with. Your headphones, speakers an
 
 Crackles, pops and dropouts in Voicemeeter usually come from a handful of settings. **⋯ → Crackle doctor…** checks them on your PC and explains each one in plain words, with a button where there's a fix:
 
-- **Sample rates:** a device Windows runs at a different rate than Voicemeeter (44.1 kHz against 48 kHz, say), so Voicemeeter has to convert its sound on the fly. **Set sample rates…** opens [Windows volumes and rates](#windows-volumes-and-sample-rates) with those devices ticked.
+- **Sample rates:** a device Windows runs at a different rate than Voicemeeter (44.1 kHz against 48 kHz, say), so Voicemeeter has to convert its sound on the fly. **Set sample rates…** opens [Windows sound devices](#windows-sound-devices) with those devices ticked.
 - **Audio buffer:** Voicemeeter's buffer set very small. **Use 512 samples** (1024 for MME) sets a safer size (Voicemeeter restarts its audio for a moment).
 - **Power plan:** Windows' Power saver plan, which slows the processor down between bursts of work. **Open Power options** takes you there.
 - **Bluetooth:** outputs that play over Bluetooth, and a Bluetooth headset that's been dropped to call quality (see below).

@@ -133,6 +133,7 @@
     autoRestart: true, btWarn: true, btd700Gaming: false, keepWindowsOutput: false, overlayScreen: "",
     windowsDevices: { level: 100, rate: 48000, keepLevel: false, keepRate: false, skip: [], extra: [] },
     windowsDefaults: { keep: false },
+    windowsDefaultsAsked: !/[?&]askdevices\b/.test(location.search), // ?askdevices previews the card
     panelLayout: "rows", panelScale: 100, panelOpacity: 100, panelIcons: true, panelMute: true, panelMeters: true,
     panelRestore: false, panelDiscord: false,
     outputProfiles: [],

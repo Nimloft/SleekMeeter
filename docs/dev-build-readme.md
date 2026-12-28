@@ -13,13 +13,13 @@ published version when it becomes available.
 
 ## What to try
 
-This build is for 0.25.0-beta.3. The newest parts are **⋯ → Windows volumes and rates…** and
+This build is for 0.25.0-beta.3. The newest parts are **⋯ → Windows sound devices…** and
 **⋯ → Output balance…**:
 
 1. **Volume.** Turn on **Keep the volume there**, then lower a Voicemeeter device in Windows. It should
    go back within about 5 seconds.
 2. **Sample rate.** When you are not in a call, set 96 kHz, check you still have sound, then set 48 kHz.
-3. **Default devices.** Pick your four in **Windows volumes and rates…**, turn on **Keep them there**,
+3. **Default devices.** A card should ask once whether to check them. Pick your four in **Windows sound devices…**, turn on **Keep them there**,
    then change one in Windows' Sound settings. It should go back within a few seconds.
 4. **Output balance.** On Banana or Potato, open **⋯ → Output balance…**, pick your headphones and
    speakers and move the slider. **Restore centre** should bring both volumes back. Then try the

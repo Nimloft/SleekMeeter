@@ -176,6 +176,7 @@ fn sanitize(v: &mut Value) {
             "vstQuarantine",
             "windowsDevices",
             "windowsDefaults",
+            "windowsDefaultsAsked",
             "migrationEpoch",
             "discordToken",
             "autoLevelOwn",

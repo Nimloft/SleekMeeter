@@ -1,6 +1,6 @@
 //! Windows' default devices: the output, the output for calls, the mic and the mic for calls.
 //! Driver and Voicemeeter updates, and some apps, change them. This sets the ones picked in
-//! ⋯ → Windows volumes and rates, and when asked keeps them that way.
+//! ⋯ → Windows sound devices…, and when asked keeps them that way.
 //!
 //! Only while Voicemeeter runs: without it, a default on one of its devices is silence.
 
