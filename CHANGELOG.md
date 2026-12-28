@@ -3,39 +3,28 @@
 ## 0.25.0-beta.4
 Fixes from a full review of 0.25.0-beta.3, and Stream Deck plugin 0.25.0.3.
 
-If your Windows user name or Sleekmeeter's folder has a letter such as é, ü or 日 in it, install this version by hand from the downloads page once. The update button in earlier versions can't replace the app there; from this version on it can.
-
-**Muting and going away**
+- **Updating from a folder with accents:** if your Windows user name or Sleekmeeter's folder has a letter such as é, ü or 日 in it, install this version by hand from the downloads page once. The update button in earlier versions can't replace the app there. From this version on, it can.
 - Fixed: right-click **Mute → Mute everywhere** muted only one output when the input's **Mute button destination** was set to one, and could even unmute it there. It now always mutes everywhere.
-- **Be right back** now continues when Sleekmeeter closes or restarts while you're away, so **Back live** still restores your mix.
-- Fixed: ending **Be right back** while Voicemeeter was closed lost the mix it had to restore.
-
-**OBS and streaming**
-- Fixed: when the link to OBS dropped for a moment during a stream, Sleekmeeter treated the stream as over: Music off stream and automatic rules switched back, webhooks said you had stopped, and the after-stream report ended early. It now waits a minute for the link to come back. Ending the stream, or closing OBS, still counts straight away.
-- Fixed: a shortcut, macro or Stream Deck key for the recorder didn't say so when recording couldn't start.
-
-**Scenes and rules**
-- Fixed: a scene that failed to load still counted as the current one, so **Next scene** and webhooks went on from the wrong scene.
+- **Be right back** now keeps going when Sleekmeeter closes or restarts while you're away, so **Back live** still puts your mix back.
+- Fixed: ending **Be right back** while Voicemeeter was closed lost the mix it had to put back.
+- Fixed: when the link to OBS dropped for a moment during a stream, Sleekmeeter treated the stream as over. Music off stream and automatic rules switched back, webhooks said you had stopped, and the after-stream report ended early. Sleekmeeter now waits a minute for the link to come back. Ending the stream or closing OBS still counts straight away.
+- Fixed: a shortcut, macro or Stream Deck key for the recorder didn't tell you when recording couldn't start.
+- Fixed: a scene that failed to load still counted as the current one, so **Next scene** and webhooks carried on from the wrong scene.
 - Fixed: deleting an automatic rule while it was active left its theme on.
-
-**Windows and devices**
-- Fixed: **Fix my audio** and **Keep Windows sound on Voicemeeter** gave up when Windows refused one of the devices, and could skip restarting the audio engine. The rest is now still fixed, and the engine still restarts.
-- **Fix my audio** no longer moves Windows' sound to Voicemeeter while Voicemeeter isn't running.
-- Fixed: when two devices came back at once, such as a headset and its mic, only the last one was looked at, so an output profile set to **Auto** could be missed.
+- Fixed: **Fix my audio** and **Keep Windows sound on Voicemeeter** gave up when Windows refused one of the devices, and could skip restarting the audio engine. The other devices are now still fixed, and the engine still restarts. If nothing could be done, **Fix my audio** now says so instead of **Done**.
+- **Fix my audio** no longer moves Windows' sound to Voicemeeter while Voicemeeter isn't running. It says **Not connected** instead.
+- Fixed: when two devices came back at once, such as a headset and its mic, only the last one was checked, so an output profile set to **Auto** could be missed.
 - Fixed: in **Windows sound devices…**, **Keep the volume there** and **Keep the sample rate there** switched on even when Windows had refused the change.
-
-**Backups and moving to another PC**
-- Restoring a backup now keeps this PC's YouTube key, webhooks, Discord sign-in and MQTT password. Before, you had to enter them again. They still never go into the file.
-- **Import complete setup…** now keeps this PC's passwords and sign-ins too, and the Windows devices and volumes you had Sleekmeeter keep. Fixed: it also forgot which outputs an input was muted on, and that Music off stream was on, so neither could be put back.
-
-**The rest**
-- Fixed: a VBAN command for a PC you had renamed or removed was sent to the first PC in the list instead. It now follows the new name, and asks you to choose a PC when its own is gone.
-- Fixed: MQTT showed **Connected** before the server had accepted everything, and tried again without a pause when it refused.
+- **Backups:** restoring a backup now keeps this PC's YouTube key, webhooks, Discord sign-in and MQTT password, so you no longer have to enter them again. They still never go into the file.
+- **Import complete setup…** now keeps this PC's passwords and sign-ins too, along with the Windows devices and volumes you had Sleekmeeter keep. Fixed: it also forgot which outputs an input was muted on, and that Music off stream was on, so neither could be put back.
+- Fixed: a VBAN command for a PC you had renamed or removed was sent to the first PC in the list instead. It now follows the new name. When its PC is gone, it asks you to choose one.
+- Fixed: MQTT showed **Connected** before the server had accepted everything, and when the server refused, it tried again straight away. It now waits before trying again.
 - Fixed: adding a new version of a sound with the same name and file size kept playing the old one.
+- The webhook message when your PC wakes up now just says **PC woke up**.
 
 **Stream Deck (plugin 0.25.0.3)**
 - Install the new plugin from **Settings → Controls & remote → Stream Deck**. Your keys and dials stay as they are.
-- Fixed: **Mute mic** set to **Hold to talk** could leave the mic open, or open it when you let go, if a press got lost or you switched page while holding the key. Letting go now always mutes, and tries again until it works.
+- Fixed: **Mute mic** set to **Hold to talk** could leave the mic open, or open it when you let go, if a press got lost or you switched page while holding the key. Letting go now always mutes, and it keeps trying until the mic is muted.
 - Fixed: pressing the **Game / Chat** dial to centre it straight after turning it could leave it slightly off centre.
 
 ## 0.25.0-beta.3
