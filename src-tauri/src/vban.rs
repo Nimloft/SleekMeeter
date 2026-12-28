@@ -150,19 +150,28 @@ pub fn run_saved(s: &Value, name: &str) -> Result<(), String> {
         .as_array()
         .and_then(|l| l.iter().find(|c| c["name"] == name))
         .ok_or_else(|| format!("No VBAN command called {name}"))?;
-    let remote_name = cmd["remote"].as_str().unwrap_or("");
-    let remotes = v["remotes"].as_array().cloned().unwrap_or_default();
-    let remote = remotes
-        .iter()
-        .find(|r| r["name"] == remote_name)
-        .or(remotes.first())
-        .ok_or("Add the other PC under VBAN → Control another PC first")?;
+    let remote = remote_of(v, cmd)?;
     send_text(
         remote["ip"].as_str().unwrap_or(""),
         remote["port"].as_u64().unwrap_or(6980) as u16,
         remote["stream"].as_str().unwrap_or("Command1"),
         cmd["text"].as_str().unwrap_or(""),
     )
+}
+
+/// The PC a saved command goes to.
+fn remote_of<'a>(v: &'a Value, cmd: &Value) -> Result<&'a Value, String> {
+    let remotes = v["remotes"].as_array().map(Vec::as_slice).unwrap_or_default();
+    let first = remotes.first().ok_or("Add the other PC under VBAN → Control another PC first")?;
+    let name = cmd["remote"].as_str().unwrap_or("");
+    let own = remotes.iter().find(|r| r["name"] == name);
+    // The window writes null for a command whose PC was removed. A name nobody has comes from
+    // before renames were followed: with one PC there's no doubt which it is.
+    let gone = cmd.get("remote").is_some_and(Value::is_null);
+    let sure = !gone && (name.is_empty() || remotes.len() == 1);
+    own.filter(|_| !gone)
+        .or(sure.then_some(first))
+        .ok_or_else(|| "Choose which PC to send it to.".to_string())
 }
 
 #[cfg(test)]
@@ -200,5 +209,16 @@ mod tests {
         let s = json!({ "vban": { "remotes": [], "commands": [{ "name": "Mute", "text": "x" }] } });
         assert!(run_saved(&s, "Mute").unwrap_err().contains("Add the other PC"));
         assert!(run_saved(&s, "Nope").is_err());
+    }
+
+    #[test]
+    fn a_command_never_goes_to_another_pc_than_its_own() {
+        let v = json!({ "remotes": [{ "name": "Stream PC", "ip": "10.0.0.2" }, { "name": "Den", "ip": "10.0.0.3" }] });
+        assert_eq!(remote_of(&v, &json!({ "remote": "Den" })).unwrap()["ip"], "10.0.0.3");
+        assert_eq!(remote_of(&v, &json!({ "remote": "" })).unwrap()["ip"], "10.0.0.2", "none chosen: the first");
+        assert!(remote_of(&v, &json!({ "remote": "Bedroom" })).is_err(), "removed since");
+        let one = json!({ "remotes": [{ "name": "Stream PC", "ip": "10.0.0.2" }] });
+        assert_eq!(remote_of(&one, &json!({ "remote": "PC 1" })).unwrap()["ip"], "10.0.0.2", "renamed in an older version");
+        assert!(remote_of(&one, &json!({ "remote": null })).is_err(), "its PC was removed");
     }
 }

@@ -3867,4 +3867,6 @@ SleekI18n.add("ja", "日本語", {
   "Updates and some apps change your default output and mic.": "更新や一部のアプリによって、既定の出力とマイクが変わることがあります。",
   "Check them once, and Sleekmeeter can put them back.": "一度確認しておけば、Sleekmeeter が元に戻せます。",
   "Check my devices": "デバイスを確認",
+  "Choose which PC to send it to.": "送信先のPCを選んでください。",
+  "Voicemeeter didn't restart its audio engine": "Voicemeeter がオーディオエンジンを再起動しませんでした",
 });

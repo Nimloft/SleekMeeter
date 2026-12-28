@@ -893,9 +893,100 @@ pub fn scene_devices(api: &crate::vm::Api, levels: &Map<String, Value>) {
     }
 }
 
+/// Take the passwords and sign-ins out of settings that go into a backup.
+pub fn strip_secrets(value: &mut Value) {
+    if value["obs"].is_object() {
+        value["obs"]["password"] = json!("");
+    }
+    if value["remote"].is_object() {
+        value["remote"]["key"] = json!("");
+        if value["remote"]["guest"].is_object() {
+            value["remote"]["guest"]["key"] = json!("");
+        }
+    }
+    // Secrets for other services stay on this PC.
+    if let Value::Object(m) = value {
+        m.remove("discordToken");
+        m.remove("autoLevelOwn");
+        m.remove("brbLive");
+    }
+    if value["discord"].is_object() {
+        value["discord"]["clientSecret"] = json!("");
+    }
+    if value["youtube"].is_object() {
+        value["youtube"]["key"] = json!("");
+    }
+    if value["hooks"]["mqtt"].is_object() {
+        value["hooks"]["mqtt"]["password"] = json!("");
+    }
+    if value["hooks"].is_object() {
+        value["hooks"]["webhooks"] = json!([]);
+    }
+}
+
+/// Backups don't carry passwords and sign-ins: a restored one keeps those this PC has.
+pub fn keep_secrets(value: &mut Value, cur: &Value) {
+    let mine = cur["obs"]["password"].as_str().unwrap_or("").to_string();
+    if !mine.is_empty() && value["obs"]["password"].as_str().unwrap_or("").is_empty() {
+        value["obs"]["password"] = json!(mine);
+    }
+    let key = cur["remote"]["key"].as_str().unwrap_or("").to_string();
+    if !key.is_empty() && value["remote"].is_object() {
+        value["remote"]["key"] = json!(key);
+    }
+    let guest = cur["remote"]["guest"]["key"].as_str().unwrap_or("").to_string();
+    if value["remote"]["guest"].is_object() {
+        // Without one of its own the guest address stays off.
+        value["remote"]["guest"]["on"] =
+            json!(value["remote"]["guest"]["on"] == true && !guest.is_empty());
+        value["remote"]["guest"]["key"] = json!(guest);
+    }
+    if value["youtube"].is_object() {
+        value["youtube"]["key"] = cur["youtube"]["key"].clone();
+    }
+    if value["hooks"].is_object() {
+        value["hooks"]["webhooks"] = cur["hooks"]["webhooks"].clone();
+    }
+    // These two belong to one Discord app and one MQTT server: another one doesn't get them.
+    if value["discord"].is_object() && value["discord"]["clientId"] == cur["discord"]["clientId"] {
+        value["discord"]["clientSecret"] = cur["discord"]["clientSecret"].clone();
+    }
+    let (new, old) = (&value["hooks"]["mqtt"], &cur["hooks"]["mqtt"]);
+    if new.is_object() && ["host", "port", "user"].iter().all(|k| new[k] == old[k]) {
+        let password = old["password"].clone();
+        value["hooks"]["mqtt"]["password"] = password;
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_restored_backup_keeps_this_pcs_passwords_and_sign_ins() {
+        let mine = json!({
+            "obs": { "on": true, "password": "a" },
+            "remote": { "on": true, "key": "b", "guest": { "on": true, "key": "c" } },
+            "discord": { "on": true, "clientId": "1", "clientSecret": "d" },
+            "youtube": { "on": true, "key": "e" },
+            "hooks": { "on": true, "webhooks": [{ "url": "https://example.com/x" }],
+                       "mqtt": { "on": true, "host": "10.0.0.5", "user": "u", "password": "f" } },
+        });
+        let mut backup = mine.clone();
+        strip_secrets(&mut backup);
+        let text = backup.to_string();
+        assert!(!text.contains("example.com") && !text.contains(r#""password":"f""#));
+        keep_secrets(&mut backup, &mine);
+        assert_eq!(backup, mine);
+        // Another broker or Discord app in the backup doesn't get this PC's password for the old one.
+        let mut other = mine.clone();
+        other["hooks"]["mqtt"]["host"] = json!("evil.example");
+        other["discord"]["clientId"] = json!("2");
+        strip_secrets(&mut other);
+        keep_secrets(&mut other, &mine);
+        assert_eq!(other["hooks"]["mqtt"]["password"], "");
+        assert_eq!(other["discord"]["clientSecret"], "");
+    }
 
     const XML: &str = "<A>\n\t<InputDev index='1' type='4' name=\"Mic (Shure &amp; Co)\" />\n\t<InputDev index='2' name=\"-\" />\n\t<OutputDev index='1' type='4' name=\"Speakers (X)\" pOut1='0' />\n<VBANStreamIn index='1' status='1' name='S' ip='192.168.1.5' port='6980' pw='abc' /></A>";
 

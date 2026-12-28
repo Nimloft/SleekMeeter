@@ -732,16 +732,25 @@ pub fn load_scene(app: &AppHandle, xml: PathBuf, done: Option<Value>) -> Result<
         .map(|n| n.to_string_lossy().into_owned())
         .unwrap_or_default();
     let before = crate::sceneundo::Before::new(app, &name, &last_scene());
-    *LAST_SCENE.locked() = name.clone();
-    load(app, xml, done, Some(before))?;
+    remember(&LAST_SCENE, &name, || load(app, xml, done, Some(before)))?;
     crate::views::for_scene(app, &name);
     Ok(())
 }
 
 /// Load a setup kept by sceneundo.rs. `last` is the scene that counts as loaded again.
 pub fn load_kept(app: &AppHandle, xml: PathBuf, last: &str) -> Result<(), String> {
-    *LAST_SCENE.locked() = last.to_string();
-    load(app, xml, None, None)
+    remember(&LAST_SCENE, last, || load(app, xml, None, None))
+}
+
+/// Load a scene; once it has loaded it counts as the one loaded last.
+fn remember(
+    last: &Mutex<String>,
+    name: &str,
+    load: impl FnOnce() -> Result<(), String>,
+) -> Result<(), String> {
+    load()?;
+    *last.locked() = name.to_string();
+    Ok(())
 }
 
 /// A copy of the setup from before a scene: for Undo (`before`), and now and then as a backup.
@@ -909,6 +918,7 @@ fn load(
         std::thread::sleep(Duration::from_millis(ms + 60));
         if let Err(e) = api.set_string("Command.Load", &xml.to_string_lossy()) {
             log_error!("Loading scene file failed: {e}");
+            forget_scene(&xml.file_stem().unwrap_or_default().to_string_lossy());
             arriving.failed(&e);
             return;
         }
@@ -943,9 +953,20 @@ fn load(
 
 #[cfg(test)]
 mod arriving_tests {
-    use super::{scene_settled, Arriving};
+    use super::{remember, scene_settled, Arriving};
+    use crate::LockExt;
     use std::sync::atomic::AtomicBool;
+    use std::sync::Mutex;
     use std::time::{Duration, Instant};
+
+    #[test]
+    fn a_scene_that_didnt_load_isnt_the_last_one() {
+        let last = Mutex::new("Gaming".to_string());
+        assert!(remember(&last, "Streaming", || Err("Voicemeeter isn't running".into())).is_err());
+        assert_eq!(*last.locked(), "Gaming");
+        assert!(remember(&last, "Streaming", || Ok(())).is_ok());
+        assert_eq!(*last.locked(), "Streaming");
+    }
 
     #[test]
     fn a_macro_waits_until_the_scene_is_in() {

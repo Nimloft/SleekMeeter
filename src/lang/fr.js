@@ -3869,4 +3869,6 @@ SleekI18n.add("fr", "Français", {
   "Updates and some apps change your default output and mic.": "Les mises à jour et certaines applis changent votre sortie et votre micro par défaut.",
   "Check them once, and Sleekmeeter can put them back.": "Vérifiez-les une fois, et Sleekmeeter pourra les remettre.",
   "Check my devices": "Vérifier mes périphériques",
+  "Choose which PC to send it to.": "Choisissez à quel PC l’envoyer.",
+  "Voicemeeter didn't restart its audio engine": "Voicemeeter n'a pas redémarré son moteur audio",
 });

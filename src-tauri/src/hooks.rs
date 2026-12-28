@@ -95,11 +95,11 @@ fn mic_index(s: &Value) -> usize {
 fn observe(app: &AppHandle, scene: &str) -> Seen {
     let mic = mic_index(&app.state::<Settings>().0.locked());
     let snap = app.state::<Vm>().last.locked().clone();
-    let obs = crate::obs::status();
+    let (live, recording) = crate::obs::steady();
     let d = crate::discord::status();
     Seen {
-        live: obs["live"] == true,
-        recording: obs["recording"] == true,
+        live,
+        recording,
         mic_muted: (snap["connected"] == true)
             .then(|| snap["strips"][mic]["mute"].as_bool())
             .flatten(),
@@ -160,7 +160,7 @@ fn words(event: &str, data: &Value) -> String {
         "brb-on" => "☕ Be right back".into(),
         "brb-off" => "▶ Back live".into(),
         "scene" => format!("🎚 Scene: {}", data["name"].as_str().unwrap_or("")),
-        "resume" => "💤 PC woke up; audio engine restarted".into(),
+        "resume" => "💤 PC woke up".into(),
         "discord-voice" => match data["channel"].as_str() {
             Some(c) if !c.is_empty() => format!("🎧 Joined Discord voice: {c}"),
             _ => "🎧 Left Discord voice".into(),
@@ -524,6 +524,12 @@ fn command(app: &AppHandle, topic: &str, payload: &str) -> Result<(), String> {
     }
 }
 
+/// The scene these events say is loaded now.
+fn scene_in(events: &[(String, Value)]) -> Option<String> {
+    let (_, data) = events.iter().rfind(|(e, _)| e == "scene")?;
+    Some(data["name"].as_str().unwrap_or("").into())
+}
+
 pub fn spawn(app: AppHandle) {
     let (tx, rx): (Sender<Msg>, Receiver<Msg>) = channel();
     let _ = TX.set(Mutex::new(tx));
@@ -555,11 +561,17 @@ pub fn spawn(app: AppHandle) {
                 match Mqtt::open(&cfg) {
                     Ok(mut m) => {
                         log_info!("MQTT: connected to {}:{}", cfg.host, cfg.port);
-                        set_status(true, &format!("Connected to {}", cfg.host));
-                        let ok = (!cfg.discovery || m.discovery().is_ok())
-                            && seen.as_ref().map(|x| m.state(x).is_ok()).unwrap_or(true);
-                        if ok {
-                            mqtt = Some(m);
+                        let told = if cfg.discovery { m.discovery() } else { Ok(()) }
+                            .and_then(|_| seen.as_ref().map_or(Ok(()), |x| m.state(x)));
+                        match told {
+                            Ok(()) => {
+                                set_status(true, &format!("Connected to {}", cfg.host));
+                                mqtt = Some(m);
+                            }
+                            Err(e) => {
+                                set_status(false, &e);
+                                retry_at = Instant::now() + Duration::from_secs(15);
+                            }
                         }
                     }
                     Err(e) => {
@@ -585,12 +597,12 @@ pub fn spawn(app: AppHandle) {
             let mut events: Vec<(String, Value)> = Vec::new();
             match rx.recv_timeout(Duration::from_millis(if mqtt.is_some() { 60 } else { 250 })) {
                 Ok(m) => {
-                    if m.event == "scene" {
-                        scene = m.data["name"].as_str().unwrap_or("").into();
-                    }
                     events.push((m.event, m.data));
                     while let Ok(m) = rx.try_recv() {
                         events.push((m.event, m.data));
+                    }
+                    if let Some(name) = scene_in(&events) {
+                        scene = name;
                     }
                 }
                 Err(std::sync::mpsc::RecvTimeoutError::Disconnected) => return,
@@ -665,6 +677,14 @@ pub fn spawn(app: AppHandle) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_last_of_several_scenes_is_the_one_loaded() {
+        let e = |event: &str, name: &str| (event.to_string(), json!({ "name": name }));
+        assert_eq!(scene_in(&[e("scene", "A"), e("scene", "B")]).as_deref(), Some("B"));
+        assert_eq!(scene_in(&[e("resume", ""), e("scene", "C")]).as_deref(), Some("C"));
+        assert_eq!(scene_in(&[e("resume", "")]), None);
+    }
 
     #[test]
     fn packets_round_trip() {

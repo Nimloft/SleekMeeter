@@ -910,7 +910,8 @@ function openMuteMenu(ch, btn, e) {
   const head = Object.assign(document.createElement("div"), { className: "menu-head", textContent: displayName(ch) });
   muteMenu.appendChild(head);
   const full = !!ch.data.mute;
-  item("Mute everywhere", full, () => btn.click());
+  // Not a click on Mute: that can be set to one output only (scopedMute).
+  item("Mute everywhere", full, () => (isPicked(ch) ? togglePicked("Mute", !full) : setToggles([[ch, "Mute", !full]])));
   muteMenu.appendChild(Object.assign(document.createElement("hr"), {}));
   const list = partMuted(ch);
   let any = false;

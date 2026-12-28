@@ -1119,6 +1119,7 @@ fn settings_set(app: AppHandle, value: Value) -> Result<Value, String> {
         "ruleDays",
         "deviceEqLive",
         "autoLevelOwn",
+        "brbLive",
     ] {
         value[k] = current[k].clone();
     }
@@ -3679,32 +3680,7 @@ async fn settings_export(app: AppHandle) -> Result<Option<Value>, String> {
             m.remove(k);
         }
     }
-    if value["obs"].is_object() {
-        value["obs"]["password"] = json!("");
-    }
-    if value["remote"].is_object() {
-        value["remote"]["key"] = json!("");
-        if value["remote"]["guest"].is_object() {
-            value["remote"]["guest"]["key"] = json!("");
-        }
-    }
-    // Secrets for other services stay on this PC.
-    if let Value::Object(m) = &mut value {
-        m.remove("discordToken");
-        m.remove("autoLevelOwn");
-    }
-    if value["discord"].is_object() {
-        value["discord"]["clientSecret"] = json!("");
-    }
-    if value["youtube"].is_object() {
-        value["youtube"]["key"] = json!("");
-    }
-    if value["hooks"]["mqtt"].is_object() {
-        value["hooks"]["mqtt"]["password"] = json!("");
-    }
-    if value["hooks"].is_object() {
-        value["hooks"]["webhooks"] = json!([]);
-    }
+    share::strip_secrets(&mut value);
     let made = tauri::async_runtime::spawn_blocking({
         let path = path.clone();
         move || share::write_backup(&path, value)
@@ -3823,22 +3799,7 @@ async fn settings_import(app: AppHandle) -> Result<Option<String>, String> {
         if let Some(epoch) = cur.get("migrationEpoch") {
             value["migrationEpoch"] = epoch.clone();
         }
-        // Backups don't carry the OBS password: keep the one this PC has.
-        let mine = cur["obs"]["password"].as_str().unwrap_or("").to_string();
-        if !mine.is_empty() && value["obs"]["password"].as_str().unwrap_or("").is_empty() {
-            value["obs"]["password"] = json!(mine);
-        }
-        let key = cur["remote"]["key"].as_str().unwrap_or("").to_string();
-        if !key.is_empty() && value["remote"].is_object() {
-            value["remote"]["key"] = json!(key);
-        }
-        let guest = cur["remote"]["guest"]["key"].as_str().unwrap_or("").to_string();
-        if value["remote"]["guest"].is_object() {
-            // Without one of its own the guest address stays off.
-            value["remote"]["guest"]["on"] =
-                json!(value["remote"]["guest"]["on"] == true && !guest.is_empty());
-            value["remote"]["guest"]["key"] = json!(guest);
-        }
+        share::keep_secrets(&mut value, &cur);
     }
     share::restore_files(&files)?;
     settings_set(app.clone(), value)?;
@@ -3957,9 +3918,14 @@ fn enter_rule(app: &AppHandle, r: &Rule, saved_outputs: &mut Option<Option<Strin
     if !r.view.is_empty() {
         views::rule_began(app, &r.view);
     }
-    *AUTO_THEME.locked() = r.theme.clone();
-    let _ = app.emit("theme-auto", json!({ "theme": r.theme }));
+    rule_theme(app, &r.theme);
     micfx::set_rule_gpu_off(if r.mic_cpu { &r.label } else { "" });
+}
+
+/// The theme a rule wants, or "" for your own.
+fn rule_theme(app: &AppHandle, theme: &str) {
+    *AUTO_THEME.locked() = theme.to_string();
+    let _ = app.emit("theme-auto", json!({ "theme": theme }));
 }
 
 /// A rule's macro, as it starts or ends.
@@ -3985,8 +3951,7 @@ fn leave_rules(
         let _ = outputs::switch_with_osd(app, &name, &format!("{because} closed"));
     }
     views::rules_ended(app);
-    AUTO_THEME.locked().clear();
-    let _ = app.emit("theme-auto", json!({ "theme": "" }));
+    rule_theme(app, "");
     micfx::set_rule_gpu_off("");
 }
 
@@ -4007,7 +3972,7 @@ fn add_triggers(
     } else {
         Vec::new()
     };
-    let obs = obs::status();
+    let (live, recording) = obs::steady();
     let _ = app;
     let apps = running.clone();
     let world = triggers::World {
@@ -4017,8 +3982,8 @@ fn add_triggers(
         discord: discord::status()["channel"]
             .as_str()
             .is_some_and(|c| !c.is_empty()),
-        live: obs["live"] == true,
-        recording: obs["recording"] == true,
+        live,
+        recording,
     };
     for r in rules {
         let key = triggers::key(r);
@@ -4089,6 +4054,7 @@ fn spawn_scene_rules(app: AppHandle) {
                 if !active.is_empty() {
                     active.clear();
                     views::rules_ended(&app);
+                    rule_theme(&app, "");
                 }
                 saved_outputs = None;
                 known.clear();
@@ -4114,6 +4080,7 @@ fn spawn_scene_rules(app: AppHandle) {
             active.retain(|a| known.contains(a));
             if was_active && active.is_empty() {
                 views::rules_ended(&app);
+                rule_theme(&app, "");
                 saved_outputs = None;
             }
             let rule_for = |a: &str| rules.iter().find(|r| r.app == a).cloned();
@@ -4748,7 +4715,7 @@ fn main() {
             duck_targets: Mutex::new(Vec::new()),
             rec: Mutex::new(recorder::RecState::default()),
             holds: Mutex::new(hold::Holds::default()),
-            brb: Mutex::new(brb::Brb::default()),
+            brb: Mutex::new(brb::Brb::resume(&settings["brbLive"])),
         })
         .manage(Settings(Mutex::new(settings.clone())))
         .manage(WhatsNew(Mutex::new(pending_notes)))

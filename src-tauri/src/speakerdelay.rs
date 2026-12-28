@@ -222,7 +222,7 @@ pub fn measure(app: &AppHandle, api: &Api, snap: &Value, mic: &str) -> Result<Ve
     if output {
         return Err("Pick one of Voicemeeter's inputs.".into());
     }
-    if crate::obs::status()["live"] == true {
+    if crate::obs::steady().0 {
         return Err("You're live: the test sounds would be on your stream".into());
     }
     if WANT.swap(true, Ordering::SeqCst) {

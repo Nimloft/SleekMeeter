@@ -439,8 +439,10 @@ async function loadWinDevs() {
   keepNames("windevs", [...winDevs.map((d) => d.name), ...WDEF_KEYS.map((k) => settings.windowsDefaults?.[k]?.name)].filter(Boolean));
   return res;
 }
+// Returns whether Windows took it (single devices can still have refused).
 async function applyWinDevs(what) {
-  if (winDevBusy) return;
+  if (winDevBusy) return false;
+  let ok = false;
   const status = $("#winDevStatus");
   winDevBusy = true;
   winDevFailed = new Map();
@@ -452,6 +454,7 @@ async function applyWinDevs(what) {
     winDevFailed = new Map(res.failed.map((f) => [f.name, f.why]));
     Object.assign(WD(), what);
     saveSettings();
+    ok = true;
     const own = winDevFailed.get("Voicemeeter");
     status.textContent = own ? "Voicemeeter didn't change its own sample rate. Set it in Voicemeeter options."
       : res.failed.length ? `${res.failed.length} of ${picked.length} devices couldn't be changed. The list says why.`
@@ -460,6 +463,7 @@ async function applyWinDevs(what) {
   } catch (e) { status.textContent = ""; fail(e); }
   winDevBusy = false;
   paintWinDevs();
+  return ok;
 }
 const winDevLevelNow = () => { const v = winDevLevel.value === "" ? 100 : Math.max(0, Math.min(100, Math.round(+winDevLevel.value || 0))); winDevLevel.value = v; return v; };
 $("#winDevSetLevel").addEventListener("click", () => applyWinDevs({ level: winDevLevelNow() }));
@@ -469,11 +473,11 @@ winDevRate.addEventListener("change", paintWinDevs);
 // Turning "keep" on sets the devices first, so what's kept is what the window shows.
 for (const [id, key, what] of [["#winDevKeepLevel", "keepLevel", () => ({ level: winDevLevelNow() })], ["#winDevKeepRate", "keepRate", () => ({ rate: +winDevRate.value })]]) {
   $(id).addEventListener("change", async (e) => {
-    const on = e.target.checked;
+    let on = e.target.checked;
     if (on) for (const d of winDevs) winDevTick(d, winDevPicked.has(d.id)); // ticks the crackle doctor made count now
-    if (on && winDevs.some((d) => winDevPicked.has(d.id))) await applyWinDevs(what());
+    if (on && winDevs.some((d) => winDevPicked.has(d.id))) on = await applyWinDevs(what());
     else if (on) Object.assign(WD(), what());
-    WD()[key] = on;
+    e.target.checked = WD()[key] = on;
     saveSettings();
   });
 }

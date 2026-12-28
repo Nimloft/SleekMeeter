@@ -344,12 +344,24 @@ function renderVbanRemote() {
     const field = (key, label, extra = {}) => {
       const el = xEl("input", Object.assign({ type: "text", value: r[key] ?? "", spellcheck: false, autocomplete: "off", placeholder: label }, extra));
       el.setAttribute("aria-label", label);
-      el.addEventListener("change", () => { r[key] = el.type === "number" ? +el.value : el.value.trim(); saveSettings(); if (key === "name") renderVbanRemote(); });
+      el.addEventListener("change", () => {
+        const was = r[key];
+        r[key] = el.type === "number" ? +el.value : el.value.trim();
+        // Its commands go along with a new name.
+        if (key === "name") for (const c of v.commands) if (c.remote === was) c.remote = r.name;
+        saveSettings();
+        if (key === "name") renderVbanRemote();
+      });
       return el;
     };
     box.appendChild(xEl("div", { className: "rule vban-remote" }, field("name", "Name, like Stream PC"), field("ip", "Address"),
       field("port", "Port", { type: "number", min: 1024, max: 65535 }), field("stream", "Text stream"),
-      xDelBtn("Remove PC", () => { v.remotes.splice(idx, 1); saveSettings(); renderVbanRemote(); })));
+      xDelBtn("Remove PC", () => {
+        v.remotes.splice(idx, 1);
+        // Never to another PC by itself: they wait until you choose one.
+        for (const c of v.commands) if (c.remote === r.name) c.remote = null;
+        saveSettings(); renderVbanRemote();
+      })));
   });
   const cmds = $("#vbanCommands");
   cmds.textContent = "";
@@ -360,15 +372,18 @@ function renderVbanRemote() {
     const pc = xEl("select");
     pc.setAttribute("aria-label", "Send to");
     for (const r of v.remotes) pc.appendChild(new Option(r.name || r.ip || "PC", r.name || ""));
-    pc.value = c.remote || (v.remotes[0]?.name || "");
+    // The same as vban.rs (remote_of).
+    const own = c.remote === null ? null : v.remotes.find((r) => r.name === c.remote) || (!c.remote || v.remotes.length === 1 ? v.remotes[0] : null);
+    pc.value = own ? own.name || "" : "";
+    if (!own) pc.selectedIndex = -1;
     pc.addEventListener("change", () => { c.remote = pc.value; saveSettings(); });
     const text = xEl("input", { type: "text", value: c.text || "", placeholder: "Strip[0].Mute = 1;", spellcheck: false });
     text.setAttribute("aria-label", "Voicemeeter command");
     text.addEventListener("change", () => { c.text = text.value; saveSettings(); });
     const send = xEl("button", { type: "button", className: "btn", textContent: "Send" });
     send.addEventListener("click", async () => {
-      const r = v.remotes.find((x) => x.name === pc.value) || v.remotes[0];
-      if (!r) { $("#vbanSendResult").textContent = "Add the other PC first."; return; }
+      const r = v.remotes[pc.selectedIndex];
+      if (!r) { $("#vbanSendResult").textContent = v.remotes.length ? "Choose which PC to send it to." : "Add the other PC first."; return; }
       try { await engine.vbanSendText(r.ip || "", +r.port || 6980, r.stream || "Command1", text.value); $("#vbanSendResult").textContent = `Sent to ${r.name || r.ip}.`; }
       catch (e) { $("#vbanSendResult").textContent = String(e); }
     });

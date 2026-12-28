@@ -291,7 +291,7 @@ const AUDIO: &str =
     "Sound files (*.wav, *.mp3, *.ogg, *.flac)\0*.wav;*.mp3;*.ogg;*.flac\0All files\0*.*\0\0";
 
 /// Copy `src` into `dir` (created if needed) and return the copy's path. A file with the same
-/// name and size already there is reused, so adding the same sound twice doesn't pile up copies.
+/// name and contents already there is reused, so adding the same sound twice doesn't pile up copies.
 fn copy_into(src: &std::path::Path, dir: &std::path::Path) -> Option<String> {
     std::fs::create_dir_all(dir).ok()?;
     if src.parent() == Some(dir) {
@@ -311,7 +311,7 @@ fn copy_into(src: &std::path::Path, dir: &std::path::Path) -> Option<String> {
         };
         let dest = dir.join(name);
         match std::fs::metadata(&dest) {
-            Ok(m) if m.len() == size => return Some(dest.to_string_lossy().into_owned()),
+            Ok(m) if m.len() == size && std::fs::read(&dest).ok()? == std::fs::read(src).ok()? => return Some(dest.to_string_lossy().into_owned()),
             Ok(_) => continue,
             Err(_) => {
                 std::fs::copy(src, &dest).ok()?;
@@ -349,4 +349,26 @@ pub fn import_pack(folder: &str) -> Option<(String, usize)> {
         }
     }
     (count > 0).then(|| (dir.to_string_lossy().into_owned(), count))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::copy_into;
+
+    #[test]
+    fn a_changed_sound_of_the_same_size_is_added_not_the_old_one() {
+        let root = std::env::temp_dir().join(format!("sleekmeeter-copy-{}", std::process::id()));
+        let (from, to) = (root.join("from"), root.join("sounds"));
+        std::fs::create_dir_all(&from).unwrap();
+        let horn = from.join("horn.wav");
+        std::fs::write(&horn, b"first take").unwrap();
+        let first = copy_into(&horn, &to).unwrap();
+        assert_eq!(copy_into(&horn, &to).unwrap(), first, "the same sound isn't copied twice");
+        std::fs::write(&horn, b"other take").unwrap();
+        let second = copy_into(&horn, &to).unwrap();
+        let heard = std::fs::read(&second).unwrap();
+        let _ = std::fs::remove_dir_all(&root);
+        assert_eq!(heard, b"other take");
+        assert_ne!(second, first);
+    }
 }

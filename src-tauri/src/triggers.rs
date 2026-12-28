@@ -241,8 +241,8 @@ pub fn holds(app: &tauri::AppHandle, condition: &str) -> Result<bool, String> {
         "output" => {
             app.state::<crate::Vm>().last.locked()["outputProfile"].as_str() == Some(of)
         }
-        "live" => crate::obs::status()["live"] == true,
-        "recording" => crate::obs::status()["recording"] == true,
+        "live" => crate::obs::steady().0,
+        "recording" => crate::obs::steady().1,
         "discord" => crate::discord::status()["channel"]
             .as_str()
             .is_some_and(|c| !c.is_empty()),

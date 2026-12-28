@@ -24,6 +24,42 @@ pub struct Brb {
     saved: Option<Vec<Saved>>,
 }
 
+impl Brb {
+    /// What to put back now that it's switched off, or None when it was off.
+    fn take(&mut self, connected: bool) -> Result<Option<Vec<Saved>>, String> {
+        if self.saved.is_some() && !connected {
+            return Err("Voicemeeter isn't connected".into());
+        }
+        Ok(self.saved.take())
+    }
+
+    /// As it was when Sleekmeeter closed (settings "brbLive"): your mic is still muted then, and
+    /// Back live still has to put everything back.
+    pub fn resume(live: &Value) -> Brb {
+        Brb {
+            saved: live.as_array().map(|l| {
+                l.iter()
+                    .filter_map(|s| {
+                        Some(Saved {
+                            key: s["key"].as_str()?.to_string(),
+                            gain: s["gain"].as_f64()? as f32,
+                            mute: s["mute"].as_bool()?,
+                        })
+                    })
+                    .collect()
+            }),
+        }
+    }
+
+    fn live(&self) -> Value {
+        self.saved.as_ref().map_or(Value::Null, |l| {
+            l.iter()
+                .map(|s| json!({ "key": s.key, "gain": s.gain, "mute": s.mute }))
+                .collect()
+        })
+    }
+}
+
 struct Config {
     mute: Vec<String>,
     lower: Vec<String>,
@@ -101,6 +137,13 @@ fn restore(app: &AppHandle, api: &crate::vm::Api, s: &Saved) -> Result<(), Strin
     Ok(())
 }
 
+/// Keep in settings.json what Back live puts back.
+fn keep(app: &AppHandle) {
+    let live = app.state::<Vm>().brb.locked().live();
+    app.state::<Settings>().0.locked()["brbLive"] = live;
+    crate::save_soon(app);
+}
+
 pub fn is_on(app: &AppHandle) -> bool {
     app.state::<Vm>().brb.locked().saved.is_some()
 }
@@ -114,13 +157,15 @@ pub fn dress(app: &AppHandle, snap: &mut Value) {
 pub fn toggle(app: &AppHandle) -> Result<bool, String> {
     let vm = app.state::<Vm>();
     let api = vm.api.clone().ok_or("Voicemeeter isn't running")?;
-    let saved = vm.brb.locked().saved.take();
+    let connected = vm.last.locked()["connected"] == true;
+    let saved = vm.brb.locked().take(connected)?;
     if let Some(list) = saved {
         for s in &list {
             if let Err(e) = restore(app, &api, s) {
                 log_warn!("Be right back: couldn't restore {}: {e}", s.key);
             }
         }
+        keep(app);
         log_info!("Be right back: off");
         let overlay = config(&app.state::<Settings>().0.locked()).overlay;
         if overlay {
@@ -186,6 +231,7 @@ pub fn toggle(app: &AppHandle) -> Result<bool, String> {
         }
     }
     vm.brb.locked().saved = Some(saved);
+    keep(app);
     log_info!("Be right back: on");
     if cfg.overlay {
         show_osd_text(app, "Stream mode", "Be right back", true, "mic");
@@ -217,6 +263,25 @@ mod tests {
         assert_eq!(state_of(&snap, "Bus[0]"), Some((-12.0, false)));
         assert_eq!(state_of(&snap, "Strip[7]"), None);
         assert_eq!(state_of(&snap, "Nonsense"), None);
+    }
+
+    #[test]
+    fn switching_off_while_voicemeeter_is_gone_forgets_nothing() {
+        let mic = Saved { key: "Strip[0]".into(), gain: -3.0, mute: false };
+        let mut b = Brb { saved: Some(vec![mic]) };
+        assert!(b.take(false).is_err());
+        assert_eq!(b.take(true).unwrap().map(|l| l.len()), Some(1));
+        assert!(b.take(true).unwrap().is_none());
+    }
+
+    #[test]
+    fn back_live_still_works_after_a_restart() {
+        let was = Brb { saved: Some(vec![Saved { key: "Strip[0]".into(), gain: -3.5, mute: false }]) };
+        let text = was.live().to_string();
+        let now = Brb::resume(&serde_json::from_str(&text).unwrap());
+        assert_eq!(now.live(), was.live());
+        assert!(Brb::resume(&Brb::default().live()).saved.is_none(), "off stays off");
+        assert!(Brb::resume(&Value::Null).saved.is_none());
     }
 
     #[test]

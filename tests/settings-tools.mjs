@@ -332,6 +332,61 @@ try {
   assert.equal(winDevices.why, "It doesn't support this sample rate");
   assert.deepEqual(winDevices.calls, [{ count: 5, level: 100, voicemeeter: true }, { count: 5, rate: 96000, voicemeeter: true }]);
   assert.deepEqual(winDevices.doctor, [true, 0], "The crackle doctor's ticks aren't saved just by opening");
+
+  // "Keep" with Windows refusing: never on with a volume other than the one in the window.
+  const keepFailed = await run(`(async () => {
+    const wait = ms => new Promise(ok => setTimeout(ok, ms)), saved = settings.windowsDevices, set = engine.windowsDevicesSet;
+    settings.windowsDevices = { level: 100, rate: 48000, keepLevel: false, keepRate: false, skip: [], extra: [] };
+    engine.windowsDevicesSet = () => Promise.reject('Windows is busy');
+    try {
+      await openWinDevs();
+      document.querySelector('#winDevLevel').value = '40';
+      document.querySelector('#winDevKeepLevel').click();
+      await wait(200);
+      return { on: settings.windowsDevices.keepLevel, level: settings.windowsDevices.level, box: document.querySelector('#winDevKeepLevel').checked };
+    } finally { engine.windowsDevicesSet = set; settings.windowsDevices = saved; winDevsDlg.close(); }
+  })()`);
+  assert.deepEqual(keepFailed, { on: false, level: 100, box: false }, 'Nothing is kept when the devices could not be set');
+
+  // "Mute everywhere" mutes everywhere, also when the Mute button is set to one output.
+  const everywhere = await run(`(async () => {
+    const wait = ms => new Promise(ok => setTimeout(ok, ms)), ch = chans.find(c => c.kind === 'strip'), saved = clone(settings), was = !!ch.data.mute;
+    const mute = ch.toggles.find(t => t.param === 'Mute').btn, on = () => mute.getAttribute('aria-pressed') === 'true';
+    const pick = async () => { openMuteMenu(ch, mute); document.querySelector('#muteMenu button').click(); await wait(400); };
+    try {
+      if (was) { await pick(); }
+      const bus = chans.find(c => c.kind === 'bus' && isHw(c));
+      writeMixerToggle(ch, bus.info.param, true); await wait(400);
+      settings.muteDestinations = { [ch.key]: { mode: 'personal' } }; settings.personalBus = bus.prefix;
+      await pick();
+      const first = [on(), partMuted(ch)];
+      await pick();
+      partMuteOutput(ch, bus.info.param, true); await wait(400);
+      await pick();
+      return { first, second: [on(), partMuted(ch).length], back: await pick().then(on) };
+    } finally { for (const p of partMuted(ch)) partMuteOutput(ch, p, false); settings = saved; if (on() !== was) writeMixerToggle(ch, 'Mute', was); paintPartMute(ch); }
+  })()`);
+  assert.deepEqual(everywhere, { first: [true, []], second: [true, 1], back: false });
+
+  // VBAN commands follow their PC's new name, and are never sent to another PC.
+  const vban = await run(`(async () => {
+    const wait = ms => new Promise(ok => setTimeout(ok, ms)), saved = settings.vban, send = engine.vbanSendText, sent = [];
+    settings.vban = { remotes: [{ name: 'Stream PC', ip: '10.0.0.2', port: 6980, stream: 'Command1' }, { name: 'Den', ip: '10.0.0.3', port: 6980, stream: 'Command1' }],
+      commands: [{ name: 'Mute', remote: 'Den', text: 'Strip[0].Mute = 1;' }] };
+    engine.vbanSendText = (ip) => { sent.push(ip); return Promise.resolve(); };
+    const press = async () => { [...document.querySelectorAll('#vbanCommands button')].find(b => b.textContent === 'Send').click(); await wait(20); };
+    try {
+      renderVbanRemote();
+      const name = document.querySelectorAll('#vbanRemotes .vban-remote')[1].querySelector('input');
+      name.value = 'Bedroom'; name.dispatchEvent(new Event('change'));
+      const renamed = [settings.vban.commands[0].remote, document.querySelector('#vbanCommands select').value];
+      await press();
+      document.querySelectorAll('#vbanRemotes .vban-remote')[1].querySelector('button').click();
+      await press();
+      return { renamed, sent, says: document.querySelector('#vbanSendResult').textContent };
+    } finally { engine.vbanSendText = send; settings.vban = saved || { remotes: [], commands: [] }; renderVbanRemote(); }
+  })()`);
+  assert.deepEqual(vban, { renamed: ['Bedroom', 'Bedroom'], sent: ['10.0.0.3'], says: 'Choose which PC to send it to.' });
   console.log('ok - Windows volumes and sample rates');
 
   // Windows' default devices: filled in from Windows, saved by Set now, kept, and missing ones named.

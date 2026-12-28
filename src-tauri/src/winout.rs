@@ -191,7 +191,7 @@ pub fn fix(app: &AppHandle) -> Result<Option<String>, String> {
     if st["state"] == "ok" {
         return Ok(None);
     }
-    let mut moved = None;
+    let (mut moved, mut refused) = (None, None);
     // Calls first, so the name returned is the main output's when both moved.
     for (wrong, i, roles, was) in [
         ("callsWrong", 1, &[2][..], "calls"),
@@ -202,7 +202,11 @@ pub fn fix(app: &AppHandle) -> Result<Option<String>, String> {
         }
         let (id, name) = chosen_or_target(&devices, &chosen[i])
             .ok_or("Windows doesn't list any Voicemeeter input. Is Voicemeeter installed?")?;
-        set_default(&id, roles)?;
+        // One that Windows refuses doesn't keep the other from going back.
+        if let Err(e) = set_default(&id, roles) {
+            refused = Some(e);
+            continue;
+        }
         log_info!(
             "Set Windows' sound ({was}) back to {name} (was {})",
             st[was].as_str().unwrap_or("")
@@ -212,25 +216,40 @@ pub fn fix(app: &AppHandle) -> Result<Option<String>, String> {
         }
         moved = Some(name);
     }
-    Ok(moved)
+    refused.map_or(Ok(moved), Err)
 }
 
 /// "Fix my audio": the default devices you picked and Windows' output back, then restart the audio engine, which
 /// also brings back a device Voicemeeter lost while things were plugged in.
 pub fn fix_all(app: &AppHandle) -> Result<Value, String> {
+    // Without Voicemeeter, a default on one of its devices is silence.
+    if !connected(app) {
+        return Err("Voicemeeter isn't running".into());
+    }
     let restored = windefaults::restore(app);
-    let moved = match fix(app)? {
-        Some(name) => Some(name),
-        None => (!restored.is_empty()).then(|| restored.join(", ")),
-    };
-    let restarted = match app.state::<Vm>().api.clone() {
+    let result = finish(fix(app), restored, || match app.state::<Vm>().api.clone() {
         Some(api) => api.set_float("Command.Restart", 1.0).is_ok(),
         None => false,
-    };
+    });
+    let _ = app.emit("windows-output", status(app));
+    result
+}
+
+/// What "Fix my audio" did: the devices it put back, and the audio engine restarted.
+fn finish(
+    moved: Result<Option<String>, String>,
+    restored: Vec<String>,
+    restart: impl FnOnce() -> bool,
+) -> Result<Value, String> {
+    // Always: it helps by itself, also when Windows kept its output.
+    let restarted = restart();
     if restarted {
         log_info!("Restarted the audio engine (Fix my audio)");
     }
-    let _ = app.emit("windows-output", status(app));
+    let moved = moved?.or_else(|| (!restored.is_empty()).then(|| restored.join(", ")));
+    if moved.is_none() && !restarted {
+        return Err("Voicemeeter didn't restart its audio engine".into());
+    }
     Ok(json!({ "moved": moved, "restarted": restarted }))
 }
 
@@ -334,6 +353,24 @@ mod tests {
     }
     const AUX: &str = "{0.0.0.00000000}.{11111111-1111-1111-1111-111111111111}";
     const PHONES: &str = "{0.0.0.00000000}.{33333333-3333-3333-3333-333333333333}";
+
+    #[test]
+    fn the_engine_restarts_even_if_windows_refuses_the_output() {
+        let mut restarted = false;
+        let done = finish(Err("Windows didn't accept the change".into()), vec![], || {
+            restarted = true;
+            true
+        });
+        assert!(done.is_err(), "still told");
+        assert!(restarted);
+    }
+
+    #[test]
+    fn nothing_done_is_never_called_done() {
+        assert!(finish(Ok(None), vec![], || false).is_err());
+        assert_eq!(finish(Ok(None), vec![], || true).unwrap(), json!({ "moved": null, "restarted": true }));
+        assert_eq!(finish(Ok(None), vec!["Mic".into()], || true).unwrap()["moved"], "Mic");
+    }
 
     #[test]
     fn any_voicemeeter_input_counts_and_others_dont() {

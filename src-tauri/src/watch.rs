@@ -176,10 +176,7 @@ pub fn tick(app: &AppHandle, api: &Arc<Api>, layout: &Layout) {
     // use it switched on, skip copying it 10 times a second. Engaged Music off stream still
     // gets it, so it can be put back.
     let o = obs::status();
-    let (live, recording) = (
-        o["live"].as_bool().unwrap_or(false),
-        o["recording"].as_bool().unwrap_or(false),
-    );
+    let (live, recording) = obs::steady();
     let needed = (live && c.report) || (c.talk_on && c.talk_strip.is_some()) || c.watch_on || c.guard_on || !engaged(app).is_empty();
     let snap = if needed {
         app.state::<Vm>().last.locked().clone()
@@ -188,7 +185,7 @@ pub fn tick(app: &AppHandle, api: &Arc<Api>, layout: &Layout) {
     };
     muted_talk(app, api, layout, &c, &snap, w, now);
     let report = c.report && c.bus.is_some();
-    crate::report::tick(app, o["connected"] == true, live, report, || {
+    crate::report::tick(app, o["connected"] == true, o["live"] == true, report, || {
         reading(app, api, layout, &c, &snap)
     });
     stream_output(app, api, &c, &snap, w, live, now);

@@ -274,10 +274,9 @@ pub fn perform(app: &AppHandle, kind: &str, target: &str) -> Result<(), String> 
         }
         "record" => {
             let api = need_api()?;
-            if let Ok(rec) = recorder::toggle_record(app, &api) {
-                let text = if rec { "Recording" } else { "Stopped" };
-                show_osd_text(app, "Recorder", text, rec, "record");
-            }
+            let rec = recorder::toggle_record(app, &api)?;
+            let text = if rec { "Recording" } else { "Stopped" };
+            show_osd_text(app, "Recorder", text, rec, "record");
         }
         // Save the last seconds of the stream output (instant replay).
         "replay" => {
@@ -406,6 +405,9 @@ pub fn perform(app: &AppHandle, kind: &str, target: &str) -> Result<(), String> 
         }
         // Fix my audio: Windows' sound back on Voicemeeter, then restart the audio engine.
         "fixaudio" => {
+            if !crate::winout::connected(app) {
+                show_osd_text(app, "Fix my audio", "Not connected", false, "settings");
+            }
             crate::winout::fix_all(app)?;
             show_osd_text(app, "Fix my audio", "Done", true, "settings");
         }

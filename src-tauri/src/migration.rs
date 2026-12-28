@@ -180,6 +180,7 @@ fn sanitize(v: &mut Value) {
             "migrationEpoch",
             "discordToken",
             "autoLevelOwn",
+            "brbLive",
         ] {
             o.remove(k);
         }
@@ -725,6 +726,40 @@ fn retain_local_plugin_state(settings: &mut Value, local: &[Value]) {
         });
     }
 }
+/// What belongs to this PC stays as it is when a setup from another one is imported.
+fn keep_local(next: &mut Value, current: &Value) {
+    for k in [
+        "window",
+        "panelPos",
+        "panelWasOpen",
+        "mixWin",
+        "edition",
+        "usagePing",
+        "usageId",
+        "seenVersion",
+        // Its Windows devices, and plugins that crashed here.
+        "windowsDevices",
+        "windowsDefaults",
+        "windowsDefaultsAsked",
+        "vstQuarantine",
+        // What Sleekmeeter has switched off in the mixer right now, to put it back later.
+        "partMute",
+        "musicGuardEngaged",
+        "autoLevelOwn",
+        "brbLive",
+    ] {
+        if let Some(v) = current.get(k) {
+            next[k] = v.clone();
+        }
+    }
+    // Passwords and sign-ins are never in the file. Everything they're for starts switched off.
+    crate::share::keep_secrets(next, current);
+    if let Some(token) = current.get("discordToken") {
+        if next["discord"]["clientId"] == current["discord"]["clientId"] {
+            next["discordToken"] = token.clone();
+        }
+    }
+}
 pub fn check_epoch(current: &Value, incoming: &Value) -> Result<(), String> {
     if current.get("migrationEpoch") != incoming.get("migrationEpoch") {
         return Err(
@@ -819,19 +854,7 @@ pub fn apply(
     next.as_object_mut()
         .unwrap()
         .extend(imported.as_object().unwrap().clone());
-    for k in [
-        "window",
-        "panelPos",
-        "panelWasOpen",
-        "mixWin",
-        "edition",
-        "usagePing",
-        "usageId",
-    ] {
-        if let Some(v) = current.get(k) {
-            next[k] = v.clone();
-        }
-    }
+    keep_local(&mut next, &current);
     next["panelSize"] = Value::Null;
     next["migrationEpoch"] = json!(std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
@@ -883,6 +906,42 @@ mod tests {
             apps: vec![],
             app_endpoints: vec![],
         }
+    }
+    #[test]
+    fn an_imported_setup_leaves_this_pcs_own_things_alone() {
+        let mine = json!({
+            "theme": "neon",
+            "windowsDevices": { "level": 100, "keepLevel": true },
+            "windowsDefaults": { "keep": true },
+            "partMute": { "strip-0": ["B1"] },
+            "musicGuardEngaged": ["Strip[3].B1"],
+            "obs": { "on": true, "password": "a" },
+            "remote": { "on": true, "key": "b", "guest": { "on": true, "key": "c" } },
+            "discord": { "on": true, "clientId": "1", "clientSecret": "d" },
+            "discordToken": { "access": "t" },
+        });
+        let mut theirs = json!({
+            "theme": "riso",
+            "windowsDevices": { "level": 20, "keepLevel": true },
+            "partMute": { "strip-1": ["A1"] },
+            "obs": { "on": true, "password": "z" },
+            "remote": { "on": true, "key": "z", "guest": { "on": true, "key": "z" } },
+            "discord": { "on": true, "clientId": "1", "clientSecret": "z" },
+            "discordToken": { "access": "z" },
+        });
+        sanitize(&mut theirs);
+        keep_local(&mut theirs, &mine);
+        assert_eq!(theirs["theme"], "riso");
+        for k in ["windowsDevices", "windowsDefaults", "partMute", "musicGuardEngaged", "discordToken"] {
+            assert_eq!(theirs[k], mine[k], "{k}");
+        }
+        assert_eq!(theirs["obs"], json!({ "on": false, "password": "a" }), "off, but ready to switch on");
+        assert_eq!(theirs["remote"], json!({ "on": false, "key": "b", "guest": { "on": false, "key": "c" } }));
+        assert_eq!(theirs["discord"]["clientSecret"], "d");
+        // Another Discord app doesn't get this one's sign-in.
+        let mut other = json!({ "discord": { "clientId": "2" } });
+        keep_local(&mut other, &mine);
+        assert!(other.get("discordToken").is_none());
     }
     #[test]
     fn captures_delayed_xml_in_unique_location_and_cleans_up() {

@@ -98,7 +98,7 @@ HTTP/1.1 {1}\r Content-Type: {2}\r Content-Length: {3}\r Cache-Control: no-store
 🎚 Scene: {1}
 🎧 Joined Discord voice: {1}
 🎧 Left Discord voice
-💤 PC woke up; audio engine restarted
+💤 PC woke up
 🔇 Mic muted
 🔴 Live now
 

@@ -489,11 +489,17 @@ if ($notice) { Show-UpdateNotice $notice }
 "#
 }
 
+/// A script Windows PowerShell can run. Without the mark at the start it reads the file in the
+/// old Windows code page, and a folder like C:\Users\José is one it can't find.
+fn write_script(path: &Path, script: &str) -> Result<(), String> {
+    std::fs::write(path, format!("\u{feff}{script}")).map_err(|e| format!("Couldn't prepare the update: {e}"))
+}
+
 /// Start a hidden script that waits for this process to exit, swaps in the new version and
 /// starts Sleekmeeter again.
 fn run_after_exit(script: &str) -> Result<(), String> {
     let path: PathBuf = std::env::temp_dir().join("sleekmeeter-update.ps1");
-    std::fs::write(&path, script).map_err(|e| format!("Couldn't prepare the update: {e}"))?;
+    write_script(&path, script)?;
     let mut cmd = std::process::Command::new("powershell");
     cmd.args(["-NoProfile", "-ExecutionPolicy", "Bypass", "-File"])
         .arg(&path);
@@ -594,8 +600,7 @@ fn install_inner(app: &AppHandle) -> Result<(), String> {
         if elevate {
             // Only the copy runs as administrator; Sleekmeeter itself starts again as you.
             let inner = dir.join("swap.ps1");
-            std::fs::write(&inner, swap)
-                .map_err(|e| format!("Couldn't prepare the update: {e}"))?;
+            write_script(&inner, &swap)?;
             format!(
                 "$inner = {inner}\n$exe = {exe}\n{wait}\
                  try {{ Start-Process powershell -Verb RunAs -Wait -WindowStyle Hidden -ArgumentList ('-NoProfile -ExecutionPolicy Bypass -File \"' + $inner + '\"') }} catch {{ }}\n\
@@ -621,6 +626,26 @@ fn writable(dir: &Path) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Windows PowerShell 5.1 is what runs the update.
+    #[cfg(windows)]
+    #[test]
+    fn an_update_finds_a_folder_with_accents_in_its_name() {
+        let dir = std::env::temp_dir().join(format!("sleekmeeter-José-桜-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        // The script itself is where powershell can be pointed at it whatever the code page.
+        let script = std::env::temp_dir().join(format!("sleekmeeter-script-test-{}.ps1", std::process::id()));
+        write_script(&script, &format!("if (Test-Path -LiteralPath {}) {{ exit 7 }}\nexit 3\n", ps(&dir))).unwrap();
+        let code = std::process::Command::new("powershell")
+            .args(["-NoProfile", "-ExecutionPolicy", "Bypass", "-File"])
+            .arg(&script)
+            .status()
+            .unwrap()
+            .code();
+        let _ = std::fs::remove_file(&script);
+        let _ = std::fs::remove_dir(&dir);
+        assert_eq!(code, Some(7), "the folder the update is for wasn't found");
+    }
 
     #[test]
     fn a_protected_folder_is_not_writable() {

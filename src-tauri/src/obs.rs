@@ -32,6 +32,7 @@ type Ws = WebSocket<MaybeTlsStream<TcpStream>>;
 /// Scene and stream events (4 = scenes, 64 = outputs).
 const EVENTS: u64 = 4 | 64;
 const RETRY: Duration = Duration::from_secs(3);
+const WAITING: &str = "Waiting for OBS to start";
 
 static STATUS: Mutex<Value> = Mutex::new(Value::Null);
 
@@ -491,17 +492,26 @@ fn connect(c: &Cfg) -> Result<Ws, String> {
 struct Obs {
     scenes: Vec<String>,
     scene: Option<String>,
-    live: bool,
-    recording: bool,
+    /// None until OBS has answered.
+    live: Option<bool>,
+    recording: Option<bool>,
     /// The replay buffer: None when OBS has it switched off in its settings.
     replay: Option<bool>,
 }
 
+impl Obs {
+    /// (live, recording), once OBS has said both.
+    fn outputs(&self) -> Option<(bool, bool)> {
+        self.live.zip(self.recording)
+    }
+}
+
 fn publish_state(app: &AppHandle, o: &Obs) {
+    let Some((live, recording)) = o.outputs() else { return };
     publish(
         app,
-        json!({ "connected": true, "live": o.live, "recording": o.recording, "replay": o.replay, "scene": o.scene, "scenes": o.scenes,
-                "message": if o.live { "Connected to OBS, live" } else { "Connected to OBS" } }),
+        json!({ "connected": true, "live": live, "recording": recording, "replay": o.replay, "scene": o.scene, "scenes": o.scenes,
+                "message": if live { "Connected to OBS, live" } else { "Connected to OBS" } }),
     );
 }
 
@@ -610,8 +620,8 @@ fn session(app: &AppHandle, c: &Cfg) -> Result<(), String> {
                             .unwrap_or_default();
                         o.scene = d["currentProgramSceneName"].as_str().map(String::from);
                     }
-                    Some("stream") => o.live = d["outputActive"].as_bool().unwrap_or(false),
-                    Some("record") => o.recording = d["outputActive"].as_bool().unwrap_or(false),
+                    Some("stream") => o.live = Some(d["outputActive"].as_bool().unwrap_or(false)),
+                    Some("record") => o.recording = Some(d["outputActive"].as_bool().unwrap_or(false)),
                     // OBS answers with an error while the replay buffer is off in its settings.
                     Some("replay") => o.replay = d["outputActive"].as_bool(),
                     _ => continue,
@@ -630,16 +640,16 @@ fn session(app: &AppHandle, c: &Cfg) -> Result<(), String> {
                     }
                     Some("StreamStateChanged") => {
                         let live = d["outputActive"].as_bool().unwrap_or(false);
-                        if live != o.live {
-                            o.live = live;
+                        if live != (o.live == Some(true)) {
+                            o.live = Some(live);
                             publish_state(app, &o);
                             on_live(app, live);
                         }
                     }
                     Some("RecordStateChanged") => {
                         let rec = d["outputActive"].as_bool().unwrap_or(false);
-                        if rec != o.recording {
-                            o.recording = rec;
+                        if rec != (o.recording == Some(true)) {
+                            o.recording = Some(rec);
                             log_info!("OBS: recording {}", if rec { "started" } else { "stopped" });
                             publish_state(app, &o);
                         }
@@ -697,7 +707,6 @@ pub fn spawn(app: AppHandle) {
             }
             // OBS on this PC isn't open: wait for it quietly instead of knocking every few seconds.
             if local_host(&c.host) && !obs_running() {
-                const WAITING: &str = "Waiting for OBS to start";
                 if status()["message"] != json!(WAITING) {
                     publish(&app, idle(WAITING));
                 }
@@ -731,9 +740,65 @@ pub fn spawn(app: AppHandle) {
     });
 }
 
+/// Live and recording, for everything that acts when they change. OBS keeps streaming when the
+/// link to it drops, so what it said last counts for a while.
+#[derive(Default)]
+struct Steady {
+    last: (bool, bool),
+    gone: Option<Instant>,
+}
+
+/// How long a dropped link may take to come back.
+const HOLD: Duration = Duration::from_secs(60);
+static STEADY: Mutex<Steady> = Mutex::new(Steady { last: (false, false), gone: None });
+
+/// (live, recording), not counting a short break in the link to OBS.
+pub fn steady() -> (bool, bool) {
+    let s = status();
+    // Switched off, or OBS itself isn't there: nothing to wait for.
+    let sure = s["connected"] == true || s["message"] == "Off" || s["message"] == WAITING;
+    let now = sure.then(|| (s["live"] == true, s["recording"] == true));
+    STEADY.locked().look(now, Instant::now())
+}
+
+impl Steady {
+    /// `now` is what OBS says, or None while it isn't connected.
+    fn look(&mut self, now: Option<(bool, bool)>, at: Instant) -> (bool, bool) {
+        if let Some(now) = now {
+            self.last = now;
+            self.gone = None;
+        } else if at.duration_since(*self.gone.get_or_insert(at)) >= HOLD {
+            self.last = (false, false);
+        }
+        self.last
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_dropped_link_isnt_the_end_of_the_stream() {
+        let t = Instant::now();
+        let at = |s: u64| t + Duration::from_secs(s);
+        let mut s = Steady::default();
+        assert_eq!(s.look(Some((true, false)), at(0)), (true, false));
+        // The link drops and is back some seconds later.
+        assert_eq!(s.look(None, at(1)), (true, false));
+        // Signed in again, but OBS hasn't said yet whether it's live.
+        let mut o = Obs::default();
+        assert_eq!(s.look(o.outputs(), at(9)), (true, false));
+        o.live = Some(true);
+        o.recording = Some(false);
+        assert_eq!(s.look(o.outputs(), at(9)), (true, false));
+        // OBS says so: over at once.
+        assert_eq!(s.look(Some((false, false)), at(20)), (false, false));
+        // Gone for good while live: over after a while.
+        s.look(Some((true, true)), at(30));
+        assert_eq!(s.look(None, at(31)), (true, true));
+        assert_eq!(s.look(None, at(31 + 600)), (false, false));
+    }
 
     #[test]
     fn actions_become_obs_requests() {

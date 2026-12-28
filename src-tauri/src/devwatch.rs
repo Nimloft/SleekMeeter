@@ -428,12 +428,28 @@ fn watch_mic(app: &AppHandle, mic: &mut MicWatch, system: &[String]) {
     }
 }
 
+/// The devices that came back and wait for things to settle.
+fn came_back(waiting: Option<(Instant, Vec<String>)>, back: Vec<String>) -> Vec<String> {
+    let mut names = waiting.map(|(_, names)| names).unwrap_or_default();
+    for name in back {
+        if !names.contains(&name) {
+            names.push(name);
+        }
+    }
+    names
+}
+
+/// The output profile with "switch automatically" that waits for one of these, and which one.
+fn profile_for<'a>(auto: &'a [(String, String)], names: &[String]) -> Option<&'a (String, String)> {
+    auto.iter().find(|(_, d)| names.contains(d))
+}
+
 pub fn spawn(app: AppHandle) {
     std::thread::spawn(move || {
         let mut mic = MicWatch::default();
         // device name → was it working at the last check?
         let mut watch: BTreeMap<String, bool> = BTreeMap::new();
-        let mut due: Option<(Instant, String)> = None;
+        let mut due: Option<(Instant, Vec<String>)> = None;
         let mut last_restart: Option<Instant> = None;
         let mut fallback_watches: BTreeMap<usize, FallbackWatch> = BTreeMap::new();
         // An automatic switch made when a device connected: (device, its profile, the profile before),
@@ -497,13 +513,13 @@ pub fn spawn(app: AppHandle) {
                     .entry(name.clone())
                     .or_insert_with(|| present(name.as_str()));
             }
-            let mut back = None;
+            let mut back = Vec::new();
             let mut gone = Vec::new();
             watch.retain(|name, was| {
                 let now = present(name.as_str());
                 if now && !*was {
                     log_info!("Audio device back: {name}");
-                    back = Some(name.clone());
+                    back.push(name.clone());
                 } else if !now && *was {
                     log_info!("Audio device gone: {name}");
                     gone.push(name.clone());
@@ -513,8 +529,8 @@ pub fn spawn(app: AppHandle) {
                 // stop watching one that's here but no longer used.
                 assigned.contains(name) || wanted.contains(name) || !now
             });
-            if let Some(name) = back {
-                due = Some((Instant::now() + SETTLE, name));
+            if !back.is_empty() {
+                due = Some((Instant::now() + SETTLE, came_back(due.take(), back)));
             }
             if let Some((device, profile, before)) = came_from.clone() {
                 if gone.contains(&device) {
@@ -534,7 +550,8 @@ pub fn spawn(app: AppHandle) {
                     }
                 }
             }
-            if let Some((when, name)) = due.clone() {
+            if let Some((when, names)) = due.clone() {
+                let name = names.join(", ");
                 let cooled = last_restart
                     .map(|t| t.elapsed() >= COOLDOWN)
                     .unwrap_or(true);
@@ -545,7 +562,7 @@ pub fn spawn(app: AppHandle) {
                     };
                     // An output profile that wants this device: switch the outputs to it first.
                     let mut switched = false;
-                    if let Some((profile, _)) = auto.iter().find(|(_, d)| *d == name) {
+                    if let Some((profile, device)) = profile_for(&auto, &names) {
                         let current = app.state::<Vm>().last.locked().clone();
                         let before = {
                             let state = app.state::<Settings>();
@@ -553,9 +570,10 @@ pub fn spawn(app: AppHandle) {
                             outputs::current(&s, &current)
                         };
                         if before.as_deref() != Some(profile.as_str()) {
-                            let _ = outputs::switch_with_osd(&app, profile, &format!("{name} connected"));
-                            switched = true;
-                            came_from = before.map(|b| (name.clone(), profile.clone(), b));
+                            switched = outputs::switch_with_osd(&app, profile, &format!("{device} connected")).is_ok();
+                            if switched {
+                                came_from = before.map(|b| (device.clone(), profile.clone(), b));
+                            }
                         }
                     }
                     if !restart_on && !switched {
@@ -584,9 +602,22 @@ pub fn spawn(app: AppHandle) {
 
 #[cfg(test)]
 mod tests {
-    use super::{effective_fallbacks, fallback_choice, same_device, MicNews, MicWatch, MIC_GONE_AFTER};
+    use super::{came_back, effective_fallbacks, fallback_choice, profile_for, same_device, MicNews, MicWatch, MIC_GONE_AFTER};
     use serde_json::json;
     use std::time::{Duration, Instant};
+
+    #[test]
+    fn a_headset_that_brings_its_mic_along_still_switches_the_outputs() {
+        let auto = [("Headset".to_string(), "Headphones (Arctis)".to_string())];
+        // The list is in order of name: the mic comes last.
+        let both = vec!["Headphones (Arctis)".to_string(), "Microphone (Arctis)".to_string()];
+        let names = came_back(None, both.clone());
+        assert_eq!(profile_for(&auto, &names), Some(&auto[0]));
+        // The mic a moment later than the headphones, while those still settle.
+        let first = came_back(None, both[..1].to_vec());
+        let names = came_back(Some((Instant::now(), first)), both[1..].to_vec());
+        assert_eq!(profile_for(&auto, &names), Some(&auto[0]));
+    }
 
     #[test]
     fn a_mic_that_goes_away_is_missed_once_and_welcomed_back() {
