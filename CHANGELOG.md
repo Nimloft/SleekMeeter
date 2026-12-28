@@ -1,18 +1,59 @@
 # Changelog
 
+## 0.25.0-beta.4
+Fixes from a full review of 0.25.0-beta.3, and Stream Deck plugin 0.25.0.3.
+
+If your Windows user name or Sleekmeeter's folder has a letter such as é, ü or 日 in it, install this version by hand from the downloads page once. The update button in earlier versions can't replace the app there; from this version on it can.
+
+**Muting and going away**
+- Fixed: right-click **Mute → Mute everywhere** muted only one output when the input's **Mute button destination** was set to one, and could even unmute it there. It now always mutes everywhere.
+- **Be right back** now continues when Sleekmeeter closes or restarts while you're away, so **Back live** still restores your mix.
+- Fixed: ending **Be right back** while Voicemeeter was closed lost the mix it had to restore.
+
+**OBS and streaming**
+- Fixed: when the link to OBS dropped for a moment during a stream, Sleekmeeter treated the stream as over: Music off stream and automatic rules switched back, webhooks said you had stopped, and the after-stream report ended early. It now waits a minute for the link to come back. Ending the stream, or closing OBS, still counts straight away.
+- Fixed: a shortcut, macro or Stream Deck key for the recorder didn't say so when recording couldn't start.
+
+**Scenes and rules**
+- Fixed: a scene that failed to load still counted as the current one, so **Next scene** and webhooks went on from the wrong scene.
+- Fixed: deleting an automatic rule while it was active left its theme on.
+
+**Windows and devices**
+- Fixed: **Fix my audio** and **Keep Windows sound on Voicemeeter** gave up when Windows refused one of the devices, and could skip restarting the audio engine. The rest is now still fixed, and the engine still restarts.
+- **Fix my audio** no longer moves Windows' sound to Voicemeeter while Voicemeeter isn't running.
+- Fixed: when two devices came back at once, such as a headset and its mic, only the last one was looked at, so an output profile set to **Auto** could be missed.
+- Fixed: in **Windows sound devices…**, **Keep the volume there** and **Keep the sample rate there** switched on even when Windows had refused the change.
+
+**Backups and moving to another PC**
+- Restoring a backup now keeps this PC's YouTube key, webhooks, Discord sign-in and MQTT password. Before, you had to enter them again. They still never go into the file.
+- **Import complete setup…** now keeps this PC's passwords and sign-ins too, and the Windows devices and volumes you had Sleekmeeter keep. Fixed: it also forgot which outputs an input was muted on, and that Music off stream was on, so neither could be put back.
+
+**The rest**
+- Fixed: a VBAN command for a PC you had renamed or removed was sent to the first PC in the list instead. It now follows the new name, and asks you to choose a PC when its own is gone.
+- Fixed: MQTT showed **Connected** before the server had accepted everything, and tried again without a pause when it refused.
+- Fixed: adding a new version of a sound with the same name and file size kept playing the old one.
+
+**Stream Deck (plugin 0.25.0.3)**
+- Install the new plugin from **Settings → Controls & remote → Stream Deck**. Your keys and dials stay as they are.
+- Fixed: **Mute mic** set to **Hold to talk** could leave the mic open, or open it when you let go, if a press got lost or you switched page while holding the key. Letting go now always mutes, and tries again until it works.
+- Fixed: pressing the **Game / Chat** dial to centre it straight after turning it could leave it slightly off centre.
+
 ## 0.25.0-beta.3
-- **Windows volumes and sample rates:** Windows keeps its own volume and sample rate for every device, and changing them meant opening each device's Properties. **⋯ → Windows sound devices…** sets them on all of Voicemeeter's devices at once, for example 100 and 96 kHz, and on your other devices if you tick them. Voicemeeter's own sample rate changes along with them. Mic clean-up only works at 48 kHz, and the window reminds you when you pick another rate.
-- **Keep them there:** Sleekmeeter can put a Windows volume back when an app changes it, and a sample rate back after a driver or Windows update. **Audio Event History** shows which device it was. If something keeps changing a sample rate back, Sleekmeeter stops after three tries in five minutes. Both are off until you turn them on.
-- **Windows default devices:** pick the default output, the output for calls, the default mic and the mic for calls in **⋯ → Windows sound devices…**, and **Set now** makes Windows use them. **Keep them there** puts them back when Sleekmeeter starts, and whenever an update or another app changes one. It's off until you turn it on. Sleekmeeter asks once whether you want to check your devices, and changes nothing until you choose.
+Windows' own sound settings in one place, a slider between two outputs, and Stream Deck plugin 0.25.0.2.
+
+- **Windows sound devices:** Windows keeps its own volume and sample rate for every device, and changing them meant opening each device's Properties. **⋯ → Windows sound devices…** now sets them on all of Voicemeeter's devices at once, for example 100 and 96 kHz, and on your other devices if you tick them. Voicemeeter's own sample rate changes with them. Mic clean-up only works at 48 kHz, and the window reminds you when you pick another rate. You can also open it from **Settings → Tools** or Quick Actions (**Ctrl+K**).
+- **Keep them there:** Sleekmeeter can put a Windows volume back when an app changes it, and a sample rate back after a driver or Windows update. **Audio Event History** shows which device it was. If something keeps changing a sample rate back, Sleekmeeter stops after three tries in five minutes. Both are off until you turn them on. While a volume is kept, volume keys that change Windows' volume won't work on those devices.
+- **Windows default devices:** pick the **Default output**, **Output for calls**, **Default mic** and **Mic for calls** in **⋯ → Windows sound devices…**, and **Set now** makes Windows use them. **Keep them there** puts them back when Sleekmeeter starts, and whenever an update or another app changes one, with a message saying what it put back. It's off until you turn it on.
+- **Which devices should Windows use?** After this update, a small card asks once whether you want to check your devices. **Check my devices** opens the window, **Not now** leaves it, and nothing changes until you choose.
 - **Fix my audio** and **Keep Windows sound on Voicemeeter** now go by the default devices you picked, and no longer move calls to the same device as everything else when only one of them was wrong.
-- **Output balance:** one slider between two outputs, such as headphones on A1 and speakers on A2. It turns down the one you move away from, and the centre puts both back to the volume they had. Open it from **⋯ → Output balance…**, pin it above the outputs, or use a shortcut. For Voicemeeter Banana and Potato.
+- **Output balance** (Banana and Potato): one slider between two outputs, such as headphones on A1 and speakers on A2. It turns down the one you move away from and never makes anything louder, and the centre puts both back to the volume they had. Open it from **⋯ → Output balance…** or **Settings → Tools**, tick **Pin the slider above the outputs** to keep it in the mixer, or use the new **Output balance toward the left output**, **Output balance toward the right output** and **Output balance restore centre** actions on a shortcut or MIDI button. If you, a scene or a rule moves the output that's turned down, its new volume counts and the slider goes back to the centre.
 - **Crackle doctor:** when a device runs at another sample rate than Voicemeeter, **Set sample rates…** now fixes it from Sleekmeeter instead of sending you to Windows' Sound settings.
 - **Glass theme:** **Show hidden** is easier to read.
 - Fixed: in French and Brazilian Portuguese, the word next to a switched-off **Limiter** in a channel's settings broke over two lines. It now says **Off**.
 
 **Stream Deck (plugin 0.25.0.2)**
 - Install the new plugin from **Settings → Controls & remote → Stream Deck**. Your keys and dials stay as they are.
-- New: the **Output balance dial**. Turn toward the output you want louder, and press or tap to centre.
+- New: the **Output balance dial** shows your two outputs' names and which one is louder. Turn toward the output you want louder, and press or tap to centre. Choose the two outputs first in Sleekmeeter with **⋯ → Output balance…**. Banana and Potato only.
 
 ## 0.25.0-beta.2
 Fixes from a full review of 0.25.0-beta.1, and Stream Deck plugin 0.25.0.1.

@@ -13,17 +13,17 @@ published version when it becomes available.
 
 ## What to try
 
-This build is for 0.25.0-beta.3. The newest parts are **⋯ → Windows sound devices…** and
-**⋯ → Output balance…**:
+This build is for 0.25.0-beta.4: fixes from a full review of beta.3. Worth trying on a real setup:
 
-1. **Volume.** Turn on **Keep the volume there**, then lower a Voicemeeter device in Windows. It should
-   go back within about 5 seconds.
-2. **Sample rate.** When you are not in a call, set 96 kHz, check you still have sound, then set 48 kHz.
-3. **Default devices.** A card should ask once whether to check them. Pick your four in **Windows sound devices…**, turn on **Keep them there**,
-   then change one in Windows' Sound settings. It should go back within a few seconds.
-4. **Output balance.** On Banana or Potato, open **⋯ → Output balance…**, pick your headphones and
-   speakers and move the slider. **Restore centre** should bring both volumes back. Then try the
-   **Output balance dial** on a Stream Deck +.
+1. **Mute everywhere.** Set an input's **Routing → Mute button destination** to **Headphones**, then right-click its
+   **Mute** and pick **Mute everywhere**. It should be muted on every output.
+2. **Be right back.** Start it, quit Sleekmeeter from the tray, start it again and press **Back live**. Your mix should return.
+3. **OBS.** While recording or live with a rule, webhook or Music off stream set up, turn OBS's WebSocket server off and
+   on again. Nothing should change. Then stop: it should react straight away.
+4. **Fix my audio** with Voicemeeter running, and with it closed (it should then say so and change nothing).
+5. **Hold to talk** on a Stream Deck (plugin 0.25.0.3): hold, change page, tap quickly. The mic should always end up muted.
+6. **Backups.** Save one and restore it: your YouTube key, webhooks and MQTT password should still be there.
+7. **Updating** from a folder with an accent in its name, once a newer version is out.
 
 From the earlier 0.25 test versions, the mixer that explains itself:
 
@@ -40,8 +40,8 @@ From the earlier 0.25 test versions, the mixer that explains itself:
 
 ## What still needs hands-on testing
 
-Setting Windows default devices, volumes and sample rates on a real PC, and Output balance with a real Voicemeeter
-and Stream Deck. The mixer features above were
+Everything in the first list above, setting Windows default devices, volumes and sample rates on a real PC, and
+Output balance with a real Voicemeeter and Stream Deck. The mixer features above were
 tested against the simulator only. Not yet seen with a real Voicemeeter, a
 real game or a real gamepad: the in-game mixer over a game, moving a new app to a channel, and the
 levels Balance my mix suggests.
