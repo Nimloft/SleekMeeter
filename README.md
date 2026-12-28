@@ -29,6 +29,7 @@ A modern face for Voicemeeter Standard, Banana and Potato. Voicemeeter keeps doi
 - **OBS, Twitch and YouTube:** switch scenes, go live and record from the mixer, let subs, raids and Super Chats play a sound, and get a report on how your stream sounded.
 - **The whole mixer on your phone:** scan a code to open it, and give a friend a guest address that only does what you allow.
 - **It has your back:** undo a whole scene, get your mix back by itself if Voicemeeter crashes, and hear about it when your mic drops out.
+- **Windows stays the way you set it:** pick Windows' default devices, and set the volume and sample rate of every device at once. Sleekmeeter can put them back when an update or another app changes them.
 - **Speakers in time:** Sleekmeeter listens with your mic and sets the delays that make two outputs play together.
 
 See the [changelog](https://sleekmeeter.app/changelog/) for everything in each version.
