@@ -441,3 +441,63 @@ test('new keys and dials send the right requests', async () => {
   p.onMessage(JSON.stringify({ event: 'dialUp', context: 'cd', payload: {} }));
   assert.ok(!calls.some(c => c.body && c.body.action === 'mute'), 'a held turn is not a press');
 });
+
+// A plugin with a Sleekmeeter that answers how `answer` says: { ok, status }.
+function rig(answer = () => ({ ok: true })) {
+  const sent = [];
+  const localRequire = createRequire(path.join(plugin, 'bin/plugin.js'));
+  const sandbox = {
+    require: name => name === './media-session' ? { MediaSession: class { start() {} stop() {} snapshot() { return { available: false }; } command() { return true; } } } : localRequire(name),
+    process: { argv: ['node', 'plugin.js'], exit() {} }, console: { error() {} }, URL, AbortController,
+    setTimeout: (fn, ms) => setTimeout(fn, Math.min(ms, 5)), clearTimeout, setInterval: () => 1, clearInterval() {},
+    fetch: async (url, options) => {
+      if (!options.body) return { ok: false, status: 500, json: async () => ({}) };
+      const body = JSON.parse(options.body), r = await answer(body, sent.length);
+      sent.push(body);
+      return { status: 200, json: async () => ({}), ...r };
+    },
+  };
+  vm.createContext(sandbox);
+  vm.runInContext(source + '\nthis.testPlugin = { onMessage, setState(s) { st=s; status="ok"; } };', sandbox);
+  const p = sandbox.testPlugin;
+  const event = (name, context, payload = {}) => p.onMessage(JSON.stringify({ event: name, context, payload, action: `${uuid}.${context}` }));
+  return { p, sent, event, settle: () => new Promise(ok => setTimeout(ok, 80)) };
+}
+const micState = mute => ({ connected: true, strips: [{ key: 'Strip[0]', name: 'Mic', gain: 0, mute, a: [1], b: [1] }], buses: [] });
+
+test('Hold to talk always ends with the mic muted', async () => {
+  const ptt = { settings: { mode: 'ptt' } };
+  const down = r => { r.p.setState(micState(true)); r.event('willAppear', 'mic', ptt); r.event('keyDown', 'mic', ptt); };
+  // The press never reached Sleekmeeter: letting go mustn't open the mic.
+  let r = rig((body, n) => n === 0 ? { ok: false, status: 503 } : { ok: true });
+  down(r); await r.settle(); r.event('keyUp', 'mic', ptt); await r.settle();
+  assert.deepEqual(r.sent.at(-1), { action: 'muteon', target: 'Strip[0]' });
+  // The page changes, or the app doesn't answer for a moment, while the key is held.
+  r = rig(); down(r); await r.settle(); r.event('willDisappear', 'mic'); await r.settle();
+  assert.deepEqual(r.sent.map(s => s.action), ['muteoff', 'muteon']);
+  r = rig(); down(r); await r.settle(); r.p.setState(null); r.event('keyUp', 'mic', ptt); await r.settle();
+  assert.deepEqual(r.sent.map(s => s.action), ['muteoff', 'muteon']);
+  // Muting is tried again until it works.
+  r = rig((body, n) => body.action === 'muteon' && n < 3 ? { ok: false, status: 503 } : { ok: true });
+  down(r); await r.settle(); r.event('keyUp', 'mic', ptt); await r.settle();
+  assert.deepEqual(r.sent.map(s => s.action), ['muteoff', 'muteon', 'muteon', 'muteon']);
+  // A quick tap: the mute never overtakes a slow press.
+  r = rig(body => new Promise(ok => setTimeout(() => ok({ ok: true }), body.action === 'muteoff' ? 30 : 0)));
+  down(r); r.event('keyUp', 'mic', ptt); await r.settle();
+  assert.deepEqual(r.sent.map(s => s.action), ['muteoff', 'muteon']);
+  // Sleekmeeter 0.24 doesn't know those two and only has a toggle.
+  r = rig(body => body.action === 'mute' ? { ok: true } : { ok: false, status: 400 });
+  down(r); await r.settle(); r.p.setState(micState(false)); r.event('keyUp', 'mic', ptt); await r.settle();
+  assert.deepEqual(r.sent.filter(s => s.action === 'mute').length, 2);
+});
+
+test('Back to centre forgets turns that were still waiting', async () => {
+  const r = rig(() => new Promise(ok => setTimeout(() => ok({ ok: true }), 10)));
+  r.p.setState({ ...micState(false), balanceSet: true, balance: 0 });
+  r.event('willAppear', 'balancedial', { controller: 'Encoder', settings: {} });
+  r.event('dialRotate', 'balancedial', { ticks: 2 });
+  r.event('dialRotate', 'balancedial', { ticks: 2 });
+  r.event('dialDown', 'balancedial');
+  await r.settle();
+  assert.deepEqual(r.sent, [{ amount: 10 }, { action: 'chatcentre', target: '' }]);
+});

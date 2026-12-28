@@ -297,6 +297,42 @@ function toggleMute(context, key) {
   act(context, 'mute', key);
 }
 
+/* Hold to talk: the mic opens while the key is down. It's told on or off, never flipped, so a
+   press that got lost can't turn letting go into opening the mic. */
+const talking = new Map(); // context -> channel
+let talkQueue = Promise.resolve(); // one after the other: the mute never overtakes a slow press
+function setMuted(context, key, mute) {
+  const was = chan(key)?.mute;
+  local[`${key}#mute`] = { v: mute, until: Date.now() + 900 };
+  renderAll();
+  talkQueue = talkQueue.then(async () => {
+    // Muting is tried again for a few seconds, unless the key is down again by then.
+    for (let tries = mute ? 8 : 1; tries > 0; tries--) {
+      if (mute && [...talking.values()].includes(key)) return;
+      try {
+        await api('POST', '/api/action', { action: mute ? 'muteon' : 'muteoff', target: key });
+        setTimeout(poll, 120);
+        return;
+      } catch (e) {
+        if (e.status === 401) { status = 'key'; renderAll(); showAlert(context); return; }
+        if (e.status === 400) {
+          // Sleekmeeter before 0.25 only has a toggle.
+          if (was === !mute) await act(context, 'mute', key);
+          return;
+        }
+        if (tries === 1) showAlert(context);
+        else await new Promise((ok) => setTimeout(ok, 500));
+      }
+    }
+  });
+}
+function endTalk(context) {
+  const key = talking.get(context);
+  if (!key) return;
+  talking.delete(context);
+  setMuted(context, key, true);
+}
+
 // Swap route: one press turns the first route on and the second off, the next press the other
 // way round. Sleekmeeter reads Voicemeeter and does both in one step.
 function swapPair(s) {
@@ -476,6 +512,7 @@ function moveBalance(context, delta) {
 function centreBalance(context) {
   if (!st || !st.balanceSet) { showAlert(context); return; }
   balanceLocal = { v: 0, until: Date.now() + 1500 };
+  balancePending = 0;
   renderAll();
   act(context, 'chatcentre');
 }
@@ -623,7 +660,7 @@ function onKeyDown(context, c) {
       const ch = chan(key);
       if (!ch) return showAlert(context);
       // "Hold to talk": the mic opens only while the key is held.
-      if (s.mode === 'ptt') { if (muteOf(ch)) toggleMute(context, key); return; }
+      if (s.mode === 'ptt') { talking.set(context, key); setMuted(context, key, false); return; }
       return toggleMute(context, key);
     }
     case 'level': {
@@ -768,6 +805,7 @@ function onMessage(raw) {
     }
     case 'willDisappear':
       stopRepeat(ctx);
+      endTalk(ctx); // the page changed while the key was held: its release may never come
       contexts.delete(ctx);
       lastDrawn.delete(ctx);
       stopPollingIfIdle();
@@ -779,12 +817,7 @@ function onMessage(raw) {
     }
     case 'keyUp': {
       stopRepeat(ctx);
-      const c = contexts.get(ctx);
-      if (c && c.action === 'mic' && (c.settings || {}).mode === 'ptt') {
-        const key = (c.settings || {}).channel || MIC_DEFAULT;
-        const ch = chan(key);
-        if (ch && !muteOf(ch)) toggleMute(ctx, key);
-      }
+      endTalk(ctx);
       break;
     }
     case 'keyDown': {
