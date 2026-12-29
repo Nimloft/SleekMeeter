@@ -114,6 +114,8 @@ pub fn perform(app: &AppHandle, kind: &str, target: &str) -> Result<(), String> 
             .ok_or_else(|| "Voicemeeter isn't running".to_string())
     };
     match kind {
+        // One app's volume or mute in Windows, or the app in front's (appctl.rs).
+        k if crate::appctl::KINDS.contains(&k) => crate::appctl::perform(app, k, target)?,
         "mute" if is_channel(target) => {
             let api = need_api()?;
             fades::toggle_mute(app, &api, target)?;

@@ -147,7 +147,7 @@ function menuAction(a) {
     const hide = chs.some((c) => !look(c).hideSub);
     settings.appearance = settings.appearance || {};
     for (const c of chs) settings.appearance[c.key] = Object.assign({}, settings.appearance[c.key], { hideSub: hide });
-    saveSettings(); chs.forEach(paintLook);
+    saveSettings(); chs.forEach(paintLook); applyVisibility();
     toast(hide ? "Device names hidden" : "Device names shown");
   }
   if (a === "simple") setSimple(!settings.simpleMode);
@@ -386,7 +386,7 @@ $("#panelChannelChoices").addEventListener("change", (e) => {
 const CHECKS = {
   setStartWithWindows: "startWithWindows", setStartInTray: "startInTray",
   setLaunchVoicemeeter: "launchVoicemeeter", setHideVoicemeeter: "hideVoicemeeter", setLockVoicemeeter: "lockVoicemeeter", setVmButton: "vmButton", setOsdOn: "osdOn", setOverlay: "overlay",
-  setCheckUpdates: "checkUpdates", setBetaUpdates: "betaUpdates", setAutoRestart: "autoRestart", setBtWarn: "btWarn", setBtd700: "btd700Gaming", setMicGone: "micGone", streamReport: "streamReport", setKeepWindowsOutput: "keepWindowsOutput", setUsagePing: "usagePing", setPanelDocked: "panelDocked", setPanelIcons: "panelIcons", setPanelMeters: "panelMeters", setPanelMute: "panelMute", setExtraBuses: "showExtraBuses",
+  setCheckUpdates: "checkUpdates", setBetaUpdates: "betaUpdates", setAutoRestart: "autoRestart", setBtWarn: "btWarn", setBatteryWarn: "batteryWarn", setBtd700: "btd700Gaming", setBtd700Battery: "btd700Battery", setMicGone: "micGone", streamReport: "streamReport", setKeepWindowsOutput: "keepWindowsOutput", setUsagePing: "usagePing", setPanelDocked: "panelDocked", setPanelIcons: "panelIcons", setPanelMeters: "panelMeters", setPanelMute: "panelMute", setExtraBuses: "showExtraBuses",
   setHideSoloMono: "hideSoloMono", setHideFxTags: "hideFxTags", setStreamerMode: "streamerMode", setLockArrangement: "lockArrangement", setWindowFixed: "windowFixed",
   setWhySilent: "whySilent", setAskNewApps: "askNewApps", setRouteNames: "routeNames", setSurroundMeters: "surroundMeters",
   setPanelRestore: "panelRestore", setPanelDiscord: "panelDiscord", setPanelMicFx: "panelMicFx",
@@ -515,7 +515,7 @@ function setSimple(on) {
     delete settings.simplePrev;
   }
   settings.simpleMode = on;
-  saveSettings(); chans.forEach(paintLook); applyExtraBuses(); applySoloMono();
+  saveSettings(); chans.forEach(paintLook); applyExtraBuses(); applySoloMono(); applyVisibility();
   syncChecks();
   toast(on ? "Focused mixer on" : "Full mixer restored");
 }
@@ -625,9 +625,15 @@ async function openPairMix() {
 }
 
 const H = () => (settings.hold = Object.assign({}, DEFAULT_SETTINGS.hold, settings.hold));
+// One app's volume in Windows (appctl.rs): "spotify.exe", "spotify.exe:10", or the app in front.
+const APP_ACTIONS = [["appvolup", "App volume: turn up"], ["appvoldown", "App volume: turn down"], ["appvol", "App volume: set"],
+  ["appmute", "App volume: mute or unmute"], ["appmuteon", "App volume: mute"], ["appmuteoff", "App volume: unmute"]];
+// "appfader" is only for MIDI knobs and faders (05-controls-scenes.js).
+const APP_KINDS_OF_ACTION = new Set([...APP_ACTIONS.map(([v]) => v), "appfader"]);
+const FRONT_APP = "@front";
 const ACTIONS = [["mute", "Mute or unmute"], ["ptt", "Push to talk (hold)"], ["ptm", "Push to mute (hold)"], ["gamemixer", "In-game mixer (hold)"],
   ["muteon", "Mute"], ["muteoff", "Unmute"], ["solo", "Solo on or off"],
-  ["volup", "Turn up"], ["voldown", "Turn down"], ["level", "Set the level"],
+  ["volup", "Turn up"], ["voldown", "Turn down"], ["level", "Set the level"], ...APP_ACTIONS,
   ["routeon", "Send to an output"], ["routeoff", "Stop sending to an output"], ["macro", "Run a macro"],
   ["output", "Switch to an output profile"], ["outputnext", "Next output profile"],
   ["window", "Show or hide Sleekmeeter"], ["duck", "Talk-over ducking on or off"], ["record", "Start or stop recording"],
@@ -652,7 +658,7 @@ const micTargets = () => {
 // Bus modes and auto upmix: Banana and Potato only (Standard has no bus modes).
 const offerAction = (v, now) => v === now || (v === "voicefx" ? layout.edition === 3 : layout.edition >= 2 || !["autoupmix", "busmode", "eq", "eqpreset", "eqab", "outbala", "outbalb", "outbalcentre"].includes(v));
 // Actions whose second box holds something other than one channel ("Bus[0]:My EQ", "12:toggle").
-const COMBINED = new Set(["view", "busmode", "eqpreset", "macrobutton", "routeon", "routeoff", "obsstream", "obsrecord", "obsreplay", "wait", "if", "sleeptimer"]);
+const COMBINED = new Set(["view", "busmode", "eqpreset", "macrobutton", "routeon", "routeoff", "obsstream", "obsrecord", "obsreplay", "wait", "if", "sleeptimer", ...APP_KINDS_OF_ACTION]);
 // Actions that aren't about one channel.
 const NO_TARGET = new Set(["window", "gamemixer", "duck", "record", "outputnext", "brb", "brbon", "brboff", "soundstop", "replay", "musicguard", "chatgame", "chatchat", "chatcentre", "outbala", "outbalb", "outbalcentre", "discordmute", "discorddeaf", "endif", "mediatoggle", "mediaplay", "mediapause", "medianext", "mediaprev"]);
 // Actions whose second box is a list of names, not channels.
@@ -720,6 +726,22 @@ function fillTarget(tgt, h) {
     keepTarget(tgt, h, h.target);
     h.target ||= "";
     tgt.value = h.target;
+    return;
+  }
+  if (APP_KINDS_OF_ACTION.has(h.action)) {
+    // Apps with sound now come first, then the ones Sleekmeeter has heard before.
+    tgt.setAttribute("aria-label", "App");
+    tgt.appendChild(new Option("The app in front", FRONT_APP));
+    const playing = trayRunning.map((a) => a.exe), before = [...Object.keys(settings.appRoutes || {}), ...(settings.knownApps || [])];
+    const byName = (a, b) => exeName(a).localeCompare(exeName(b));
+    const exes = new Set([...playing.sort(byName), ...[...before].sort(byName)]);
+    if (h.target && h.target !== FRONT_APP) exes.add(h.target);
+    for (const exe of exes) {
+      const o = new Option(exeName(exe), exe);
+      if (exe !== "system sounds") o.dataset.noI18n = "";
+      tgt.appendChild(o);
+    }
+    tgt.value = h.target ||= FRONT_APP;
     return;
   }
   if (h.action === "sleeptimer") {
@@ -848,6 +870,8 @@ const STEP_DB = [["How much (dB)", "dB", 0.5, 24, 0.5, 2]];
 const ACTION_NUMBERS = {
   volup: STEP_DB, voldown: STEP_DB,
   level: [["Level (dB)", "dB", -60, 12, 0.5, -10], ["Fade over (seconds)", "s", 0, 60, 0.5, 0, "Fade over"]],
+  appvolup: [["How much (%)", "%", 1, 100, 1, 10]], appvoldown: [["How much (%)", "%", 1, 100, 1, 10]],
+  appvol: [["Volume (%)", "%", 0, 100, 1, 50]],
   wait: [["Wait (seconds)", "s", 0, 600, 0.1, 1]],
 };
 // Everything after an action's name: what it's for (a channel, a scene, …) and its numbers.
@@ -893,6 +917,7 @@ function targetBox(h, changed, fill = fillTarget) {
 // Changing what a row does keeps its channel when the new action is about one too.
 function switchAction(h, to) {
   const ch = /^(?:Strip|Bus)\[\d+\]/.exec(h.target || "")?.[0];
+  if (APP_KINDS_OF_ACTION.has(h.action) && APP_KINDS_OF_ACTION.has(to)) { h.action = to; h.target = String(h.target || "").split(":")[0]; return; }
   h.action = to;
   const only = { solo: () => chans.filter((c) => c.kind === "strip"), voicefx: hwInputs, eq: eqChannels, eqab: eqChannels, autoupmix: () => chans.filter((c) => c.kind === "bus"), micfx: hwInputs, micengine: hwInputs }[to];
   const fits = ch && !NAMED[to] && !COMBINED.has(to) && !NO_TARGET.has(to) && (!only || only().some((c) => c.prefix === ch));

@@ -32,12 +32,14 @@
     document.body.dataset.theme = theme;
     useLanguage(lang);
     const key = JSON.stringify(channels.map((c) => [c.kind, c.i, c.name, c.own, c.icon, c.color]));
+    // An app's volume in Windows is in percent, not dB.
+    const at = (c) => c.kind === "app" ? (+c.volume || 0) / 100 : dbToPos(+c.gain || 0);
     if (key !== built) {
       built = key;
-      const firstOut = channels.findIndex((c) => c.kind === "bus");
+      const first = ["bus", "app"].map((k) => channels.findIndex((c) => c.kind === k));
       tiles = channels.map((c, n) => {
         const box = el("ch"), icon = el("icon"), name = el("name"), track = el("track"), fill = el("fill"), meter = el("meter"), value = el("value");
-        if (n === firstOut && n) box.classList.add("first-out");
+        if (n && first.includes(n)) box.classList.add("first-out");
         box.dataset.color = c.color || "slate";
         icon.innerHTML = window.SleekIcons.svg(c.icon || (c.kind === "bus" ? "speaker" : "wave"), 20);
         name.toggleAttribute("data-no-i18n", !!c.own);
@@ -49,17 +51,17 @@
       $("channels").replaceChildren(...tiles.map((t) => t.box));
     }
     channels.forEach((c, n) => {
-      const t = tiles[n], text = c.mute ? "Muted" : fmt(+c.gain || 0);
+      const t = tiles[n], text = c.mute ? "Muted" : c.kind === "app" ? `${c.volume}%` : fmt(+c.gain || 0);
       t.box.classList.toggle("on", n === chosen);
       t.box.classList.toggle("muted", !!c.mute);
-      t.fill.style.transform = `scaleY(${dbToPos(+c.gain || 0).toFixed(3)})`;
+      t.fill.style.transform = `scaleY(${at(c).toFixed(3)})`;
       if (t.value.textContent !== text) t.value.textContent = text;
     });
     $("panel").hidden = !channels.length;
   }
   function levels(lv) {
     for (const t of tiles) {
-      const pair = (t.c.kind === "strip" ? lv.inputs : lv.outputs)?.[t.c.i];
+      const pair = { strip: lv.inputs, bus: lv.outputs }[t.c.kind]?.[t.c.i];
       t.meter.style.transform = `scaleY(${(pair ? dbToPos(Math.max(pair[0], pair[1])) : 0).toFixed(3)})`;
     }
   }
@@ -72,7 +74,8 @@
     show({ chosen: 1, channels: [
       { kind: "strip", i: 0, name: "Mic", icon: "mic", color: "amber", gain: 0 }, { kind: "strip", i: 5, name: "Game", icon: "game", color: "violet", gain: -6 },
       { kind: "strip", i: 6, name: "Discord", icon: "chat", color: "blue", gain: -3, own: true }, { kind: "strip", i: 7, name: "Music", icon: "music", color: "green", gain: -14, mute: true },
-      { kind: "bus", i: 0, name: "Headphones", icon: "headphones", color: "cyan", gain: -4.5 }] });
+      { kind: "bus", i: 0, name: "Headphones", icon: "headphones", color: "cyan", gain: -4.5 },
+      { kind: "app", i: 0, name: "Elden Ring", icon: "game", color: "slate", volume: 80, own: true }] });
     levels({ inputs: { 0: [-22, -20], 5: [-14, -12], 6: [-30, -28] }, outputs: [[-12, -10]] });
   }
 })();

@@ -8,7 +8,7 @@
 //! without changing the game.
 
 use crate::{
-    buttons, channel_name, fades, osd_memory, recover, settings, window_shown_or_hidden, LockExt,
+    appctl, appvol, bgmute, buttons, channel_name, fades, osd_memory, recover, settings, window_shown_or_hidden, LockExt,
     Settings, Vm,
 };
 use serde_json::{json, Value};
@@ -18,10 +18,13 @@ use std::time::{Duration, Instant};
 use tauri::{AppHandle, Emitter, Manager, PhysicalPosition, PhysicalSize, WebviewWindow};
 
 pub const LABEL: &str = "gamemix";
-const SIZE: (f64, f64) = (920.0, 250.0);
-/// As many channels as fit.
+const SIZE: (f64, f64) = (1024.0, 250.0);
+/// As many channels as fit, with the app in front beside them.
 const MOST: usize = 10;
 const STEP_DB: f32 = 2.0;
+/// The app in front: what it's called among the channels, and its step in percent.
+const APP: &str = "App";
+const STEP_APP: f32 = 5.0;
 /// A release that never arrives (the PC locked, a game took the keys) doesn't leave it up.
 const LONGEST: Duration = Duration::from_secs(60);
 
@@ -30,6 +33,17 @@ static OPEN: AtomicBool = AtomicBool::new(false);
 static TURN: AtomicU64 = AtomicU64::new(0);
 /// The channel chosen last time, chosen again next time.
 static CHOSEN: Mutex<Option<String>> = Mutex::new(None);
+/// The app you're using, when it has sound.
+#[derive(Clone, Debug, PartialEq)]
+struct Front {
+    exe: String,
+    name: String,
+    volume: f32,
+    mute: bool,
+}
+/// With when it was last changed here: what Windows says is a moment behind that.
+static FRONT: Mutex<(Option<Front>, Option<Instant>)> = Mutex::new((None, None));
+
 /// What the mouse did since the loop last looked: wheel notches, channels to move, mutes.
 static WHEEL: AtomicI32 = AtomicI32::new(0);
 static MOVES: AtomicI32 = AtomicI32::new(0);
@@ -172,10 +186,59 @@ fn open(app: &AppHandle, longest: Duration) {
     });
 }
 
+/// Keep FRONT right while this opening lasts. Not on the thread that reads the mouse: reading
+/// every app's sound takes long enough to make the pointer stick.
+fn watch_front(turn: u64) {
+    std::thread::spawn(move || {
+        while is_open() && TURN.load(Ordering::SeqCst) == turn {
+            let rows = appvol::list().unwrap_or_default();
+            let tree = crate::apps::process_tree();
+            let exe = appctl::front_pid(&tree).and_then(|p| appctl::app_of(&rows, &tree, p));
+            let now = rows.iter().find(|r| r["exe"].as_str() == exe.as_deref()).map(|r| Front {
+                exe: exe.clone().unwrap_or_default(),
+                name: r["name"].as_str().unwrap_or_default().to_string(),
+                volume: appctl::volume_of(r),
+                mute: r["mute"] == true,
+            });
+            let mut front = FRONT.locked();
+            let same = front.0.as_ref().map(|f| &f.exe) == now.as_ref().map(|f| &f.exe);
+            if !same || front.1.is_none_or(|t| t.elapsed() > Duration::from_millis(900)) {
+                front.0 = now;
+            }
+            drop(front);
+            std::thread::sleep(Duration::from_millis(400));
+        }
+    });
+}
+
+/// Turn the app in front by `wheel` notches, and mute or unmute it.
+fn change_front(app: &AppHandle, wheel: i32, mutes: i32) {
+    let mut front = FRONT.locked();
+    let Some(f) = front.0.as_mut() else { return };
+    if wheel != 0 {
+        f.volume = (f.volume + wheel as f32 * STEP_APP).clamp(0.0, 100.0);
+        appctl::turn(app, &f.exe, appctl::Turn::Set(f.volume), false);
+    }
+    if mutes % 2 != 0 {
+        f.mute = !f.mute;
+        let (app, exe, mute) = (app.clone(), f.exe.clone(), f.mute);
+        std::thread::spawn(move || {
+            bgmute::forget(&app, &exe, false, true);
+            if let Err(e) = appvol::set(&exe, None, Some(mute)) {
+                log_warn!("In-game mixer: {e}");
+            }
+            appvol::invalidate_snapshot();
+        });
+    }
+    front.1 = Some(Instant::now());
+}
+
 fn run(app: &AppHandle, w: &WebviewWindow, turn: u64, longest: Duration) {
     for n in [&WHEEL, &MOVES, &MUTES] {
         n.store(0, Ordering::Relaxed);
     }
+    *FRONT.locked() = (None, None);
+    watch_front(turn);
     place(w);
     osd_memory(w, false);
     let started = Instant::now();
@@ -227,6 +290,9 @@ fn act(app: &AppHandle) {
     };
     let key = list[at].clone();
     *CHOSEN.locked() = Some(key.clone());
+    if key == APP {
+        return change_front(app, wheel, mutes);
+    }
     let done = if wheel != 0 {
         fades::nudge(app, &api, &key, wheel as f32 * STEP_DB).map(|_| ())
     } else {
@@ -244,14 +310,17 @@ fn act(app: &AppHandle) {
     }
 }
 
+/// What can be chosen, in order: the channels, then the app in front.
+fn names(list: &[(&'static str, usize)], front: bool) -> Vec<String> {
+    let app = front.then(|| APP.to_string());
+    list.iter().map(|(k, i)| prefix(k, *i)).chain(app).collect()
+}
+
 fn prefixes(app: &AppHandle) -> Vec<String> {
     let snap = app.state::<Vm>().last.locked().clone();
     let state = app.state::<Settings>();
     let s = state.0.locked();
-    channels(&s, &snap)
-        .into_iter()
-        .map(|(k, i)| prefix(k, i))
-        .collect()
+    names(&channels(&s, &snap), FRONT.locked().0.is_some())
 }
 
 /// Everything the page draws.
@@ -260,9 +329,10 @@ fn state(app: &AppHandle) -> Value {
     let store = app.state::<Settings>();
     let s = store.0.locked();
     let list = channels(&s, &snap);
-    let names: Vec<String> = list.iter().map(|(k, i)| prefix(k, *i)).collect();
+    let front = FRONT.locked().0.clone();
+    let names = names(&list, front.is_some());
     let chosen = chosen_after(&names, CHOSEN.locked().as_deref(), 0);
-    let shown: Vec<Value> = list
+    let mut shown: Vec<Value> = list
         .iter()
         .map(|(kind, i)| {
             let ch = &snap[if *kind == "strip" { "strips" } else { "buses" }][*i];
@@ -272,6 +342,10 @@ fn state(app: &AppHandle) -> Value {
                     "icon": look["icon"], "color": look["color"] })
         })
         .collect();
+    if let Some(f) = front {
+        shown.push(json!({ "kind": "app", "i": 0, "name": f.name, "own": true, "volume": f.volume.round(),
+                           "mute": f.mute, "icon": "game", "color": "slate" }));
+    }
     json!({ "theme": settings::theme(&s), "language": s["language"].as_str().unwrap_or(""),
             "channels": shown, "chosen": chosen })
 }
@@ -486,5 +560,10 @@ mod tests {
         assert_eq!(chosen_after(&list, Some("Strip[0]"), -1), Some(2));
         assert_eq!(chosen_after(&list, Some("Strip[7]"), 0), Some(0));
         assert_eq!(chosen_after(&[], None, 1), None);
+        // The app in front is last, and only there when it has sound.
+        let list = names(&[("strip", 0), ("bus", 0)], true);
+        assert_eq!(list, ["Strip[0]", "Bus[0]", APP]);
+        assert_eq!(chosen_after(&list, Some("Strip[0]"), -1), Some(2));
+        assert_eq!(chosen_after(&names(&[("strip", 0)], false), Some(APP), 0), Some(0));
     }
 }

@@ -191,9 +191,13 @@ fn message(m: &Map, value: f32) -> Option<u32> {
     }
 }
 
+/// Volume (0 to 100) and mute of the apps the controls are for, by target.
+type Apps = HashMap<String, (f32, bool)>;
+const APP_LIGHTS: [&str; 4] = ["appfader", "appmute", "appmuteon", "appmuteoff"];
+
 /// What a control should show: a level, or 1 while what the button does is on. None for
 /// buttons with nothing to show (a restart, the next scene).
-fn shown(app: &AppHandle, api: &crate::vm::Api, s: &Value, m: &Map) -> Option<f32> {
+fn shown(app: &AppHandle, api: &crate::vm::Api, s: &Value, apps: &Apps, m: &Map) -> Option<f32> {
     let t = m.target.as_str();
     let flag = |b: bool| Some(if b { 1.0 } else { 0.0 });
     let channel = t.starts_with("Strip[") || t.starts_with("Bus[");
@@ -203,6 +207,9 @@ fn shown(app: &AppHandle, api: &crate::vm::Api, s: &Value, m: &Map) -> Option<f3
         "fader" if channel && m.kind != "note" => {
             Some(db_to_pos(api.get_float(&format!("{t}.Gain"))?))
         }
+        "appfader" if m.kind != "note" => apps.get(t).map(|(volume, _)| volume / 100.0),
+        "appmute" | "appmuteon" => flag(apps.get(t).is_some_and(|a| a.1)),
+        "appmuteoff" => flag(apps.get(t).is_some_and(|a| !a.1)),
         "mute" | "muteon" if channel => param("Mute"),
         "muteoff" if channel => param("Mute").map(|v| 1.0 - v),
         "solo" if channel => param("Solo"),
@@ -254,6 +261,7 @@ fn feedback_loop(app: AppHandle) {
         // Copying the settings 16 times a second would be a waste: twice is plenty.
         let mut copied: Option<Instant> = None;
         let (mut s, mut list) = (Value::Null, Vec::new());
+        let (mut apps, mut apps_at) = (Apps::new(), None::<(Instant, u64)>);
         loop {
             let mut gen = crate::settings::generation();
             if copied.is_none_or(|t| t.elapsed() > Duration::from_millis(500)) {
@@ -309,10 +317,20 @@ fn feedback_loop(app: AppHandle) {
                 }
                 *FEEDBACK.locked() = out.iter().map(|(n, _)| n.clone()).collect();
             }
+            // Apps take longer to read: every second, and at once after Sleekmeeter changed one.
+            let app_maps = || list.iter().filter(|m| APP_LIGHTS.contains(&m.action.as_str()));
+            let changes = crate::appvol::changes();
+            if !out.is_empty()
+                && app_maps().next().is_some()
+                && apps_at.is_none_or(|(at, n)| n != changes || at.elapsed() > Duration::from_secs(1))
+            {
+                apps = crate::appctl::states(&app, app_maps().map(|m| m.target.as_str()));
+                apps_at = Some((Instant::now(), changes));
+            }
             if let (false, Some(api)) = (out.is_empty(), app.state::<Vm>().api.clone()) {
                 for m in &list {
                     let key = m.key();
-                    let wait = if m.action == "fader" { 700 } else { 200 };
+                    let wait = if matches!(m.action.as_str(), "fader" | "appfader") { 700 } else { 200 };
                     let touched = TOUCHED
                         .locked()
                         .as_ref()
@@ -322,7 +340,7 @@ fn feedback_loop(app: AppHandle) {
                         sent.retain(|(_, k), _| *k != key);
                         continue;
                     }
-                    let Some(msg) = shown(&app, &api, &s, m).and_then(|v| message(m, v)) else {
+                    let Some(msg) = shown(&app, &api, &s, &apps, m).and_then(|v| message(m, v)) else {
                         continue;
                     };
                     for (n, o) in out.iter().filter(|(n, _)| m.dev.is_empty() || m.dev == *n) {
@@ -353,15 +371,21 @@ fn out_name(input: &str) -> String {
 
 /// Soft takeover for one fader.
 #[derive(Default)]
-struct Pickup {
+pub struct Pickup {
     picked: bool,
     last_want: Option<f32>,
     /// The level Sleekmeeter set last; a different level means someone else moved it.
     last_set: Option<f32>,
 }
 
+impl Pickup {
+    pub fn set(&mut self, level: f32) {
+        self.last_set = Some(level);
+    }
+}
+
 /// Should this fader move the level yet? Picks up within 1.5 dB, or when it passes the level.
-fn pick_up(p: &mut Pickup, want: f32, current: f32) -> bool {
+pub fn pick_up(p: &mut Pickup, want: f32, current: f32) -> bool {
     if let Some(set) = p.last_set {
         if (current - set).abs() > 0.6 {
             p.picked = false;
@@ -538,6 +562,19 @@ fn handle_loop(app: AppHandle, rx: Receiver<(usize, u32)>) {
                 .locked()
                 .get_or_insert_with(HashMap::new)
                 .insert(key.clone(), Instant::now());
+            if m.action == "appfader" {
+                use crate::appctl::Turn;
+                let by = match m.kind.as_str() {
+                    "note" => continue,
+                    "cc" if m.rel > 0 => match turn(m.rel, c.value).clamp(-12, 12) {
+                        0 => continue,
+                        n => Turn::By(n as f32 * 2.0),
+                    },
+                    _ => Turn::Fader(c.value * 100.0),
+                };
+                crate::appctl::turn(&app, &m.target, by, true);
+                continue;
+            }
             if m.action == "fader" {
                 if !(m.target.starts_with("Strip[") || m.target.starts_with("Bus[")) {
                     continue;

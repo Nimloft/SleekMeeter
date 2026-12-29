@@ -66,7 +66,7 @@ fn app_name(exe: &str) -> String {
 
 /// "Headset (WH-1000XM4 Hands-Free AG Audio)" → "WH-1000XM4": the headset's own name, which
 /// is what people know it by.
-fn headset_name(full: &str) -> String {
+pub fn headset_name(full: &str) -> String {
     let inner = match (full.find('('), full.rfind(')')) {
         (Some(o), Some(c)) if c > o + 1 => full[o + 1..c].trim(),
         _ => full.trim(),

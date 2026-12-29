@@ -180,6 +180,7 @@ fn sanitize(v: &mut Value) {
             "migrationEpoch",
             "discordToken",
             "autoLevelOwn",
+            "bgMutedNow",
             "brbLive",
         ] {
             o.remove(k);
@@ -746,6 +747,7 @@ fn keep_local(next: &mut Value, current: &Value) {
         "partMute",
         "musicGuardEngaged",
         "autoLevelOwn",
+        "bgMutedNow",
         "brbLive",
     ] {
         if let Some(v) = current.get(k) {

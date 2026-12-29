@@ -181,8 +181,12 @@ pub fn defaults() -> Value {
         "vmCrash": "restart",
         // Warn when an app opens a Bluetooth headset's mic, switching it to call quality (btwatch.rs).
         "btWarn": true,
+        // Warn when a Bluetooth headset's battery is low (btbattery.rs).
+        "batteryWarn": true,
         // Sennheiser BTD 700 dongle: Gaming mode whenever the headphones connect (btd700.rs).
         "btd700Gaming": false,
+        // Ask the headphones on that dongle for their battery (lebattery.rs).
+        "btd700Battery": false,
         // Put Windows' sound output back on Voicemeeter when plugging in a device moves it.
         "keepWindowsOutput": false,
         // Windows' own volume (0-100) and sample rate for its devices (windevs.rs): what the window
@@ -308,6 +312,10 @@ pub fn defaults() -> Value {
         // Discord voice (discord.rs): your own Discord application's id and secret.
         // Keep apps at a similar loudness: `target` in dB, `skip` = apps left alone.
         "autoLevel": { "on": false, "target": -18, "skip": [] },
+        // Apps muted while another window is in front (bgmute.rs), or only turned down to the
+        // volume in bgVolume: { "game.exe": 20 }.
+        "bgMute": [],
+        "bgVolume": {},
         // The song on the OBS overlay; `browsers`: also what a web browser plays.
         "overlaySong": { "on": false, "browsers": false },
         "discord": { "on": false, "clientId": "", "clientSecret": "", "muteSync": false },

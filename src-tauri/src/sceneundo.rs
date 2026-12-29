@@ -6,7 +6,7 @@
 
 use crate::LockExt;
 
-use crate::{backups, fades, micfx, partial_scene, settings, Settings, Vm};
+use crate::{backups, fades, micfx, partial_scene, sceneapps, settings, Settings, Vm};
 use serde_json::{json, Value};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -58,6 +58,11 @@ impl Before {
         }
     }
 
+    /// The scene changes these apps too: keep how they are.
+    pub fn keep_apps(&mut self, app: &AppHandle, scene: &Value) {
+        self.mics[sceneapps::KEY] = sceneapps::only(sceneapps::now(app), scene);
+    }
+
     /// Keep the whole setup. Gives back Voicemeeter's file, for the backup made at the same time.
     pub fn save(self, app: &AppHandle) -> Option<Vec<u8>> {
         match self.write(app) {
@@ -73,8 +78,8 @@ impl Before {
     }
 
     /// Keep only what a partial scene is about to change.
-    pub fn save_partial(self, app: &AppHandle, scope: &Value) {
-        match partial_now(app, scope).and_then(|s| write_partial(&s, &self.last)) {
+    pub fn save_partial(self, app: &AppHandle, scene: &Value) {
+        match partial_now(app, scene).and_then(|s| write_partial(&s, &self.last)) {
             Ok(id) => self.tell(app, &id),
             Err(e) => log_warn!("Loading {:?} can't be undone: {e}", self.scene),
         }
@@ -107,8 +112,9 @@ impl Before {
     }
 }
 
-/// The parts a scope covers, as they are now.
-fn partial_now(app: &AppHandle, scope: &Value) -> Result<Value, String> {
+/// The parts `saved` covers, as they are now.
+fn partial_now(app: &AppHandle, saved: &Value) -> Result<Value, String> {
+    let scope = &saved["scope"];
     let vm = app.state::<Vm>();
     let snap = vm.last.locked().clone();
     let auto = app.state::<Settings>().0.locked()["autoUpmix"].clone();
@@ -117,6 +123,9 @@ fn partial_now(app: &AppHandle, scope: &Value) -> Result<Value, String> {
     if let Some(api) = &vm.api {
         let edition = snap["edition"].as_i64().unwrap_or(2);
         partial_scene::add_sound(&mut scene, edition, |n| api.get_float(n));
+    }
+    if scope["apps"] == true {
+        scene["apps"] = sceneapps::only(sceneapps::now(app), &saved["apps"]);
     }
     partial_scene::script(&scene, &snap)?;
     Ok(scene)
@@ -177,9 +186,12 @@ pub fn undo(app: &AppHandle, id: &str) -> Result<Value, String> {
     let last = read(path.with_extension("undo.json"))
         .and_then(|v| v["last"].as_str().map(String::from))
         .unwrap_or_default();
-    let now = Before::new(app, "", &fades::last_scene());
+    let mut now = Before::new(app, "", &fades::last_scene());
+    if let Some(apps) = read(path.with_extension("micfx.json")).and_then(|m| m.get(sceneapps::KEY).cloned()) {
+        now.keep_apps(app, &apps);
+    }
     let back = match read(partial_scene::path(&path)) {
-        Some(scene) => write_partial(&partial_now(app, &scene["scope"])?, &now.last)?,
+        Some(scene) => write_partial(&partial_now(app, &scene)?, &now.last)?,
         None => now.write(app)?.0,
     };
     fades::load_kept(app, path, &last)?;

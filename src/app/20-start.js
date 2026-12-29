@@ -142,7 +142,8 @@ function applyTheme() {
   // Fonts and spacing change with the theme, so strips must be re-sized to their names.
   lastSizes = "";
   requestAnimationFrame(() => { sizeToNames(); fitStrips(); });
-  document.fonts.ready.then(() => requestAnimationFrame(() => { fitNames(); fitStrips(); }));
+  // Measured again once its font is in: until then the names have another font's width.
+  document.fonts.ready.then(() => requestAnimationFrame(() => { lastSizes = ""; sizeToNames(); fitNames(); fitStrips(); }));
 }
 function renderThemes() {
   $("#themeMotion").value = themeMotion();
@@ -386,9 +387,9 @@ async function init() {
       if (settingsDlg.open) syncFadeDuck();
     }).catch(() => {});
     // A shortcut, Stream Deck key, the phone or the go-live check switched the noise removal engine.
-    engine.onMicEngine((m) => { if (m) { settings.micFx = m; if (settingsDlg.open) syncMicFx(); } }).catch(() => {});
+    engine.onMicEngine((m) => { if (m) { settings.micFx = m; paintAllFxTags(); if (settingsDlg.open) syncMicFx(); } }).catch(() => {});
     // A scene put back the Sound tab settings (EQ preset, Steadier volume, Volume limit).
-    engine.onSoundFx((fx) => { if (fx) { settings.soundFx = fx; refreshSoundFxFields(); } }).catch(() => {});
+    engine.onSoundFx((fx) => { if (fx) { settings.soundFx = fx; paintAllFxTags(); refreshSoundFxFields(); } }).catch(() => {});
     // A shortcut, MIDI, Stream Deck key, the phone or a scene switched auto upmix or moved it.
     engine.onAutoUpmix((au) => { if (au) { settings.autoUpmix = au; paintBusModes(); repaintAutoUpmix?.(); } }).catch(() => {});
     engine.onMixerView(onMixerView).catch(() => {});

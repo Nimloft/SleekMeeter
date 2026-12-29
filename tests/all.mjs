@@ -17,10 +17,12 @@ const split = (file, list, size, env) => groups(list, size).map((g) => ({ name: 
 const plain = (line) => ({ name: line, args: line.split(' ') });
 // The longest first, so a slow one isn't left running alone at the end.
 const jobs = [
+  ...[...['plain', 'hidden'].flatMap((setup) => [1, 2, 3, 4].map((n) => [setup, `${n}/4`])), ['panel']]
+    .map((a) => ({ name: `ui-state.mjs ${a.join(' ')}`, args: ['tests/ui-state.mjs', ...a], env: { STATE_PORT: String(port++) } })),
   ...split('ui-contrast.mjs', themes, 1, 'CONTRAST_PORT'),
   ...split('ui-languages.mjs', languages, 1, 'LANGUAGES_PORT'),
   ...split('ui-themes.mjs', themes, 5, 'THEMES_PORT'),
-  ...['tests/ui-smoke.mjs', 'tests/sound-tools.mjs', 'tests/lock.mjs', 'tests/new-tools.mjs', 'tests/mixer-tools.mjs', 'tests/automation.mjs', 'tests/streamdeck-ui.mjs', 'tests/settings-tools.mjs', 'scripts/i18n-check.mjs --strict', 'streamdeck/tests/plugin.test.cjs', 'streamdeck/tests/studio.test.cjs',
+  ...['tests/ui-smoke.mjs', 'tests/sound-tools.mjs', 'tests/lock.mjs', 'tests/new-tools.mjs', 'tests/app-tools.mjs', 'tests/mixer-tools.mjs', 'tests/automation.mjs', 'tests/streamdeck-ui.mjs', 'tests/settings-tools.mjs', 'scripts/i18n-check.mjs --strict', 'streamdeck/tests/plugin.test.cjs', 'streamdeck/tests/studio.test.cjs',
     'streamdeck/tests/media-worker.test.cjs', 'tests/migration-ui.test.cjs'].map(plain),
 ].filter((j) => !only.length || only.some((o) => j.name.includes(o)));
 

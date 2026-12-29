@@ -17,6 +17,7 @@
 //!   dongle → PC   34 FC <event> <length> <data>         something changed
 //! Nothing is polled: the dongle says so itself when something changes.
 
+use std::sync::atomic::{AtomicBool, AtomicU8, Ordering};
 use std::time::{Duration, Instant};
 
 const REPORT: u8 = 0x34;
@@ -287,6 +288,30 @@ impl Machine {
     }
 }
 
+/// What the dongle said last about its link, 0 without a dongle or while nothing watches it.
+static LINK: AtomicU8 = AtomicU8::new(0);
+
+static PLUGGED_IN: AtomicBool = AtomicBool::new(false);
+
+/// Is there a dongle? Known while Gaming mode or the battery is on, as below.
+pub fn plugged_in() -> bool {
+    PLUGGED_IN.load(Ordering::Relaxed)
+}
+
+/// Are headphones connected to the dongle? Known while Gaming mode or their battery is on.
+pub fn connected() -> bool {
+    (2..=4).contains(&LINK.load(Ordering::Relaxed))
+}
+
+/// What the dongle is watched for.
+#[derive(Clone, Copy, PartialEq)]
+enum Job {
+    Nothing,
+    /// Only whether headphones are connected, for their battery. Nothing is changed.
+    Link,
+    Gaming,
+}
+
 /// Settings were saved: look whether this was switched on or off (called by `settings::changed`).
 pub fn wake() {
     #[cfg(windows)]
@@ -298,18 +323,27 @@ pub fn spawn(app: tauri::AppHandle) {
     use crate::LockExt;
     use tauri::Manager;
     std::thread::spawn(move || {
-        let on = || {
-            crate::settings::flag(&app.state::<crate::Settings>().0.locked(), "btd700Gaming")
+        let job = || {
+            let state = app.state::<crate::Settings>();
+            let s = state.0.locked();
+            match (crate::settings::flag(&s, "btd700Gaming"), crate::settings::flag(&s, "btd700Battery")) {
+                (true, _) => Job::Gaming,
+                (_, true) => Job::Link,
+                _ => Job::Nothing,
+            }
         };
         let mut devices = crate::devnotify::now();
         loop {
-            if !on() {
+            if job() == Job::Nothing {
                 hid::sleep();
                 continue;
             }
             if let Some(port) = hid::Port::open() {
                 log_info!("BTD 700: dongle found");
-                watch(port, &on);
+                PLUGGED_IN.store(true, Ordering::Relaxed);
+                watch(port, &job);
+                PLUGGED_IN.store(false, Ordering::Relaxed);
+                LINK.store(0, Ordering::Relaxed);
             } else {
                 // Plugging the dongle in adds a sound device, which wakes this.
                 crate::devnotify::wait(&mut devices, Duration::from_secs(30), Duration::from_secs(10));
@@ -322,10 +356,14 @@ pub fn spawn(app: tauri::AppHandle) {
 #[cfg(not(windows))]
 pub fn spawn(_: tauri::AppHandle) {}
 
-/// Runs until the dongle is unplugged or `on` says no.
+/// Runs until the dongle is unplugged or `job` changes.
 #[cfg(windows)]
-fn watch(mut port: hid::Port, on: &dyn Fn() -> bool) {
+fn watch(mut port: hid::Port, job: &dyn Fn() -> Job) {
     let mut m = Machine::new();
+    let doing = job();
+    if doing == Job::Link {
+        m.send = vec![(GET_LINK, vec![])];
+    }
     loop {
         for (command, args) in std::mem::take(&mut m.send) {
             if !port.write(command, &args) {
@@ -334,13 +372,19 @@ fn watch(mut port: hid::Port, on: &dyn Fn() -> bool) {
         }
         let left = m.deadline().map(|t| t.saturating_duration_since(Instant::now()));
         match port.wait(left) {
-            hid::Got::Report(r) => m.report(&r, Instant::now()),
-            hid::Got::Woken if !on() => return,
+            hid::Got::Report(r) => {
+                m.report(&r, Instant::now());
+                LINK.store(m.link, Ordering::Relaxed);
+            }
+            hid::Got::Woken if job() != doing => return,
             hid::Got::Woken | hid::Got::Nothing => {}
             hid::Got::Gone => {
                 log_info!("BTD 700: dongle unplugged");
                 return;
             }
+        }
+        if doing == Job::Link {
+            m.phase = Phase::Idle; // only listening: it never gets to change the mode
         }
         m.tick(Instant::now());
     }
@@ -781,6 +825,48 @@ mod tests {
             wake();
         });
         let port = hid::Port::open().expect("no BTD 700 plugged in");
-        watch(port, &|| Instant::now() < end);
+        watch(port, &|| if Instant::now() < end { Job::Gaming } else { Job::Nothing });
+    }
+
+    /// The headphones' battery, with the times of everything on the way. Start it, then switch the
+    /// headphones off and on: `cargo test --release btd700_battery_live -- --ignored --nocapture`
+    #[cfg(windows)]
+    #[test]
+    #[ignore]
+    fn btd700_battery_live() {
+        let seconds = std::env::var("BTD700_SECONDS").ok().and_then(|s| s.parse().ok()).unwrap_or(60);
+        let start = Instant::now();
+        let at = move || format!("{:7.2} s", start.elapsed().as_secs_f32());
+        std::thread::spawn(move || {
+            let Some(mut port) = hid::Port::open() else { return println!("no BTD 700 plugged in") };
+            port.write(GET_LINK, &[]);
+            loop {
+                match port.wait(None) {
+                    hid::Got::Report(r) if matches!((r[1], r[2]), (ANSWER, GET_LINK) | (EVENT, LINK_CHANGED)) => {
+                        println!("{} link {}", at(), r[4])
+                    }
+                    hid::Got::Gone => return,
+                    _ => {}
+                }
+            }
+        });
+        let (_ears, heard) = crate::lebattery::Ears::open().expect("Bluetooth is off or missing");
+        println!("{} listening", at());
+        let (mut count, mut good) = (0, 0);
+        while let Some(left) = Duration::from_secs(seconds).checked_sub(start.elapsed()) {
+            let Ok(h) = heard.recv_timeout(left) else { break };
+            count += 1;
+            // A number for the device, not its address.
+            let device = h.address % 997;
+            println!("{} heard device {device} {} dBm (#{count})", at(), h.signal);
+            if !h.near() {
+                continue;
+            }
+            println!("{} battery {:?}", at(), crate::lebattery::read(&h).inspect(|_| good += 1));
+            if good == 3 {
+                break;
+            }
+        }
+        println!("{} done: heard {count}, read {good}", at());
     }
 }

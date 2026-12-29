@@ -520,7 +520,7 @@ soundsDlg.addEventListener("click", (e) => { if (e.target === soundsDlg) soundsD
 const TW = () => (settings.twitch = Object.assign({}, DEFAULT_SETTINGS.twitch, settings.twitch));
 const TW_ACTIONS = [["brb", "Be right back on or off"], ["scene", "Load a scene"], ["sound", "Play a sound"], ["soundstopone", "Stop one sound"], ["soundstop", "Stop all sounds"],
   ["macro", "Run a macro"], ["obsscene", "OBS: switch scene"], ["obsreplay", "OBS: replay buffer"], ["brbon", "Start Be right back"], ["brboff", "End Be right back"],
-  ["mute", "Mute or unmute"], ["muteon", "Mute"], ["muteoff", "Unmute"], ["level", "Set the level"], ["solo", "Solo on or off"], ["output", "Switch to an output profile"], ["outputnext", "Next output profile"],
+  ["mute", "Mute or unmute"], ["muteon", "Mute"], ["muteoff", "Unmute"], ["level", "Set the level"], ["solo", "Solo on or off"], ...APP_ACTIONS, ["output", "Switch to an output profile"], ["outputnext", "Next output profile"],
   ["duck", "Talk-over ducking on or off"], ["record", "Start or stop recording"],
   ["replay", "Save an instant replay"], ["musicguard", "Music off stream on or off"],
   ["mediatoggle", "Music: play or pause"], ["medianext", "Music: next track"], ["mediaprev", "Music: previous track"],
@@ -552,7 +552,7 @@ function twTarget(sel, cmd, typed = "What's typed after it") {
   sel.style.visibility = none ? "hidden" : "visible";
   if (none) { cmd.target = ""; return; }
   // Auto upmix and bus modes: always a fixed output (and mode), picked like a shortcut's.
-  if (["autoupmix", "busmode", "eq", "eqpreset", "voicefx", "macrobutton", "macro", "obsscene", "obsreplay", "soundstopone", "muteon", "muteoff", "solo"].includes(cmd.action)) { fillTarget(sel, cmd); return; }
+  if (["autoupmix", "busmode", "eq", "eqpreset", "voicefx", "macrobutton", "macro", "obsscene", "obsreplay", "soundstopone", "muteon", "muteoff", "solo", ...APP_KINDS_OF_ACTION].includes(cmd.action)) { fillTarget(sel, cmd); return; }
   sel.setAttribute("aria-label", "On");
   if (typed && (cmd.action === "scene" || cmd.action === "sound")) sel.appendChild(new Option(typed, ""));
   const names = cmd.action === "mute" ? chans.map((ch) => [displayName(ch), ch.prefix])

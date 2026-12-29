@@ -157,7 +157,7 @@ const newAppCard = $("#newAppCard");
 const APP_KINDS = [
   ["chat", /^(discord|discordcanary|discordptb|teamspeak|ts3client|teams|ms-teams|msteams|zoom|slack|telegram|skype|signal|whatsapp|mumble|guilded|element)/i],
   ["music", /^(spotify|itunes|applemusic|foobar2000|tidal|deezer|winamp|aimp|musicbee|amazon music|qobuz|cider|youtube music|plexamp|roon)/i],
-  ["browser", /^(chrome|msedge|firefox|opera|brave|vivaldi|arc|zen|librewolf|waterfox|thorium)/i],
+  ["browser", /^(chrome|msedge(?!webview)|firefox|opera|brave|vivaldi|arc|zen|librewolf|waterfox|thorium)/i],
   ["game", /(-win64-shipping|-wingdk-shipping|-win32-shipping|_dx12|_vulkan)\.exe$|^(cs2|csgo|dota2|valorant|league of legends|fortniteclient|r5apex|overwatch|javaw|minecraft|rocketleague|gta5|eldenring|helldivers2|cyberpunk2077|bg3|destiny2|cod|robloxplayer|tslgame|rainbowsix|wow|genshinimpact|starfield|witcher3|warframe|deadlock|marvel)/i],
 ];
 const appKind = (exe) => APP_KINDS.find(([, re]) => re.test(exe))?.[0] || "";
@@ -181,13 +181,27 @@ function suggestChannel(app, list) {
   if (kind === "game") return list.find((c) => c.prefix === chat.game) || by("game");
   return kind ? by(kind) : null;
 }
+// An app built on WebView2 says its own name a moment after its first sound. Until then it's
+// listed as WebView2 itself, so that isn't asked about straight away.
+const WEBVIEW_NAME_MS = 10000;
+let webviewSince = 0, webviewTimer = 0;
+function webviewStillUnnamed(seen) {
+  if (!seen.some((a) => a.exe === WEBVIEW && a.active)) { webviewSince = 0; return true; }
+  if (!webviewSince) {
+    webviewSince = Date.now();
+    clearTimeout(webviewTimer);
+    webviewTimer = setTimeout(() => { if (webviewSince) pollTray(); }, WEBVIEW_NAME_MS + 200);
+  }
+  return Date.now() - webviewSince < WEBVIEW_NAME_MS;
+}
 function checkNewApps() {
   if (!asksNewApps() || !connected || settings.setupGuide === "pending" || !winDefCard.hidden) return;
   const seen = trayRunning.filter((a) => a.pids?.length && !neverAsk(a.exe));
   if (!Array.isArray(settings.knownApps)) return rememberApp(...seen.map((a) => a.exe));
   if (newApp && !seen.some((a) => a.exe === newApp.exe)) closeNewApp();
+  const unnamed = webviewStillUnnamed(seen);
   if (newApp) return;
-  const fresh = seen.find((a) => a.active && !settings.knownApps.includes(a.exe) && !(a.exe in (settings.appRoutes || {})));
+  const fresh = seen.find((a) => a.active && !(unnamed && a.exe === WEBVIEW) && !settings.knownApps.includes(a.exe) && !(a.exe in (settings.appRoutes || {})));
   if (!fresh) return;
   const list = strips().filter((c) => !look(c).hidden && deviceForChannel(c));
   if (list.length < 2) return;

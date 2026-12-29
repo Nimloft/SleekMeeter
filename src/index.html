@@ -379,6 +379,7 @@
         <button class="btn" id="scenePreviewCancel" type="button">Cancel preview</button>
       </div>
     </section>
+    <label class="check"><input type="checkbox" id="sceneApps"><span>Include app volumes, and which channel each app plays on</span></label>
     <label class="check"><input type="checkbox" id="scenePartial"><span>Save selected controls only</span></label>
     <fieldset id="sceneScope" hidden>
       <legend>Controls to save</legend>
@@ -1081,7 +1082,7 @@
     </div>
     <section id="appsVolumes" role="tabpanel" aria-labelledby="appsVolumesTab" tabindex="0">
       <div class="apps-volume-head">
-        <p class="hint">Change an app’s Windows volume, mute it, or choose where it plays.</p>
+        <p class="hint">Change an app’s Windows volume, mute it, or choose where it plays. “Background” mutes an app or turns it down while you use another window.</p>
         <button class="btn" type="button" id="appsTrayToggle" aria-pressed="false">Show apps tray</button>
       </div>
       <label class="check"><input type="checkbox" id="autoLevelOn"><span>Keep apps at a similar loudness</span></label>
@@ -1905,8 +1906,11 @@
         <p class="hint" id="resumeHint">Give Windows time to bring USB and Bluetooth devices back first. With “Keep Windows sound on Voicemeeter” on, Windows' sound output is put back too.</p>
         <label class="check"><input type="checkbox" id="setKeepWindowsOutput"><span>Keep Windows sound on Voicemeeter: if plugging in a device makes Windows play to it, switch Windows back to Voicemeeter's input</span></label>
         <label class="check"><input type="checkbox" id="setBtWarn"><span>Tell me when an app switches a Bluetooth headset to call quality by using its mic</span></label>
+        <label class="check"><input type="checkbox" id="setBatteryWarn"><span>Warn me when a Bluetooth headset's battery is low, if the headset tells Windows</span></label>
         <label class="check"><input type="checkbox" id="setBtd700"><span>Switch a Sennheiser BTD 700 dongle to Gaming mode (low latency) whenever my headphones connect</span></label>
         <p class="hint">While the headphones are off, the dongle waits in Standard mode: if they connect in Gaming mode, it only gets the basic SBC codec. A mode you pick in Sennheiser Dongle Control stays until the headphones disconnect.</p>
+        <label class="check"><input type="checkbox" id="setBtd700Battery"><span>Show the battery of the headphones on my BTD 700 dongle</span></label>
+        <p class="hint">The dongle doesn't know it, so this PC's own Bluetooth asks the headphones, without pairing. It needs Bluetooth switched on and its aerial connected.</p>
       </section>
       <section data-settings-category="system">
         <h3>Startup</h3>

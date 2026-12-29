@@ -61,6 +61,7 @@ async function api(method, path, body, timeoutMs = 2500) {
 let st = null;          // last /api/state
 let levels = null;      // last /api/levels: { inputs, outputs }, each [[left, right] in dB]
 let apps = [];          // last /api/apps
+let appFront;           // the app you're using: null without sound, undefined from an older Sleekmeeter
 let appsStatus = 'offline'; // 'ok' | 'offline' | 'key' | 'old'
 let status = 'offline'; // 'ok' | 'offline' | 'key' | 'novm'
 const local = {};       // key -> { db, until }: levels we just set, shown until Sleekmeeter catches up
@@ -137,7 +138,7 @@ const renderKey = (c) => c.action === 'nowplayingkey' ? studio.renderNowPlayingK
 const renderDial = (c) => {
   if (c.action === 'nowplaying') return studio.renderNowPlaying(c, drawingState(), mediaFor(c));
   if (c.action === 'trackdial') return studio.renderTrackDial(c, mediaFor(c));
-  if (c.action === 'appvolume') return studio.renderAppDial(c, { status: appsStatus, app: appOf((c.settings || {}).exe) });
+  if (c.action === 'appvolume') return studio.renderAppDial(c, { status: appsStatus, app: appOf(dialExe(c)), front: appFront });
   if (c.action === 'mixdial') return renderMixDial(c);
   if (c.action === 'balancedial') return studio.renderBalanceDial(c, drawingState());
   if (c.action === 'outbalancedial') return studio.renderOutBalanceDial(c, { ...drawingState(), outBalance: outBalanceOf() });
@@ -195,14 +196,22 @@ async function levelTick() {
 // App volumes are only read while an app dial is on screen or its settings are open.
 async function pollApps() {
   try {
-    apps = (await api('GET', '/api/apps')).apps || [];
+    const now = await api('GET', '/api/apps');
+    apps = now.apps || [];
+    appFront = now.front;
     appsStatus = 'ok';
   } catch (e) {
     apps = [];
     appsStatus = e.status === 401 ? 'key' : e.status === 400 ? 'old' : 'offline';
   }
-  for (const [ctx, c] of contexts) if (c.action === 'appvolume') render(ctx);
+  for (const [ctx, c] of contexts) {
+    if (c.action !== 'appvolume') continue;
+    const next = studio.followApp(c.settings, apps, st && st.renames);
+    if (next) { c.settings = next; send({ event: 'setSettings', context: ctx, payload: next }); }
+    render(ctx);
+  }
 }
+const dialExe = (c) => studio.appNow((c.settings || {}).exe, apps, appFront);
 // App icons for channel dials and mute keys: every few seconds while one is on screen. An older
 // Sleekmeeter has no such route, so it isn't asked again for a minute.
 const APP_ICON_ACTIONS = ['channel', 'mute'];
@@ -600,16 +609,16 @@ async function sendAppVolume(context, exe) {
   if (again) sendAppVolume(context, exe);
 }
 function rotateApp(context, c, ticks) {
-  const s = c.settings || {};
-  const app = appOf(s.exe);
+  const s = c.settings || {}, exe = dialExe(c);
+  const app = appOf(exe);
   if (!app) { showAlert(context); return; }
   const volume = clamp(Math.round(app.volume + ticks * (Number(s.step) || 2)), 0, 100);
-  appLocal[s.exe] = { ...appLocal[s.exe], volume, until: Date.now() + 1800 };
+  appLocal[exe] = { ...appLocal[exe], volume, until: Date.now() + 1800 };
   render(context);
-  sendAppVolume(context, s.exe);
+  sendAppVolume(context, exe);
 }
 async function toggleAppMute(context, c) {
-  const exe = (c.settings || {}).exe;
+  const exe = dialExe(c);
   const app = appOf(exe);
   if (!app) { showAlert(context); return; }
   appLocal[exe] = { ...appLocal[exe], mute: !app.mute, until: Date.now() + 1800 };

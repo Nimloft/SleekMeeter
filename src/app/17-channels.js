@@ -20,10 +20,10 @@ const feedQuiet = (s, bus) => !!s.data.mute || partMuted(s).includes(bus.info.pa
 function paintFeeds(bus) {
   const b = bus.feedsBtn, from = feedsOf(bus);
   // The row is shared with Mono and EQ, and with the bus mode when there is one. With all three
-  // showing there's only room for how many.
+  // showing there's only room for how many, and with none of them the icons get both lines.
   const mode = !!bus.modeBtn && !bus.modeBtn.hidden, modes = b.parentElement;
   const keys = !document.body.classList.contains("hide-solo-mono") || [...modes.querySelectorAll(".mono, .eq")].some((t) => t.getAttribute("aria-pressed") === "true");
-  const layoutKey = mode ? (keys ? "tight" : "mode") : "";
+  const layoutKey = mode ? (keys ? "tight" : "mode") : keys ? "" : "all";
   if (modes.dataset.feeds !== layoutKey) modes.dataset.feeds = layoutKey;
   const order = orderList("strip");
   const list = from.map((s) => ({ s, quiet: feedQuiet(s, bus) })).sort((x, y) => x.quiet - y.quiet || order.indexOf(x.s.i) - order.indexOf(y.s.i));
@@ -36,13 +36,15 @@ function paintFeeds(bus) {
   b.setAttribute("aria-label", b.title);
   if (!list.length) { b.replaceChildren(Object.assign(document.createElement("span"), { className: "feeds-none", textContent: "No inputs" })); return; }
   if (layoutKey === "tight") { b.replaceChildren(Object.assign(document.createElement("span"), { className: "feeds-more", textContent: String(list.length) })); return; }
-  const room = document.body.classList.contains("dense") ? 5 : 6;
+  const line = document.body.classList.contains("dense") ? 5 : 6, room = layoutKey === "all" ? line * 2 - 2 : line;
+  // Two even lines rather than one full and one icon under it.
+  b.style.setProperty("--per-line", list.length > line - 1 ? Math.ceil(Math.min(list.length, room) / 2) : line);
   const show = list.length > room ? list.slice(0, room - 1) : list;
   b.replaceChildren(...show.map(({ s, quiet }) => {
     const i = Object.assign(document.createElement("i"), { className: "feed" + (quiet ? " quiet" : "") });
     i.dataset.color = look(s).color;
     i.setAttribute("aria-hidden", "true");
-    i.innerHTML = svg(look(s).icon, 13);
+    i.innerHTML = svg(look(s).icon, layoutKey === "all" ? 15 : 13);
     return i;
   }));
   if (show.length < list.length) b.append(Object.assign(document.createElement("span"), { className: "feeds-more", textContent: `+${list.length - show.length}` }));

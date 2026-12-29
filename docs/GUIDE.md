@@ -115,7 +115,7 @@ Open **Settings** with the gear button. Type in **Search settings…** to search
 | **Mixing** | Linked fader groups | Groups whose main faders move together (hold **Alt** to move one) |
 | | Smooth fades | Fade instead of jumping; mute fade and scene fade times |
 | | Talk-over ducking | Trigger channels, Discord friends talking, how much and when to turn down, **Detect speech**, speech confidence, fade times |
-| **Audio devices** | Audio devices | **Output profiles…**, **Device fallbacks…**, restart the engine when a device comes back or after sleep (and how long to wait), **Keep Windows sound on Voicemeeter**, Bluetooth call-quality warning, Gaming mode for a Sennheiser BTD 700 dongle |
+| **Audio devices** | Audio devices | **Output profiles…**, **Device fallbacks…**, restart the engine when a device comes back or after sleep (and how long to wait), **Keep Windows sound on Voicemeeter**, Bluetooth call-quality warning, low headset battery warning, Gaming mode and headphone battery for a Sennheiser BTD 700 dongle |
 | **Microphone** | Your mic | Which channel is your mic (Discord's mute follows it; webhooks and MQTT report it), and the warning when it's unplugged or switches itself off |
 | | Talking while muted | Show “You're muted” when you talk into a muted mic, which channel, how loud, also while push-to-talk is up |
 | | Clean-up and plugins (open by default) | Per mic: input format, **Noise removal engine** (NVIDIA or RNNoise on the CPU), strength, remove speaker bleed; **Hum and harsh S sounds**; **Automatic mic level riding**; VST3 plugins; **Export/Import chain…**; listen and compare |
@@ -255,7 +255,7 @@ Small tags under a channel's name show everything that changes how it sounds, so
 - **Sleekmeeter's mic clean-up:** **Clean-up**, **Echo removal**, **Level rider** and **VST** (with how many plugins are on).
 - **Sleekmeeter's EQ and volume, on inputs and outputs:** the **EQ preset** (for example **Footsteps**), **Steadier** or **Night mode**, and **Limit** with the volume limit's level.
 
-A tag only shows while that setting is on. Hover over a tag for details, and click it to open where it's set: the channel's **Sound** tab, or the input's effects for mic clean-up. When there isn't room for every tag, the last one says how many more there are (**+2**), and hovering over it names them. Bus modes and the output **EQ** button already show on the mixer, so they don't get a tag. Don't want the tags? Turn on **Settings → Appearance & layout → Mixer layout → Hide the tags under each channel's name**.
+A tag only shows while that setting is on. Hover over a tag for details, and click it to open where it's set: the channel's **Sound** tab, or the input's effects for mic clean-up. When there isn't room for every tag, one tag counts them (**7 effects**), and hovering over it names them. With every device name hidden, the tags move beside the channel's icon (**FX 7**) and the faders get their space. Bus modes and the output **EQ** button already show on the mixer, so they don't get a tag. Don't want the tags? Turn on **Settings → Appearance & layout → Mixer layout → Hide the tags under each channel's name**.
 
 ### Equalizer (Banana and Potato)
 
@@ -316,7 +316,7 @@ Nothing changes until you press **Try these levels**. Then **Keep them** or **Pu
 
 ### In-game mixer
 
-Hold a shortcut and a small mixer shows over your game, with the channels you see in the mixer (up to 10). Set it up under **Settings → Controls & remote → In-game mixer**; **Add the shortcut** uses **Ctrl+Alt+G**.
+Hold a shortcut and a small mixer shows over your game, with the channels you see in the mixer (up to 10). The last one is the game itself, or whichever app you're using: its own volume in Windows, once it has made sound. Set it up under **Settings → Controls & remote → In-game mixer**; **Add the shortcut** uses **Ctrl+Alt+G**.
 
 While you hold it, the mouse wheel changes the level, left and right click choose the channel and the middle button mutes. The arrow keys work too, and so do a gamepad's D-pad and **A**. Let go and it's gone. While it's showing, the game doesn't get the mouse wheel or clicks. It shows over games in borderless or windowed mode, not in exclusive fullscreen.
 
@@ -437,6 +437,10 @@ Voicemeeter needs its own driver so apps can send sound to it, and VB-Cables add
 
 A Bluetooth headset can't play stereo and use its mic at the same time. As soon as an app opens the headset's mic (Discord, a game's voice chat, a browser tab, even a Voicemeeter input), Windows switches the headset to its hands-free call mode, which sounds mono and muffled. Sleekmeeter notices, and says which app did it on the overlay, in the mixer and in **Audio Event History**. The crackle doctor then explains how to fix it: choose another mic in that app, or switch off the headset's Hands-Free service in Windows' Bluetooth settings. Sleekmeeter only watches; it never closes the app or changes the device. Turn the warning off in **Settings → Audio devices**. Headsets with their own USB dongle look like any USB headset to Windows, so they aren't covered.
 
+**Battery:** a Bluetooth headset that tells Windows how full its battery is shows it beside the output it plays through. Sleekmeeter warns you on the overlay at 20% and again at 10%. Many headsets don't report it, and ones on their own USB dongle can't, so nothing shows for those. The battery stays visible when you hide the line with device names; with all of them hidden, it stands beside the output's icon. Turn the warning off in **Settings → Audio devices**.
+
+**Headphones on a Sennheiser BTD 700:** the dongle doesn't know their battery, but some Sennheiser headphones tell anyone who asks over Bluetooth. Tick **Show the battery of the headphones on my BTD 700 dongle** in **Settings → Audio devices** and this PC's own Bluetooth asks them about every 10 minutes, without pairing. The PC needs Bluetooth switched on with its aerial connected, and the headphones in the same room. Some models only answer just after you switch them on, so the level can be up to an hour old. With several Sennheiser headphones nearby, it reads the nearest pair.
+
 ### Sennheiser BTD 700: Gaming mode by itself
 
 The Sennheiser BTD 700 is a USB dongle that plays to Bluetooth headphones. Its **Gaming** mode has less delay, but normally you have to pick it in Sennheiser Dongle Control again after your headphones connect. Turn on **Settings → Audio devices → Switch a Sennheiser BTD 700 dongle to Gaming mode** and Sleekmeeter does it for you, about a second after they connect. It's off until you turn it on.
@@ -471,7 +475,11 @@ In **Settings → Controls & remote → Shortcuts**, set an action to **Push to 
 
 **New apps:** the first time an app makes sound, a card asks which channel it should play through, with the likeliest one first. **Leave it where it is** changes nothing, and Sleekmeeter doesn't ask about that app again. Untick it in **Settings → Appearance & layout → Mixer layout** to never be asked.
 
-**Apps → Volumes** lists programs with Windows audio sessions. A green dot means the app is playing right now. Double-click a slider to put it back to 100%. An app that names its own sound is listed by that name. Apps built on WebView2 that don't, share the row **Msedgewebview2**. Volume and mute are separate for each named app, but Windows keeps one output device for all WebView2 apps, so sending one to another device can move the others too.
+**Apps → Volumes** lists programs with Windows audio sessions. A green dot means the app is playing right now. Double-click a slider to put it back to 100%. An app that names its own sound is listed by that name. Apps built on WebView2 that don't, share the row **Msedgewebview2**. Volume and mute are separate for each named app, but Windows keeps one output device for all WebView2 apps, so sending one to another device can move the others too. When you put two of them on different channels, Sleekmeeter says so and offers to move them together. If you had set up **Msedgewebview2** in an earlier version, Sleekmeeter offers to move that to the first app it recognizes.
+
+**Background** next to an app says what it does while you use another window, for example a game you Alt+Tab out of. **Muted** silences it, and 10% to 50% turns it down to that volume, so you still hear a queue or a lobby. It goes back to its own volume when you return. An app you muted yourself stays muted, and if you unmute an app or change its volume while it's in the background, that stays too. Sleekmeeter's own windows don't count as another window. Everything is put back when you quit Sleekmeeter.
+
+**From a shortcut, macro, MIDI button or chat command:** the **App volume** actions turn one app up or down, set its volume or mute it. Pick **The app in front** to control whichever app you're using, so one pair of keys works in every game. The app has to have made sound already. A MIDI knob or fader can move an app's volume with **App volume: move with a knob or fader**, and a button's light shows whether the app is muted. On a Stream Deck, the **App volume** dial can control the app in front too.
 
 **Keep apps at a similar loudness** turns loud apps down so they match the others. Set how loud they should be, and press **Level** next to an app to leave it out. The volume you set stays the most an app gets, and it comes back when you switch this off or quit Sleekmeeter. Windows can't make a quiet app louder than 100%, so if a quiet one still stands out, lower the loudness.
 
@@ -653,7 +661,7 @@ Under **Settings → Controls & remote → Sleekmeeter Remote** there is a secon
 
 ### Chat commands and stream events
 
-Let chat, or just your mods, run things while you stream. In **Settings → Connected apps → Chat commands and stream events**, enter your channel name and add commands such as `!brb` (Be right back), `!scene` (load a scene) or `!sound` (play a sound). Leave the last box empty and the command uses what's typed after it, so `!sound airhorn` plays *airhorn* and `!scene Gaming` loads *Gaming*. Other actions include muting a channel, switching output profiles, ducking and recording.
+Let chat, or just your mods, run things while you stream. In **Settings → Connected apps → Chat commands and stream events**, enter your channel name and add commands such as `!brb` (Be right back), `!scene` (load a scene) or `!sound` (play a sound). Leave the last box empty and the command uses what's typed after it, so `!sound airhorn` plays *airhorn* and `!scene Gaming` loads *Gaming*. Other actions include muting a channel, changing one app's volume, switching output profiles, ducking and recording.
 
 Sleekmeeter joins your chat as a silent, anonymous viewer: **no sign-in, nothing is ever posted**, and it only reacts to the exact commands you add. Choose who may use them: only you, you and your mods (the default), or everyone. A wait time stops a command from being spammed.
 
@@ -714,7 +722,7 @@ Double-click the tray icon to open a small volume panel: one fader and mute butt
 
 ### Shortcuts and the volume overlay
 
-Global shortcuts work in any app. The defaults are **Ctrl+Alt+M** (mute input 1), **Ctrl+Alt+Up / Down** (A1 volume) and **Ctrl+Alt+S** (show or hide Sleekmeeter); change or add them in Settings, including hold-to-talk, setting an exact level, turning up or down by a number of dB, solo, sending an input to an output, switching output profiles, talk-over ducking, OBS and recording. When a level changes while Sleekmeeter isn't in front — from a shortcut, a MIDI controller or a Stream Deck — a small overlay shows which channel changed and its new level. Choose which screen it appears on in **Settings → Appearance & layout → Volume overlay**, and untick **Show in the volume overlay** in a channel's settings to leave that channel out. To get rid of the overlay completely, including messages like Be right back and warnings like "You're muted", untick **Show the volume overlay** there.
+Global shortcuts work in any app. The defaults are **Ctrl+Alt+M** (mute input 1), **Ctrl+Alt+Up / Down** (A1 volume) and **Ctrl+Alt+S** (show or hide Sleekmeeter); change or add them in Settings, including hold-to-talk, setting an exact level, one app's volume (**App volume**), turning up or down by a number of dB, solo, sending an input to an output, switching output profiles, talk-over ducking, OBS and recording. When a level changes while Sleekmeeter isn't in front — from a shortcut, a MIDI controller or a Stream Deck — a small overlay shows which channel changed and its new level. Choose which screen it appears on in **Settings → Appearance & layout → Volume overlay**, and untick **Show in the volume overlay** in a channel's settings to leave that channel out. To get rid of the overlay completely, including messages like Be right back and warnings like "You're muted", untick **Show the volume overlay** there.
 
 For an input you've assigned apps to (in **Apps**), the overlay shows the app's own icon instead of the channel's, for example Spotify on Music or Discord on your chat input. If several apps are assigned, the one playing on that input comes first, then one that's running. If none of them is running, the channel keeps its own icon. To always use the channel icons, untick **Show the app's icon for an input you've assigned apps to**.
 
@@ -734,6 +742,8 @@ Then give a shortcut, MIDI button, Stream Deck key, chat command or automatic ru
 - **Share:** in **Scenes** and in **Macros**, **Share…** saves scenes, macros and EQ presets to one file, with the sounds they use. **Import shared…** adds them to someone else's Sleekmeeter without replacing anything. Network addresses, passwords and plugin folders are left out, and imported macros don't run until you run them.
 
 ### Renaming and updating scenes
+
+Tick **Include app volumes, and which channel each app plays on** before saving to keep each app's Windows volume, mute and channel in the scene too. It works for a whole scene, and with **Save selected controls only**, where you can leave every channel unticked to save only the apps. Loading it changes only the apps in it. One that isn't open gets its channel when it starts, but keeps the volume it had. App volumes stay out of scenes you share.
 
 In **Scenes**, **Update** saves the mix as it is now over a scene (press it twice). A scene that only covers some channels or controls keeps covering the same ones. **Rename** also changes the name in your rules, shortcuts, MIDI buttons, Twitch commands and OBS settings. Stream Deck keys follow too (plugin 0.25). Keys on a page you don't have open keep working, and change their name when you open it.
 

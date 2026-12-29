@@ -23,7 +23,11 @@ impl<T> LockExt<T> for std::sync::Mutex<T> {
 mod actions;
 mod appicon;
 mod apps;
+mod appctl;
 mod appvol;
+mod bgmute;
+mod btbattery;
+mod sceneapps;
 mod audio_events;
 mod autolevel;
 mod backups;
@@ -53,6 +57,8 @@ mod history;
 mod hold;
 mod hooks;
 mod layers;
+#[cfg(windows)]
+mod lebattery;
 mod listening;
 mod loudness;
 mod macros;
@@ -362,6 +368,12 @@ async fn driver_check() -> Result<Vec<Value>, String> {
         .map_err(|e| e.to_string())
 }
 
+/// The battery of the Bluetooth headsets that report one (btbattery.rs).
+#[tauri::command]
+fn headset_battery() -> Value {
+    btbattery::status()
+}
+
 /// Who has a Bluetooth headset in call mode: { users: [{ device, app }] }.
 #[tauri::command]
 fn bt_status() -> Value {
@@ -639,11 +651,13 @@ async fn app_volumes() -> Result<Vec<Value>, String> {
 
 #[tauri::command]
 async fn app_volume_set(
+    app: AppHandle,
     exe: String,
     volume: Option<f32>,
     mute: Option<bool>,
 ) -> Result<(), String> {
     tauri::async_runtime::spawn_blocking(move || {
+        bgmute::forget(&app, &exe, volume.is_some(), mute.is_some());
         let result = appvol::set(&exe, volume, mute);
         appvol::invalidate_snapshot();
         result
@@ -803,6 +817,7 @@ fn scene_save(
     vm: State<'_, Vm>,
     name: String,
     scope: Option<Value>,
+    apps: Option<bool>,
 ) -> Result<(), String> {
     static SAVING: std::sync::Mutex<()> = std::sync::Mutex::new(());
     let _saving = SAVING.lock().map_err(|e| e.to_string())?;
@@ -815,6 +830,9 @@ fn scene_save(
         if let Some(api) = &vm.api {
             let edition = snap["edition"].as_i64().unwrap_or(2);
             partial_scene::add_sound(&mut scene, edition, |n| api.get_float(n));
+        }
+        if scope["apps"] == true {
+            scene["apps"] = sceneapps::now(&app);
         }
         // Validate all captured values before replacing an existing scene.
         partial_scene::script(&scene, &snap)?;
@@ -859,7 +877,11 @@ fn scene_save(
             }
         };
         let levels = fades::levels_snapshot(&app).to_string();
-        let mics = micfx::scene_snapshot(&app).to_string();
+        let mut mics = micfx::scene_snapshot(&app);
+        if apps == Some(true) {
+            mics[sceneapps::KEY] = sceneapps::now(&app);
+        }
+        let mics = mics.to_string();
         partial_scene::replace_files(
             &path,
             &contents,
@@ -925,12 +947,21 @@ fn scene_preview(app: AppHandle, name: String) -> Result<Value, String> {
             saved["currentMics"][micfx::SCENE_AUTO_UPMIX] =
                 app.state::<Settings>().0.locked()["autoUpmix"].clone();
         }
+        if scope["apps"] == true && saved["apps"].is_object() {
+            saved["mics"][sceneapps::KEY] = saved["apps"].clone();
+            saved["currentMics"][sceneapps::KEY] = sceneapps::now(&app);
+        }
         return Ok(saved);
+    }
+    let mics = read(path.with_extension("micfx.json"));
+    let mut current = micfx::scene_snapshot(&app);
+    if mics.as_ref().is_some_and(|m| m[sceneapps::KEY].is_object()) {
+        current[sceneapps::KEY] = sceneapps::now(&app);
     }
     Ok(json!({
         "channels": read(fades::levels_path(&path)),
-        "mics": read(path.with_extension("micfx.json")),
-        "currentMics": micfx::scene_snapshot(&app),
+        "mics": mics,
+        "currentMics": current,
     }))
 }
 
@@ -1119,6 +1150,7 @@ fn settings_set(app: AppHandle, value: Value) -> Result<Value, String> {
         "ruleDays",
         "deviceEqLive",
         "autoLevelOwn",
+        "bgMutedNow",
         "brbLive",
     ] {
         value[k] = current[k].clone();
@@ -1329,6 +1361,17 @@ fn run_shortcut(app: &AppHandle, action: &Value, pressed: bool) {
             if let Err(e) = actions::perform(&app, &kind, &target) {
                 log_warn!("Shortcut {kind}: {e}");
                 show_osd_alert(&app, "Scene", &e, "scene");
+            }
+        });
+        return;
+    }
+    // Reading every app's sound takes a moment too.
+    if appctl::KINDS.contains(&kind) {
+        let (app, kind) = (app.clone(), kind.to_owned());
+        std::thread::spawn(move || {
+            if let Err(e) = actions::perform(&app, &kind, &target) {
+                log_warn!("Shortcut {kind}: {e}");
+                show_osd_text(&app, "App volume", &e, false, "music");
             }
         });
         return;
@@ -4856,6 +4899,7 @@ fn main() {
             open_windows_page,
             driver_check,
             bt_status,
+            headset_battery,
             coach_start,
             coach_stop,
             coach_status,
@@ -5063,6 +5107,7 @@ fn main() {
                 twitch::spawn(handle.clone());
                 chat::spawn(handle.clone());
                 autolevel::spawn(handle.clone());
+                bgmute::spawn(handle.clone());
                 remote::spawn(handle.clone());
                 replay::spawn(handle.clone());
                 loudness::spawn(handle.clone());
@@ -5081,7 +5126,10 @@ fn main() {
                 routing::watch_sessions();
                 backups::spawn(handle.clone());
                 btwatch::spawn(handle.clone());
+                btbattery::spawn(handle.clone());
                 btd700::spawn(handle.clone());
+                #[cfg(windows)]
+                lebattery::spawn(handle.clone());
                 power::spawn(handle.clone());
                 discord::spawn(handle.clone());
                 hooks::spawn(handle.clone());
@@ -5171,6 +5219,7 @@ fn main() {
             // Ducked or fading channels go straight back to their own level.
             fades::release(_handle, api.as_deref());
             autolevel::release(_handle);
+            bgmute::release(_handle);
             sleeptimer::release(_handle);
             // Give Voicemeeter's audio insert back before logging out.
             micfx::shutdown(_handle, api.as_deref());

@@ -20,6 +20,8 @@ pub struct Endpoint {
     pub path: String,
     /// The sample rate Windows runs the device at in shared mode.
     pub rate: Option<u32>,
+    /// What Windows calls the whole thing this is part of (one headset has several devices).
+    pub container: Option<[u8; 16]>,
 }
 
 impl Endpoint {
@@ -71,6 +73,13 @@ pub fn parse_format(bytes: &[u8]) -> Option<(u32, u16)> {
     read(bytes)
 }
 
+/// The container id: a property value's 8 bytes of header, then the id. Windows gives sound
+/// devices that belong to nothing (virtual cables) one that's all zeros and FFs.
+fn parse_container(bytes: &[u8]) -> Option<[u8; 16]> {
+    let id: [u8; 16] = bytes.get(8..24)?.try_into().ok()?;
+    (id[..8] != [0; 8]).then_some(id)
+}
+
 /// Every endpoint Windows knows (working or not).
 #[cfg(windows)]
 pub fn list() -> Vec<Endpoint> {
@@ -81,6 +90,7 @@ pub fn list() -> Vec<Endpoint> {
     const ADAPTER: &str = "{b3f8fa53-0004-438e-9003-51a46e139bfc},6"; // "FiiO K11"
     const PATH: &str = "{b3f8fa53-0004-438e-9003-51a46e139bfc},2"; // "{1}.USB\VID_…"
     const FORMAT: &str = "{f19f064d-082c-4e27-bc73-6882a1bb8e4c},0"; // PKEY_AudioEngine_DeviceFormat
+    const CONTAINER: &str = "{8c7ed206-3f8a-4827-b3ab-ae9e1faefc6c},2"; // PKEY_Device_ContainerId
     let hklm = RegKey::predef(HKEY_LOCAL_MACHINE);
     let mut out = Vec::new();
     for (flow, capture) in [("Render", false), ("Capture", true)] {
@@ -115,6 +125,7 @@ pub fn list() -> Vec<Endpoint> {
                 full,
                 path: props.get_value(PATH).unwrap_or_default(),
                 rate: format.map(|f| f.0),
+                container: props.get_raw_value(CONTAINER).ok().and_then(|v| parse_container(&v.bytes)),
             });
         }
     }
@@ -160,6 +171,16 @@ mod tests {
         assert_eq!(parse_format(&v), Some((16000, 1)));
         assert_eq!(parse_format(&[0x41, 0, 0, 0]), None);
         assert_eq!(parse_format(&[9; 24]), None);
+    }
+
+    #[test]
+    fn reads_the_container_but_not_the_one_for_none() {
+        let mut v = vec![0x48, 0, 0, 0, 1, 0, 0, 0];
+        v.extend(1..=16u8);
+        assert_eq!(parse_container(&v).map(|c| c[15]), Some(16));
+        let none = [&[0x48, 0, 0, 0, 1, 0, 0, 0][..], &[0; 8], &[0xff; 8]].concat();
+        assert_eq!(parse_container(&none), None);
+        assert_eq!(parse_container(&v[..20]), None);
     }
 
     #[test]

@@ -201,11 +201,12 @@ fn channel<'a>(snapshot: &'a Value, key: &str) -> Option<&'a Value> {
     None
 }
 pub fn validate_scope(scope: &Value, snapshot: &Value) -> Result<Vec<String>, String> {
+    // App volumes belong to no channel, so a scene can be only those.
     let channels = scope["channels"]
         .as_array()
-        .filter(|a| !a.is_empty())
+        .filter(|a| !a.is_empty() || selected(scope, "apps"))
         .ok_or("Select at least one channel")?;
-    if !["levels", "mutes", "routes", "micProcessing", "busModes"]
+    if !["levels", "mutes", "routes", "micProcessing", "busModes", "apps"]
         .iter()
         .chain(&SOUND)
         .any(|k| selected(scope, k))

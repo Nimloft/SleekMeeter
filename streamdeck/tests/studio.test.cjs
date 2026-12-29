@@ -209,6 +209,20 @@ test('Macro, solo and OBS keys show their state, setup and update states',()=>{
  assert.match(show('obs',{what:'record'}),/START RECORD/);assert.match(show('obs',{what:'replay'}),/START BUFFER/);
  e.st.soundsPlaying=['Horn'];assert.match(show('sound',{sound:'Horn'}),/PLAYING/);
 });
+test('An app dial set to WebView2 follows the app behind it',()=>{
+ const old={exe:'msedgewebview2.exe',step:5},furrow={exe:'furrow.exe',name:'Furrow',webview:true},notes={exe:'notes.webview2.exe',name:'Notes',webview:true},chrome={exe:'chrome.exe',name:'Chrome'};
+ assert.equal(studio.appNow(old.exe,[chrome,furrow]),'furrow.exe');
+ for(const apps of [[chrome],[furrow,notes],[furrow,{exe:old.exe,webview:true}]])assert.equal(studio.appNow(old.exe,apps),old.exe);
+ assert.equal(studio.appNow('spotify.exe',[furrow]),'spotify.exe');
+ // The app in front: the one Sleekmeeter names, nothing without sound, and a note from an older one.
+ assert.equal(studio.appNow('@front',[chrome,furrow],'chrome.exe'),'chrome.exe');
+ assert.equal(studio.appNow('@front',[chrome],null),'');
+ const dial=(app,front)=>decodeURIComponent(studio.renderAppDial({settings:{exe:'@front',appName:'The app in front'}},{status:'ok',app,front}));
+ assert.match(dial({...chrome,volume:40},'chrome.exe'),/CHROME[\s\S]*40/);assert.match(dial(null,null),/APP IN FRONT/);assert.match(dial(null,undefined),/UPDATE SLEEKMEETER/);
+ const renames=[{kind:'app',from:old.exe,to:'furrow.exe'}];
+ assert.deepEqual(studio.followApp(old,[furrow,notes],renames),{exe:'furrow.exe',step:5,appName:'Furrow'});
+ for(const [s,apps,r] of [[old,[notes],renames],[old,[furrow,{exe:old.exe}],renames],[old,[furrow],undefined],[{},[furrow],renames],[{exe:'chrome.exe'},[furrow],renames]])assert.equal(studio.followApp(s,apps,r),null);
+});
 test('Keys follow what was renamed in Sleekmeeter, and leave a name that is still in use alone',()=>{
  const st={scenes:['Late night'],outputs:['Desk'],macros:[],sounds:['Horn'],renames:[{kind:'scene',from:'Gaming',to:'Evening'},{kind:'output',from:'Speakers',to:'Desk'},{kind:'scene',from:'Evening',to:'Late night'},{kind:'sound',from:'Horn',to:'Gone'}]};
  assert.deepEqual(studio.followRenames('scene',{scene:'Gaming',showText:false},st),{scene:'Late night',showText:false});

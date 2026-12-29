@@ -422,10 +422,16 @@ pub fn export(app: &AppHandle, picked: &Value) -> Result<Option<Value>, String> 
         };
         let (text, utf8) = xml_text(&bytes);
         let text = without_network(&text);
+        let (mut partial, mut mics) = (side("partial.json"), side("micfx.json"));
+        if !crate::sceneapps::leave_out(&mut partial, &mut mics) {
+            if list("scenes").contains(name) {
+                return Err(format!("“{name}” only has app volumes, which can't be shared"));
+            }
+            continue;
+        }
         out_scenes.push(
             json!({ "name": name, "xml": STANDARD.encode(xml_bytes(&text, utf8)),
-            "partial": side("partial.json"), "levels": side("levels.json"),
-            "micfx": side("micfx.json") }),
+            "partial": partial, "levels": side("levels.json"), "micfx": mics }),
         );
     }
     let mut out_sounds = Vec::new();
@@ -728,11 +734,9 @@ pub fn apply(app: &AppHandle, choice: BTreeMap<String, String>) -> Result<Value,
             migration::plugins(&mut x, &[], &mut Vec::new());
             x.is_object().then(|| x.to_string().into_bytes())
         };
-        let (partial, levels, mics) = (
-            side(s["partial"].clone()),
-            side(levels),
-            side(s["micfx"].clone()),
-        );
+        let (mut partial, mut mics) = (s["partial"].clone(), s["micfx"].clone());
+        crate::sceneapps::leave_out(&mut partial, &mut mics);
+        let (partial, levels, mics) = (side(partial), side(levels), side(mics));
         crate::partial_scene::replace_files(
             &path,
             &xml_bytes(&text, utf8),
@@ -908,6 +912,7 @@ pub fn strip_secrets(value: &mut Value) {
     if let Value::Object(m) = value {
         m.remove("discordToken");
         m.remove("autoLevelOwn");
+        m.remove("bgMutedNow");
         m.remove("brbLive");
     }
     if value["discord"].is_object() {

@@ -239,14 +239,16 @@ $("#sceneSave").addEventListener("submit", async (e) => {
   e.preventDefault();
   const n = $("#sceneName").value.trim().replace(/[\\/:*?"<>|]/g, "");
   if (!n) return;
+  const apps = $("#sceneApps").checked;
   const scope = $("#scenePartial").checked ? {
     channels: [...$("#sceneChannels").querySelectorAll("input:checked")].map((c) => c.value),
     levels: $("#sceneLevels").checked, mutes: $("#sceneMutes").checked,
     routes: $("#sceneRoutes").checked, micProcessing: $("#sceneMics").checked,
     busModes: layout.edition >= 2 && $("#sceneBusModes").checked,
-    eq: layout.edition >= 2 && $("#sceneEq").checked, effects: layout.edition >= 3 && $("#sceneEffects").checked
+    eq: layout.edition >= 2 && $("#sceneEq").checked, effects: layout.edition >= 3 && $("#sceneEffects").checked, apps
   } : null;
-  if (scope && (!scope.channels.length || !Object.entries(scope).some(([k, on]) => k !== "channels" && on))) { toast("Select at least one channel and control."); return; }
-  try { await engine.saveScene(n, scope); nameTaken("scene", n); $("#sceneName").value = ""; setScene(n); toast(`Saved “${n}”`); renderScenes(); } catch (err) { fail(err); }
+  // App volumes belong to no channel, so they can be saved on their own.
+  if (scope && !apps && (!scope.channels.length || !Object.entries(scope).some(([k, on]) => k !== "channels" && on))) { toast("Select at least one channel and control."); return; }
+  try { await engine.saveScene(n, scope, apps); nameTaken("scene", n); $("#sceneName").value = ""; setScene(n); toast(`Saved “${n}”`); renderScenes(); } catch (err) { fail(err); }
 });
 dlg.addEventListener("click", (e) => { if (e.target === dlg) dlg.close(); });

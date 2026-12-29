@@ -291,10 +291,12 @@ try {
   await waitFor("typeof showGameMix === 'function'", 'The in-game mixer page loads');
   assert.deepEqual(await run(`(() => {
     const channels = Array.from({ length: 10 }, (_, i) => ({ kind: i < 7 ? 'strip' : 'bus', i, name: 'A long channel name ' + i, own: true, gain: -6, mute: i === 3 }));
-    document.body.style.width = '920px'; showGameMix({ theme: 'glass', chosen: 3, channels });
+    channels.push({ kind: 'app', i: 0, name: 'A game with a long name', own: true, volume: 80, mute: false });
+    document.body.style.width = '1024px'; showGameMix({ theme: 'glass', chosen: 3, channels });
     const on = [...document.querySelectorAll('.ch.on')];
-    return [document.querySelectorAll('.ch').length, on.length, on[0].querySelector('.value').textContent, document.getElementById('panel').offsetWidth <= 916, document.getElementById('panel').offsetHeight <= 238];
-  })()`), [10, 1, 'Muted', true, true]);
+    return [document.querySelectorAll('.ch').length, on.length, on[0].querySelector('.value').textContent, document.getElementById('panel').offsetWidth <= 1012, document.getElementById('panel').offsetHeight <= 238];
+  })()`), [11, 1, 'Muted', true, true]);
+  assert.deepEqual(await run(`(() => { const app = [...document.querySelectorAll('.ch')].at(-1); return [app.querySelector('.value').textContent, app.classList.contains('first-out'), app.querySelector('.fill').style.transform]; })()`), ['80%', true, 'scaleY(0.8)']);
 
   assert.deepEqual(errors, [], 'No uncaught browser exceptions');
   console.log('PASS: Output balance, feeds, silent channels, the right-click menu, mix tabs, Balance my mix, the in-game mixer, new apps, views, history, A/B, several channels and the header.');

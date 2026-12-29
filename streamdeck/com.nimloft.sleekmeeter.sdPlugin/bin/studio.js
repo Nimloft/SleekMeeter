@@ -329,12 +329,14 @@ function renderTrackDial(c,media={}) {
   return base(200,100,clip+art+words+timeline,C.cyan);
 }
 function renderAppDial(c,a) {
-  const s=c.settings||{},name=(a.app&&a.app.name)||s.appName||'';
+  const s=c.settings||{},name=(a.app&&a.app.name)||s.appName||'',inFront=s.exe===FRONT;
   const note=(line1,line2,color=C.amber)=>base(200,100,text(T(line1),12,43,12,color)+text(T(line2),12,64,11,C.subtle),color);
   if(a.status==='old')return note('UPDATE SLEEKMEETER','App volume needs a newer app');
   if(a.status==='key')return note('WRONG KEY','Check the connection');
   if(a.status!=='ok')return note('SLEEKMEETER OFFLINE','Check the connection');
   if(!s.exe)return note('CHOOSE AN APP','Open action settings');
+  if(inFront&&a.front===undefined)return note('UPDATE SLEEKMEETER','App in front: newer app');
+  if(inFront&&!a.app)return note('APP IN FRONT','Not playing audio',C.muted);
   if(!a.app)return note(fit(name.toUpperCase(),23),'Not playing audio',C.muted);
   const muted=a.app.mute,color=muted?C.red:C.cyan;
   const heading=s.showText!==false?text(fit(name.toUpperCase(),23),12,22,10,C.subtle):'';
@@ -415,4 +417,21 @@ function followRenames(action,settings,st){
   }
   return changed?next:null;
 }
-module.exports={setWords,followRenames,THEMES,BUS_MODES,busModeName,renderDuckDial,balanceLabel,renderBalanceDial,renderOutBalanceDial,busIndex,partOutputs,outputsLabel,renderNote,renderKey,renderDial,renderNowPlaying,renderNowPlayingKey,renderTrackDial,renderAppDial,time,profileSettings};
+// The app a dial controls now. Apps built on WebView2 were all listed as WebView2 itself until
+// 0.25.0-beta.5: a dial set to that uses the one it was, when there's only one it can be.
+// FRONT is whichever app you're using ("" when it has no sound).
+const WEBVIEW='msedgewebview2.exe',FRONT='@front';
+function appNow(exe,apps,front){
+  if(exe===FRONT)return front||'';
+  if(exe!==WEBVIEW||apps.some(a=>a.exe===exe))return exe;
+  const named=apps.filter(a=>a.webview);
+  return named.length===1?named[0].exe:exe;
+}
+// Its settings were moved to the app's own name in Sleekmeeter: the dial keeps that name.
+function followApp(settings,apps,renames){
+  const s=settings||{},have=exe=>apps.some(a=>a.exe===exe);
+  if(!s.exe||have(s.exe)||!Array.isArray(renames))return null;
+  const to=renames.filter(r=>r&&r.kind==='app'&&r.from===s.exe&&typeof r.to==='string').pop()?.to,app=apps.find(a=>a.exe===to);
+  return app?{...s,exe:to,appName:app.name}:null;
+}
+module.exports={setWords,followRenames,appNow,followApp,THEMES,BUS_MODES,busModeName,renderDuckDial,balanceLabel,renderBalanceDial,renderOutBalanceDial,busIndex,partOutputs,outputsLabel,renderNote,renderKey,renderDial,renderNowPlaying,renderNowPlayingKey,renderTrackDial,renderAppDial,time,profileSettings};

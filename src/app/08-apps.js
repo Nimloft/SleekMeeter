@@ -33,6 +33,7 @@ function readAppSessions(fresh = false) {
     if (generation !== appSessionGeneration) return readAppSessions();
     appSessionSnapshot = { list: list || [], at: performance.now() };
     keepAppNames(appSessionSnapshot.list);
+    rememberWebviewApps(appSessionSnapshot.list);
     return appSessionSnapshot.list;
   }, error => {
     if (generation !== appSessionGeneration) return readAppSessions();
@@ -235,7 +236,7 @@ function makeAppRow(a) {
   el.className = "app-row";
   el.innerHTML = `<span class="app-name"><i class="live" aria-hidden="true"></i><span class="av" aria-hidden="true"></span><span class="t"></span></span>`
     + `<input type="range" min="0" max="100" step="1"><output></output><button type="button" class="tog mute" aria-pressed="false">Mute</button>`
-    + `<div class="app-route"><select class="route" title="Which output this app plays to"></select><button type="button" class="tog app-level" title="Keep this app at a similar loudness to the others" hidden>Level</button><small class="app-route-status" hidden></small></div>`;
+    + `<div class="app-route"><select class="route" title="Which output this app plays to"></select><button type="button" class="tog app-level" title="Keep this app at a similar loudness to the others" hidden>Level</button><select class="app-bg" title="What this app does while you use another window"></select><small class="app-route-status" hidden></small></div>`;
   const row = { el, slider: $("input", el), out: $("output", el), mute: $(".mute", el), name: $(".t", el), live: $(".live", el), route: $(".route", el), pids: a.pids || [], lockUntil: 0, isMuted: false };
   row.route.setAttribute("aria-label", `Output for ${a.name}`);
   row.route.addEventListener("change", async () => {
@@ -251,6 +252,19 @@ function makeAppRow(a) {
     al.skip = leave ? [...al.skip, a.exe] : al.skip.filter((x) => x !== a.exe);
     saveSettings();
     row.level.setAttribute("aria-pressed", String(!leave));
+  });
+  row.bg = $(".app-bg", el);
+  row.bg.hidden = a.exe === "system sounds";
+  row.bg.setAttribute("aria-label", `${a.name} in the background`);
+  row.bg.append(new Option("Background: normal", ""), new Option("Background: muted", "mute"));
+  for (const v of [10, 20, 30, 50]) row.bg.append(new Option(`Background: ${v}%`, v));
+  row.bg.addEventListener("change", () => {
+    const v = row.bg.value, others = (settings.bgMute || []).filter((x) => x !== a.exe);
+    settings.bgMute = v ? [...others, a.exe] : others;
+    settings.bgVolume = { ...settings.bgVolume };
+    if (+v) settings.bgVolume[a.exe] = +v; else delete settings.bgVolume[a.exe];
+    saveSettings();
+    paintAppBackground(row, a.exe);
   });
   row.slider.setAttribute("aria-label", `${a.name} volume`);
   row.slider.addEventListener("input", () => {
@@ -271,6 +285,13 @@ function makeAppRow(a) {
   });
   return row;
 }
+// What an app does while another window is in front (bgmute.rs): nothing, muted, or turned down.
+function paintAppBackground(row, exe) {
+  const v = (settings.bgMute || []).includes(exe) ? String(settings.bgVolume?.[exe] || "mute") : "";
+  if (![...row.bg.options].some((o) => o.value === v)) row.bg.append(new Option(`Background: ${v}%`, v));
+  if (document.activeElement !== row.bg || row.bg.value === v) row.bg.value = v;
+  row.bg.classList.toggle("on", !!v);
+}
 function updateAppRow(row, a) {
   row.session = a;
   row.name.textContent = a.name;
@@ -284,6 +305,7 @@ function updateAppRow(row, a) {
   row.pids = a.pids || [];
   row.level.hidden = !AL().on;
   row.level.setAttribute("aria-pressed", String(!AL().skip.includes(a.exe)));
+  paintAppBackground(row, a.exe);
   row.route.disabled = !row.pids.length;
   row.live.classList.toggle("on", !!a.active);
   row.live.title = a.active ? "Playing sound" : "Not playing right now";
@@ -434,6 +456,60 @@ function playbackRouteName(id, input = channelForDevice(id)) {
 // Old sessions can linger on a device after an app moves. Prefer the currently active streams.
 const livePlaybackEndpoints = (app) => app?.activeEndpoints || (app?.active ? app.endpoints || [] : []);
 const playbackEndpoints = (app) => livePlaybackEndpoints(app).length ? livePlaybackEndpoints(app) : app?.endpoints || [];
+
+/* ---------- apps built on WebView2 ---------- */
+// They play sound through WebView2, so until 0.25.0-beta.5 they all counted as one app. Each has
+// its own volume, but Windows keeps one output device for all of them: the last one moved wins.
+const WEBVIEW = "msedgewebview2.exe";
+const isWebviewApp = (exe) => exe === WEBVIEW || /\.webview2\.exe$/i.test(exe) || !!settings.webviewApps?.includes(exe);
+// Kept, so an app that's closed now still counts.
+function rememberWebviewApps(running) {
+  const fresh = running.filter((a) => a.webview && !isWebviewApp(a.exe)).map((a) => a.exe);
+  if (!fresh.length || SIDE) return;
+  settings.webviewApps = [...(settings.webviewApps || []), ...fresh].slice(-60);
+  saveSettings();
+}
+const webviewClash = (exe, id) => !id || !isWebviewApp(exe) ? [] : Object.entries(settings.appRoutes || {})
+  .filter(([other, saved]) => other !== exe && saved && isWebviewApp(other) && !samePlaybackDevice(saved, id)).map(([other]) => other);
+// Says so when the app just moved shares its device with others saved to a different one.
+// Returns whether there was anything to say.
+function warnWebviewClash(exe, id, input, target, notice = toast, undo = null) {
+  const others = webviewClash(exe, id);
+  if (!others.length) return false;
+  const names = others.map(exeName).join(", ");
+  const together = { label: others.length === 1 ? `Move ${names} too` : "Move them too", run: async () => {
+    for (const other of others) if (!await applyAppAssignment(other, id, input)) return;
+    notice(`${[exe, ...others].map(exeName).join(", ")} now play through ${target}.`);
+  } };
+  notice(`Windows keeps one output for ${[exe, ...others].map(exeName).join(", ")}, because they all use WebView2. Moving ${exeName(exe)} to ${target} moves the rest too.`, undo ? [together, undo] : together, 15000);
+  return true;
+}
+// What was saved while the app was still listed as Msedgewebview2.
+const oldWebviewSettings = () => !!settings.appRoutes?.[WEBVIEW] || !!settings.autoLevel?.skip?.includes(WEBVIEW);
+let webviewOffer = "";
+function offerWebviewSettings(running) {
+  if (SIDE || webviewOffer || !oldWebviewSettings()) return;
+  const app = running.find((a) => a.pids?.length && a.exe !== WEBVIEW && isWebviewApp(a.exe) && !(settings.webviewAsked || []).includes(a.exe));
+  if (!app) return;
+  webviewOffer = app.exe;
+  settings.webviewAsked = [...(settings.webviewAsked || []), app.exe].slice(-40);
+  saveSettings();
+  setTimeout(() => { webviewOffer = ""; }, 21000);
+  toast(`${app.name} now has its own row in Apps. What you set for Msedgewebview2 can move to it.`, { label: `Move to ${app.name}`, run: () => moveWebviewSettings(app.exe).catch(fail) }, 20000);
+}
+async function moveWebviewSettings(exe) {
+  const routes = settings.appRoutes || {}, inputs = settings.appRouteInputs || {}, id = routes[WEBVIEW];
+  if (id && !routes[exe] && !await applyAppAssignment(exe, id, inputs[WEBVIEW])) return;
+  delete settings.appRoutes?.[WEBVIEW];
+  delete settings.appRouteInputs?.[WEBVIEW];
+  const al = AL(); // a new object each time
+  if (al.skip.includes(WEBVIEW)) al.skip = [...new Set(al.skip.map((x) => (x === WEBVIEW ? exe : x)))];
+  // Stream Deck dials and shortcuts set to the old name follow this.
+  settings.renames = [...(settings.renames || []).filter((r) => !(r.kind === "app" && r.from === WEBVIEW)), { kind: "app", from: WEBVIEW, to: exe }].slice(-50);
+  if (!await saveNow()) return;
+  paintAppAssignments(); paintTray(); paintStripApps();
+  toast(`${exeName(exe)} has the settings of Msedgewebview2 now`);
+}
 
 /* ---------- saved app assignments ---------- */
 const appAssignments = $("#appAssignments");
@@ -610,6 +686,7 @@ async function saveAssignment(exe, destination) {
   const device = destination && deviceForChannel(destination);
   if (destination && !device) { toast("This input has no available Windows playback device"); return false; }
   if (!await applyAppAssignment(exe, device?.id || "", device && inputReference(destination, device.id))) return false;
+  if (device && warnWebviewClash(exe, device.id, inputReference(destination, device.id), displayName(destination))) return true;
   toast(device ? `${exeName(exe)} assigned to ${displayName(destination)}.`
     : settings.appRoutes?.[exe] === "" ? "Will restore the Windows default when the app plays audio" : "App assignment removed");
   return true;
@@ -666,6 +743,7 @@ async function moveAppAssignment(app, id, input, target, notice = toast) {
     notice(settings.appRoutes?.[exe] === "" ? `${name}: Windows default saved · waiting for audio` : `${name} set to Windows default`, action);
     return;
   }
+  if (warnWebviewClash(exe, id, input, target, notice, action)) return;
   const waiting = `${name}: Saved to ${target} · waiting for audio`;
   const update = notice(`${name}: Checking playback through ${target}…`, action, action ? 12000 : 7000);
   const delays = [0, 450, 650, 900, 1100];
@@ -697,6 +775,13 @@ engine.onAppRouteReset((exe) => {
   if (settings.appRoutes?.[exe] !== "") return;
   delete settings.appRoutes[exe];
   paintAppAssignments(); paintTray(); paintStripApps(); scheduleRouteTrace();
+}).catch(() => {});
+// A scene changed which apps play where (sceneapps.rs).
+engine.onAppRoutes((r) => {
+  settings.appRoutes = r.routes || {};
+  settings.appRouteInputs = r.inputs || {};
+  invalidateAppSessions();
+  paintAppAssignments(); paintTray(); paintStripApps(); refreshAppRouteOptions(); scheduleRouteTrace();
 }).catch(() => {});
 $("#appAssignBrowse").addEventListener("click", () => $("#appAssignFile").click());
 $("#appAssignFile").addEventListener("change", (e) => {
@@ -1272,6 +1357,7 @@ async function pollTray(fresh = true) {
     paintTray();
     paintAppAssignments();
     checkNewApps();
+    offerWebviewSettings(trayRunning);
   } catch (_) { /* Windows audio unavailable; the tray just stays as it was */ } finally { trayBusy = false; }
 }
 // Something needs to know what's playing: the tray, a saved assignment, or asking about new apps.

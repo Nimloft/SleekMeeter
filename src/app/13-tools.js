@@ -655,6 +655,13 @@ if (!SIDE) engine.onBtCallMode((s) => {
   if (crackleDlg.open) runCrackle();
 }).catch(() => {});
 
+/* ---------- Bluetooth headset battery ---------- */
+if (!PANEL) {
+  const show = (list) => { headsetBattery = Array.isArray(list) ? list : []; for (const ch of chans) if (ch.kind === "bus" && ch.data) paintSub(ch); fitStripsSoon(); };
+  engine.onHeadsetBattery(show).catch(() => {});
+  engine.headsetBattery().then(show).catch(() => {});
+}
+
 /* ---------- mic coach ---------- */
 const coachDlg = $("#coachDlg"), coachInput = $("#coachInput"), coachGo = $("#coachGo");
 const COACH_ENOUGH = 12;

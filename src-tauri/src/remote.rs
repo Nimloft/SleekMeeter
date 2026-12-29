@@ -84,6 +84,12 @@ const ALLOWED: &[&str] = &[
     "medianext",
     "mediaprev",
     "sleeptimer",
+    "appvolup",
+    "appvoldown",
+    "appvol",
+    "appmute",
+    "appmuteon",
+    "appmuteoff",
 ];
 /// What someone with the guest address may do, if it's switched on for them.
 const GUEST_SOUNDS: &[&str] = &["sound", "soundstop", "soundstopone"];
@@ -638,7 +644,10 @@ fn levels_json() -> Value {
 
 /// Apps with an audio session, without the process ids the app's own window uses for routing.
 fn apps_json() -> Result<Value, String> {
-    let apps: Vec<Value> = crate::appvol::list()?
+    let rows = crate::appvol::list()?;
+    let tree = crate::apps::process_tree();
+    let front = crate::appctl::front_pid(&tree).and_then(|p| crate::appctl::app_of(&rows, &tree, p));
+    let apps: Vec<Value> = rows
         .into_iter()
         .map(|a| {
             json!({
@@ -647,10 +656,12 @@ fn apps_json() -> Result<Value, String> {
                 "volume": a["volume"],
                 "mute": a["mute"],
                 "active": a["active"],
+                "webview": a["webview"],
             })
         })
         .collect();
-    Ok(json!({ "apps": apps }))
+    // "front": the app you're using, null when it has no sound.
+    Ok(json!({ "apps": apps, "front": front }))
 }
 
 /// What a request wants to change on an app: its name, then volume (0–100) and/or mute.
@@ -723,6 +734,8 @@ fn handle(app: &AppHandle, c: &Cfg, stream: &mut TcpStream) {
         // { "Strip[1]": "data:image/png;base64,…" } for inputs with a running assigned app.
         ("GET", "/api/appicons") => Ok(app_icons_json(app)),
         ("POST", "/api/appvolume") => app_change(&body).and_then(|(exe, volume, mute)| {
+            let exe = crate::appvol::moved(&app.state::<Settings>().0.locked().clone(), &exe);
+            crate::bgmute::forget(app, &exe, volume.is_some(), mute.is_some());
             crate::appvol::set(&exe, volume, mute).map(|_| json!({}))
         }),
         ("POST", "/api/gain") => set_gain(app, &body),

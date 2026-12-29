@@ -44,8 +44,7 @@ function renderDrawerHead() {
   chip.dataset.color = lk.color;
   chip.innerHTML = svg(lk.icon, 22);
   $("#drawerTitle").textContent = displayName(ch);
-  const sub = subText(ch);
-  $("#drawerSub").textContent = Array.isArray(sub) ? sub.join(" ") : sub;
+  $("#drawerSub").textContent = subLine(ch);
   drawer.dataset.color = lk.color;
   drawerBody.querySelectorAll(".swatch").forEach((s) => s.setAttribute("aria-pressed", String(s.dataset.value === lk.color)));
   drawerBody.querySelectorAll(".icon-pick").forEach((s) => s.setAttribute("aria-pressed", String(s.dataset.value === lk.icon)));

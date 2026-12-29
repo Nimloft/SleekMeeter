@@ -9,11 +9,19 @@ use crate::LockExt;
 
 use serde_json::{json, Value};
 use std::collections::{BTreeMap, HashMap};
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
 type Snapshot = (Instant, Vec<Value>);
 static SNAPSHOT: Mutex<Option<Snapshot>> = Mutex::new(None);
+
+static CHANGES: AtomicU64 = AtomicU64::new(0);
+
+/// How often Sleekmeeter changed an app, to see whether what was read before is still right.
+pub fn changes() -> u64 {
+    CHANGES.load(Ordering::Relaxed)
+}
 
 /// UI readers share one recent scan, including requests that arrive while it runs.
 pub fn snapshot() -> Result<Vec<Value>, String> {
@@ -28,7 +36,21 @@ pub fn snapshot() -> Result<Vec<Value>, String> {
     Ok(rows)
 }
 
+/// An app whose settings moved to another name (it used to be listed as WebView2 itself): the
+/// name it has now. The apps are only read when there is such a move.
+pub fn moved(settings: &Value, exe: &str) -> String {
+    let any = settings["renames"]
+        .as_array()
+        .is_some_and(|l| l.iter().any(|r| r["kind"] == "app" && r["from"] == exe));
+    if !any {
+        return exe.to_string();
+    }
+    let rows = snapshot().unwrap_or_default();
+    crate::settings::renamed(settings, "app", exe, |n| rows.iter().any(|r| r["exe"] == n))
+}
+
 pub fn invalidate_snapshot() {
+    CHANGES.fetch_add(1, Ordering::Relaxed);
     *SNAPSHOT.locked() = None;
 }
 
@@ -139,6 +161,8 @@ struct Row {
     seen: bool,
     /// The names its sounds have. Used only when they agree.
     names: Vec<String>,
+    /// Its sound comes from WebView2, whose apps share one output device in Windows.
+    webview: bool,
     /// Process ids with a session, so the app's output device can be changed.
     pids: Vec<u32>,
     endpoints: Vec<String>,
@@ -154,6 +178,7 @@ fn merge(row: &mut Row, volume: f32, muted: bool, active: bool) {
             active,
             seen: true,
             names: std::mem::take(&mut row.names),
+            webview: row.webview,
             pids: std::mem::take(&mut row.pids),
             endpoints: std::mem::take(&mut row.endpoints),
             active_endpoints: std::mem::take(&mut row.active_endpoints),
@@ -184,6 +209,7 @@ fn rows_to_json(rows: BTreeMap<String, Row>) -> Vec<Value> {
                 "volume": (r.volume * 100.0).round(),
                 "mute": r.muted,
                 "active": r.active,
+                "webview": r.webview,
                 "pids": r.pids,
                 "endpoints": r.endpoints,
                 "activeEndpoints": r.active_endpoints,
@@ -365,12 +391,14 @@ pub fn list() -> Result<Vec<Value>, String> {
     forget_closed(&names);
     let mut rows: BTreeMap<String, Row> = BTreeMap::new();
     let result = sessions::each_control(|pid, control, volume, active, endpoint| {
+        let mut webview = false;
         let (exe, name) = if pid == 0 {
             ("system sounds".to_string(), None)
         } else {
             let Some(exe) = names.get(&pid) else {
                 return;
             };
+            webview = exe == WEBVIEW;
             let (name, icon) = sessions::labels(control);
             let (exe, name) = identify(pid, exe, &name, &icon);
             crate::appicon::note_session_icon(&exe, &icon);
@@ -384,6 +412,7 @@ pub fn list() -> Result<Vec<Value>, String> {
         if let Some(name) = name.filter(|n| !row.names.contains(n)) {
             row.names.push(name);
         }
+        row.webview |= webview;
         if pid != 0 && !row.pids.contains(&pid) {
             row.pids.push(pid);
         }

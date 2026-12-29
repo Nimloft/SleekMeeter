@@ -50,6 +50,7 @@
  *   crackleCheck() -> same shape as healthCheck (action "set" adds {button, param, value}; action "page" adds {button, page})   crackle doctor
  *   driverCheck() -> same shape as crackleCheck, plus {ours} (Voicemeeter's own driver) and action "downloadVoicemeeter"   Driver check
  *   openWindowsPage(page)   page: playback | recording | power | bluetooth | network | devices
+ *   headsetBattery() -> [{device, percent}] / onHeadsetBattery(cb) cb(same): Bluetooth headsets that report their battery
  *   btStatus() -> {users: [{device, app}]} / onBtCallMode(cb) cb(same): Bluetooth headsets an app switched to call quality
  *   sceneUndo(id) -> {id, scene} / onSceneUndo(cb) cb({id, scene})   take a scene load back; the new id takes that back again
  *   onVmCrash(cb) cb({started: bool} | {back: true})   Voicemeeter crashed; it was started again, or it's back
@@ -130,7 +131,7 @@
     fades: { on: true, muteMs: 250, sceneMs: 1200 },
     ducking: { on: false, trigger: "Strip[0]", also: [], targets: [], amount: 12, threshold: -40, attackMs: 150, releaseMs: 800, holdMs: 700, voiceAware: false, speechThreshold: 0.6 },
     autoUpmix: { on: false, source: "", bus: "", mode: "UpMix41" }, surroundMeters: false,
-    autoRestart: true, btWarn: true, btd700Gaming: false, keepWindowsOutput: false, overlayScreen: "",
+    autoRestart: true, btWarn: true, batteryWarn: true, btd700Gaming: false, btd700Battery: false, keepWindowsOutput: false, overlayScreen: "",
     windowsDevices: { level: 100, rate: 48000, keepLevel: false, keepRate: false, skip: [], extra: [] },
     windowsDefaults: { keep: false },
     windowsDefaultsAsked: !/[?&]askdevices\b/.test(location.search), // ?askdevices previews the card
@@ -147,7 +148,7 @@
     soundboard: { device: "", volume: 100, match: false, sounds: [] },
     twitch: { on: false, channel: "", who: "mods", cooldown: 3, commands: [], rewards: [], events: [] },
     youtube: { on: false, channel: "", key: "" },
-    autoLevel: { on: false, target: -18, skip: [] },
+    autoLevel: { on: false, target: -18, skip: [] }, bgMute: [], bgVolume: {},
     overlaySong: { on: false, browsers: false },
     remote: { on: false, port: 8787, key: "", scope: "network", guest: { on: false, key: "", sounds: true, media: true, channel: "" } },
     history: { on: false },
@@ -206,7 +207,7 @@
     hideWindow() { return this.invoke("vm_hide_window"); }
     devices() { return this.invoke("vm_devices"); }
     listScenes() { return this.invoke("scene_list"); }
-    saveScene(name, scope = null) { return this.invoke("scene_save", { name, scope }); }
+    saveScene(name, scope = null, apps = false) { return this.invoke("scene_save", { name, scope, apps }); }
     loadScene(name) { return this.invoke("scene_load", { name }); }
     scenePreview(name) { return this.invoke("scene_preview", { name }); }
     deleteScene(name) { return this.invoke("scene_delete", { name }); }
@@ -268,6 +269,7 @@
     mixMonitorStop() { return this.invoke("mix_monitor_stop"); }
     onMixMonitorEnded(cb) { return this.listen("mix-monitor-ended", (e) => cb(e.payload)); }
     onAppRouteReset(cb) { return this.listen("app-route-reset", (e) => cb(e.payload)); }
+    onAppRoutes(cb) { return this.listen("app-routes", (e) => cb(e.payload)); }
     onAppsChanged(cb) { return this.listen("apps-changed", cb); }
     onMixerView(cb) { return this.listen("mixer-view", (e) => cb(e.payload)); }
     gameMixerTry() { return this.invoke("game_mixer_try"); }
@@ -339,6 +341,8 @@
     driverCheck() { return this.invoke("driver_check"); }
     openWindowsPage(page) { return this.invoke("open_windows_page", { page }); }
     btStatus() { return this.invoke("bt_status"); }
+    headsetBattery() { return this.invoke("headset_battery"); }
+    onHeadsetBattery(cb) { return this.listen("headset-battery", (e) => cb(e.payload)); }
     onBtCallMode(cb) { return this.listen("bt-callmode", (e) => cb(e.payload)); }
     coachStart(target, tone = false) { return this.invoke("coach_start", { target, tone }); }
     coachTone() { return this.invoke("coach_tone"); }
@@ -718,7 +722,27 @@
         c.target, partial ? { chain: structuredClone(c), live: structuredClone(this._micLive?.[c.id] || {}), states: {} } : { off: !!this._micLive?.[c.id]?.off, strength: this._micLive?.[c.id]?.strength ?? c.strength }
       ]));
     }
-    saveScene(name, scope = null) {
+    // Every app's volume, mute and channel, as sceneapps.rs reads them.
+    sceneApps() {
+      const s = this.settings, exes = new Set([...this.apps.map((a) => a.exe), ...Object.keys(s.appRoutes || {})]);
+      return Object.fromEntries([...exes].map((exe) => {
+        const a = this.apps.find((x) => x.exe === exe);
+        return [exe, structuredClone({ ...(a ? { name: a.name, volume: a.volume, mute: a.mute } : {}), ...(exe === "system sounds" ? {} : { route: s.appRoutes?.[exe] || "", input: s.appRouteInputs?.[exe] }) })];
+      }));
+    }
+    putApps(saved) {
+      const s = this.settings;
+      for (const [exe, want] of Object.entries(saved)) {
+        const a = this.apps.find((x) => x.exe === exe);
+        if (a) for (const k of ["volume", "mute"]) if (want[k] != null) a[k] = want[k];
+        if (want.route == null) continue;
+        s.appRoutes ||= {}; s.appRouteInputs ||= {};
+        if (want.route) { s.appRoutes[exe] = want.route; if (want.input) s.appRouteInputs[exe] = want.input; }
+        else { delete s.appRoutes[exe]; delete s.appRouteInputs[exe]; }
+      }
+      this._appRoutes?.(structuredClone({ routes: s.appRoutes, inputs: s.appRouteInputs }));
+    }
+    saveScene(name, scope = null, apps = false) {
       if (!this.scenes.includes(name)) this.scenes.push(name);
       const channels = {};
       for (const [list, prefix] of [["strips", "Strip"], ["buses", "Bus"]]) {
@@ -735,14 +759,14 @@
           });
         });
       }
-      this.sceneMixes.set(name, { channels, scope, partial: !!scope, mics: !scope || scope.micProcessing ? Object.fromEntries(Object.entries(this.sceneMics(!!scope)).filter(([k]) => !scope || scope.channels.includes(k))) : {} });
+      this.sceneMixes.set(name, { channels, scope, partial: !!scope, apps: (scope ? scope.apps : apps) ? this.sceneApps() : null, mics: !scope || scope.micProcessing ? Object.fromEntries(Object.entries(this.sceneMics(!!scope)).filter(([k]) => !scope || scope.channels.includes(k))) : {} });
       return Promise.resolve();
     }
     // What a scene load replaced, by number (sceneundo.rs).
     keepMix(scene) {
       this._kept ||= new Map();
       const id = (this._keptId = (this._keptId || 0) + 1), { strips, buses } = this.state;
-      this._kept.set(id, structuredClone({ strips, buses, micLive: this._micLive || {}, scene }));
+      this._kept.set(id, structuredClone({ strips, buses, micLive: this._micLive || {}, scene, apps: this.sceneApps() }));
       return id;
     }
     sceneUndo(id) {
@@ -751,6 +775,7 @@
       const again = this.keepMix(this._scene || "");
       for (const list of ["strips", "buses"]) this.state[list].forEach((ch, i) => Object.assign(ch, was[list][i]));
       this._micLive = was.micLive;
+      this.putApps(was.apps);
       this._scene = was.scene;
       this.emit();
       return Promise.resolve({ id: again, scene: was.scene });
@@ -798,8 +823,9 @@
       this._mixerView?.({ appearance: s.appearance, order: v.order || s.order, mixerView: v.name });
     }
     loadScene(name) {
-      const { channels, mics, partial } = this.sceneMixes.get(name) || {};
+      const { channels, mics, partial, apps } = this.sceneMixes.get(name) || {};
       this._sceneUndo?.({ id: this.keepMix(this._scene || ""), scene: name });
+      if (apps) this.putApps(apps);
       this.sceneView(name);
       this._scene = name;
       if (channels) {
@@ -821,7 +847,8 @@
       return Promise.resolve();
     }
     scenePreview(name) {
-      return Promise.resolve({ ...structuredClone(this.sceneMixes.get(name)), currentMics: this.sceneMics(!!this.sceneMixes.get(name)?.partial) });
+      const { apps, mics, ...saved } = structuredClone(this.sceneMixes.get(name) || {}), now = this.sceneMics(!!saved.partial);
+      return Promise.resolve({ ...saved, mics: mics && { ...mics, ...(apps ? { _apps: apps } : {}) }, currentMics: { ...now, ...(apps ? { _apps: this.sceneApps() } : {}) } });
     }
     renameScene(from, to) {
       to = to.trim();
@@ -1006,6 +1033,7 @@
       return result;
     }
     onAppRouteReset() { return Promise.resolve(); }
+    onAppRoutes(cb) { this._appRoutes = cb; return Promise.resolve(); }
     onAppsChanged() { return Promise.resolve(); }
     onMixerView(cb) { this._mixerView = cb; return Promise.resolve(); }
     gameMixerTry() { return Promise.resolve(); }
@@ -1403,6 +1431,8 @@
     }
     openWindowsPage() { return Promise.reject(new Error("Windows settings open in the Sleekmeeter app, not the browser preview")); }
     btStatus() { return Promise.resolve({ users: [] }); }
+    headsetBattery() { return Promise.resolve([]); }
+    onHeadsetBattery(cb) { this._battery = cb; return Promise.resolve(); }
     onBtCallMode(cb) { this._btCallMode = cb; return Promise.resolve(); }
     coachStart(target) { this._coach = { target, at: Date.now() }; return Promise.resolve(); }
     trayLabels(labels) { this._trayLabels = labels; return Promise.resolve(); }
@@ -1479,8 +1509,8 @@
       const want = !!g.on && (this._guardManual ?? auto);
       if (want !== !!st.musicGuard) this.guard(want);
     }
-    onMicEngine() { return Promise.resolve(); }
-    onSoundFx() { return Promise.resolve(); }
+    onMicEngine(cb) { this._micEngine = cb; return Promise.resolve(); }
+    onSoundFx(cb) { this._soundFx = cb; return Promise.resolve(); }
     onAutoUpmix() { return Promise.resolve(); }
     micEngine(target, engine) {
       const chains = (this.settings.micFx || {}).chains || [];

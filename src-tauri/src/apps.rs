@@ -41,9 +41,9 @@ pub fn running() -> BTreeSet<String> {
     BTreeSet::new()
 }
 
-/// Process id → lower-case executable name, for every running process.
+/// Process id → (its parent's id, lower-case executable name), for every running process.
 #[cfg(windows)]
-pub fn process_names() -> std::collections::HashMap<u32, String> {
+pub fn process_tree() -> std::collections::HashMap<u32, (u32, String)> {
     use windows_sys::Win32::Foundation::{CloseHandle, INVALID_HANDLE_VALUE};
     use windows_sys::Win32::System::Diagnostics::ToolHelp::{
         CreateToolhelp32Snapshot, Process32FirstW, Process32NextW, PROCESSENTRY32W,
@@ -63,7 +63,7 @@ pub fn process_names() -> std::collections::HashMap<u32, String> {
                 let end = raw.iter().position(|&c| c == 0).unwrap_or(raw.len());
                 let name = String::from_utf16_lossy(&raw[..end]).to_lowercase();
                 if !name.is_empty() {
-                    names.insert(entry.th32ProcessID, name);
+                    names.insert(entry.th32ProcessID, (entry.th32ParentProcessID, name));
                 }
                 if Process32NextW(snap, &mut entry) == 0 {
                     break;
@@ -76,8 +76,13 @@ pub fn process_names() -> std::collections::HashMap<u32, String> {
 }
 
 #[cfg(not(windows))]
-pub fn process_names() -> std::collections::HashMap<u32, String> {
+pub fn process_tree() -> std::collections::HashMap<u32, (u32, String)> {
     std::collections::HashMap::new()
+}
+
+/// Process id → lower-case executable name, for every running process.
+pub fn process_names() -> std::collections::HashMap<u32, String> {
+    process_tree().into_iter().map(|(pid, (_, name))| (pid, name)).collect()
 }
 
 /// Windows' own background processes, left out of the suggestions list.

@@ -116,6 +116,7 @@ function buildFields() {
     }
   } else if (action === "appvolume") {
     const running = (lists && lists.apps ? lists.apps : []).map((a) => ({ v: a.exe, t: a.name }));
+    running.unshift({ v: "@front", t: "The app in front" });
     if (settings.exe && !running.some((a) => a.v === settings.exe)) running.push({ v: settings.exe, t: (settings.appName || settings.exe) + " (not playing)" });
     h += row("App", `<select data-k="exe">${opts(running, settings.exe || "", "Pick an app…")}</select>`);
     h += row("Dial step", `<select data-k="step">${opts([{ v: "1", t: "1% per click" }, { v: "2", t: "2% per click" }, { v: "5", t: "5% per click" }], settings.step || "2")}</select>`);

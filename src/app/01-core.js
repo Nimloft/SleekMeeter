@@ -307,6 +307,25 @@ function displayName(ch) {
   if (ch.kind === "strip") return isHw(ch) ? d.device || ch.info.fallback : ch.info.fallback;
   return isHw(ch) ? d.device || `Output ${ch.info.id}` : `Virtual output ${ch.info.id}`;
 }
+// Bluetooth headsets that say how full their battery is: [{device, percent}] (btbattery.rs).
+let headsetBattery = [];
+// Is the device Voicemeeter names `a` the one Windows lists as `b`? As same_device in devwatch.rs:
+// Windows' older audio API cuts names at 31 characters, and some names are only the part in brackets.
+function sameDeviceName(a, b) {
+  const norm = (s) => String(s || "").trim().toLowerCase().replace(/\s+/g, " "), inner = (s) => /\((.*)\)/.exec(s)?.[1].trim() || "";
+  const x = norm(a), y = norm(b);
+  if (!x || !y) return false;
+  return x === y || (x.length >= 31 && y.startsWith(x)) || (y.length >= 31 && x.startsWith(y))
+    || (inner(y).length >= 8 && x.includes(inner(y))) || (inner(x).length >= 8 && y.includes(inner(x)));
+}
+const batteryOf = (ch) => ch.kind === "bus" && isHw(ch) && ch.data?.device
+  ? headsetBattery.find((b) => sameDeviceName(ch.data.device, b.device))?.percent ?? null : null;
+const isBatteryTag = (t) => /^\d+%$/.test(t);
+const subLine = (ch) => {
+  const sub = subText(ch), now = batteryOf(ch);
+  if (!Array.isArray(sub)) return sub;
+  return sub.filter((t) => !isBatteryTag(t)).join(" ") + (now == null ? "" : ` · Battery ${now}%`);
+};
 function subText(ch) {
   const d = ch.data || {};
   if (ch.kind === "strip") {
@@ -318,13 +337,34 @@ function subText(ch) {
     return d.vaio ? ["VAIO", rest] : rest;
   }
   const rest = isHw(ch) ? (d.label ? d.device || "No device" : "Hardware output") : "Virtual output";
-  return d.vaio ? [ch.info.id, "VAIO", rest] : [ch.info.id, rest];
+  const battery = batteryOf(ch);
+  return [ch.info.id, ...(d.vaio ? ["VAIO"] : []), ...(battery == null ? [] : [`${battery}%`]), rest];
+}
+// Writes a channel's device line where it changed.
+function paintSub(ch) {
+  const sub = subText(ch), subKey = JSON.stringify(sub);
+  for (const s of ch.subs) {
+    if (s._sub === subKey) continue;
+    s._sub = subKey;
+    if (Array.isArray(sub)) {
+      s.textContent = "";
+      sub.slice(0, -1).forEach((tag, k) => {
+        const el = Object.assign(document.createElement("span"), { className: "bus-tag", textContent: tag });
+        if (isBatteryTag(tag)) { el.classList.add("battery"); el.classList.toggle("low", parseInt(tag, 10) <= 20); }
+        s.append(...(k ? [" "] : []), el);
+      });
+      s.append(" ", Object.assign(document.createElement("span"), { className: "sub-rest", textContent: sub.at(-1) }));
+    } else s.textContent = sub;
+    // Kept when the device line is hidden (paintNoSubs, and .has-battery in the styles).
+    s.classList.toggle("has-battery", Array.isArray(sub) && sub.some(isBatteryTag));
+    s.title = subTitle(ch, sub);
+  }
 }
 // The tooltip of a channel's device line: what the VAIO tag means, when there is one.
 function subTitle(ch, sub) {
   if (!Array.isArray(sub)) return sub;
-  if (!sub.includes("VAIO")) return sub.join(" ");
-  const line = sub.filter((t) => t !== "VAIO").join(" ");
+  if (!sub.includes("VAIO")) return subLine(ch);
+  const line = subLine(ch).replace(" VAIO", "");
   if (ch.kind === "bus") return `VAIO extension on: ${line}`;
   return ch.data?.device ? `VAIO extension on: this input is also a virtual input. ${sub.at(-1)}` : "VAIO extension on: this input works as a virtual input";
 }
@@ -396,9 +436,11 @@ function fitFxLine(ch) {
   const more = Object.assign(document.createElement("button"), { type: "button", className: "fx-tag fx-more" });
   more.addEventListener("click", () => openDrawer(ch, "sound"));
   // One long tag is cut short rather than counted: "1 effects" would say less than its name.
-  if (tags.length < 2) return;
+  // Beside the icon there's no room for that either.
+  const small = !!line.closest(".head");
+  if (tags.length < 2 && !small) return;
   for (const t of tags) t.hidden = true;
-  more.textContent = `${tags.length} effects`;
+  more.textContent = small ? `FX ${tags.length}` : `${tags.length} effects`;
   more.title = tags.map((t) => `${t.textContent}: ${t.title}`).join(" · ");
   line.append(more);
 }
@@ -1258,17 +1300,7 @@ function applyState(st) {
       if (n.title !== hint) n.title = hint;
     }
     for (const n of ch.miniNames) if (n.textContent !== name) { n.textContent = name; n.title = name; panelNamesChanged = true; }
-    const sub = subText(ch), subKey = JSON.stringify(sub);
-    for (const s of ch.subs) {
-      if (s._sub === subKey) continue;
-      s._sub = subKey;
-      if (Array.isArray(sub)) {
-        s.textContent = "";
-        sub.slice(0, -1).forEach((tag, k) => s.append(...(k ? [" "] : []), Object.assign(document.createElement("span"), { className: "bus-tag", textContent: tag })));
-        s.append(" " + sub.at(-1));
-      } else s.textContent = sub;
-      s.title = subTitle(ch, sub);
-    }
+    paintSub(ch);
     const faderLabel = `${name} level`;
     for (const f of ch.faders) if (f.getAttribute("aria-label") !== faderLabel) f.setAttribute("aria-label", faderLabel);
     remoteGain(ch, d.gain);
@@ -1335,6 +1367,8 @@ function applyOrder() {
       if (ch && ch.mixerEl) { ch.mixerEl.style.order = pos; ch.miniEl.style.order = pos; }
     });
   }
+  // The outputs' icons and the mix tabs follow the channels' order, colors, icons and which are hidden.
+  paintChannelHelp();
 }
 // Slide the channels from where they were to where they are now.
 function reorderAnimated(kind, list) {
@@ -1430,6 +1464,19 @@ function fitStripsSoon() {
 }
 document.fonts?.ready.then(fitStripsSoon);
 
+// No channel shows its device line: the space under the names goes to the faders. A headset's
+// battery and the sound tags then stand on either side of the channel's icon.
+function paintNoSubs() {
+  const none = !chans.some((ch) => !ch.mixerEl.hidden && (!look(ch).hideSub || look(ch).hidden));
+  document.body.classList.toggle("no-subs", none);
+  for (const ch of chans) {
+    const head = $(".head", ch.mixerEl);
+    if ((ch.fxLine.parentElement === head) === none) continue;
+    if (none) head.append(ch.fxLine); else head.after(ch.fxLine);
+  }
+  // Also on a channel that was hidden until now: its tags couldn't be measured before.
+  requestAnimationFrame(() => chans.forEach(fitFxLine));
+}
 function applyVisibility() {
   applyOrder();
   const hiddenCount = { strip: 0, bus: 0 };
@@ -1440,7 +1487,7 @@ function applyVisibility() {
     ch.mixerEl.classList.toggle("is-hidden", h);
     ch.miniEl.hidden = h || (PANEL && !look(ch).panel);
   }
-  document.body.classList.toggle("no-subs", !chans.some((ch) => !ch.mixerEl.hidden && (!look(ch).hideSub || look(ch).hidden)));
+  paintNoSubs();
   requestAnimationFrame(fitNames);
   fitStripsSoon();
   document.querySelectorAll("[data-reveal]").forEach((b) => {

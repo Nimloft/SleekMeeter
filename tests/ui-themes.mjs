@@ -60,7 +60,7 @@ function scan(edges) {
     if (t.length <= 28 && !e.matches('.field label') && lines(e) > 1) out.push('wraps: ' + label(e));
     if (e.scrollWidth > e.clientWidth + 2 && s.overflowX !== 'visible' && s.textOverflow !== 'ellipsis' && e.clientWidth > 0 && !e.children.length) out.push('cut off: ' + label(e));
     if (edges) { const a = e.getBoundingClientRect(); if (a.right > innerWidth + 1 || a.bottom > innerHeight + 1 || a.left < -1 || a.top < -1) out.push('past the window edge: ' + label(e)); }
-    const host = e.parentElement && e.parentElement.closest('.strip, .mini-row, .menu, .settings-body, .settings-nav, .dlg-body, .dlg');
+    const host = e.parentElement && e.parentElement.closest('.strip, .mini-row, .menu, .settings-body, .settings-nav, .dlg-body, .app-vols, .dlg');
     if (host && vis(host)) {
       const scrolls = /auto|scroll/.test(getComputedStyle(host).overflowY + getComputedStyle(host).overflowX);
       const a = e.getBoundingClientRect(), b = host.getBoundingClientRect();
@@ -130,12 +130,23 @@ async function open(view) {
     },
     chanmenu: async () => { clearPicked(); openChannelMenu([chans[1]], chans[1].mixerEl); },
     newapp: async () => { settings.setupGuide = 'done'; settings.knownApps = []; newApp = null; await pollTray(); if (newAppCard.hidden) throw new Error('No new-app card'); },
+    // No device lines: the battery and the sound tags stand beside the icons, and Mono and EQ are hidden.
+    nosubs: () => {
+      settings.hideSoloMono = true; document.body.classList.add('hide-solo-mono');
+      for (const c of chans) { settings.appearance[c.key] = { ...settings.appearance[c.key], hideSub: true }; paintLook(c); }
+      applyVisibility(); engine._battery([{ device: chans.find((c) => c.kind === 'bus').data.device, percent: 100 }]);
+    },
     viewsdlg: () => openViews(), history: () => { setToggles([[chans[2], 'Mute', !chans[2].data.mute]]); openMixHistory(); },
     coach: () => { openMixCoach(); startMixCoach(); },
     more: () => bar('More actions')?.click(), apps: () => bar('App volumes')?.click(), mix: () => bar('Your mix')?.click(),
     outputs: () => bar('Switch between saved output')?.click(), scenes: () => bar('Scenes')?.click(), stream: () => bar('Stream')?.click(),
     appearance: () => section('Appearance & layout'), mixing: () => section('Mixing'), controls: () => section('Controls & remote'), system: () => section('System & backup'),
   };
+  if (document.body.classList.contains('no-subs')) {
+    settings.hideSoloMono = false; document.body.classList.remove('hide-solo-mono');
+    for (const c of chans) { settings.appearance[c.key].hideSub = false; paintLook(c); }
+    applyVisibility(); engine._battery([]);
+  }
   await views[view]();
   await sleep(120);
   // Check what's drawn: channels are fitted to a new window or tray size just before the next frame,
@@ -144,8 +155,8 @@ async function open(view) {
 }
 
 const SIZES = [
-  { w: 760, h: 520, views: ['mixer', 'tray', 'saved', 'mini', 'about', 'more', 'apps', 'mix', 'outputs', 'scenes', 'stream', 'appearance', 'mixing', 'controls', 'system', 'chanmenu', 'viewsdlg', 'history', 'coach', 'help', 'newapp'] },
-  { w: 1280, h: 800, views: ['mixer', 'tray', 'mini', 'about', 'more', 'scenes', 'appearance', 'chanmenu', 'help', 'newapp'] },
+  { w: 760, h: 520, views: ['mixer', 'tray', 'saved', 'mini', 'about', 'more', 'apps', 'mix', 'outputs', 'scenes', 'stream', 'appearance', 'mixing', 'controls', 'system', 'chanmenu', 'viewsdlg', 'history', 'coach', 'help', 'newapp', 'nosubs'] },
+  { w: 1280, h: 800, views: ['mixer', 'tray', 'mini', 'about', 'more', 'scenes', 'appearance', 'chanmenu', 'help', 'newapp', 'nosubs'] },
 ];
 
 let socket;
@@ -219,8 +230,8 @@ try {
       await run(`showOsd(${JSON.stringify({ theme, notice })}), new Promise(ok => setTimeout(ok, 60))`);
       for (const p of await run(`(${scan})(true)`)) problems.push(`${theme} · overlay (${n}) · ${p}`);
     }
-    await go('gamemix.html', 920, 250, `typeof showGameMix === 'function'`);
-    await run(`showGameMix({ theme: ${JSON.stringify(theme)}, ...{ chosen: 3, channels: Array.from({ length: 10 }, (_, i) => ({ kind: i < 7 ? 'strip' : 'bus', i, name: i % 2 ? 'Voice chat and calls' : 'Game', own: true, gain: i ? -6.5 : -60, mute: i === 4, color: ['slate', 'amber', 'coral', 'rose', 'violet', 'blue', 'cyan', 'green'][i % 8], icon: 'game' })) } }), new Promise(ok => setTimeout(ok, 200))`);
+    await go('gamemix.html', 1024, 250, `typeof showGameMix === 'function'`);
+    await run(`showGameMix({ theme: ${JSON.stringify(theme)}, ...{ chosen: 3, channels: Array.from({ length: 10 }, (_, i) => ({ kind: i < 7 ? 'strip' : 'bus', i, name: i % 2 ? 'Voice chat and calls' : 'Game', own: true, gain: i ? -6.5 : -60, mute: i === 4, color: ['slate', 'amber', 'coral', 'rose', 'violet', 'blue', 'cyan', 'green'][i % 8], icon: 'game' })).concat({ kind: 'app', i: 0, name: 'Elden Ring', own: true, volume: 80, color: 'slate', icon: 'game' }) } }), new Promise(ok => setTimeout(ok, 200))`);
     for (const p of await run(`(${scan})(true)`)) problems.push(`${theme} · in-game mixer · ${p}`);
   }
   await saved({ theme: 'graphite', panelLayout: 'rows' });

@@ -6,7 +6,7 @@
 /* ---------- MIDI controller (midi.rs) ---------- */
 // Learned controls, each with an action like a shortcut's. "fader" moves a level.
 const MI = () => (settings.midi = Object.assign({}, DEFAULT_SETTINGS.midi, settings.midi, { maps: (settings.midi && settings.midi.maps) || [] }));
-const MIDI_ACTIONS = [["fader", "Move the level"], ...ACTIONS.filter(([v]) => !["ptt", "ptm", "gamemixer"].includes(v))];
+const MIDI_ACTIONS = [["fader", "Move the level"], ["appfader", "App volume: move with a knob or fader"], ...ACTIONS.filter(([v]) => !["ptt", "ptm", "gamemixer"].includes(v))];
 let midiLearning = false, midiLearnTimer = null, midiStatusTimer = null;
 const midiName = (m) => (m.kind === "pb" ? `Pitch bend · ch ${m.ch + 1}` : `${m.kind === "cc" ? "CC" : "Note"} ${m.num} · ch ${m.ch + 1}`);
 function stopMidiLearn() {
@@ -36,9 +36,10 @@ function renderMidi() {
       rel.setAttribute("aria-label", "Kind of knob");
       rel.append(new Option("Knob or fader with an end", "0"), ...[1, 2, 3].map((n) => new Option(`Endless knob, type ${n}`, n)));
       rel.value = String(m.rel || 0);
-      rel.hidden = m.action !== "fader";
+      const turns = () => m.action === "fader" || m.action === "appfader";
+      rel.hidden = !turns();
       rel.addEventListener("change", () => { if (+rel.value) m.rel = +rel.value; else delete m.rel; saveSettings(); });
-      boxes[0].addEventListener("change", () => { rel.hidden = m.action !== "fader"; });
+      boxes[0].addEventListener("change", () => { rel.hidden = !turns(); });
       row.append(rel);
     }
     list.appendChild(row);
@@ -335,6 +336,17 @@ async function openScenePreview(name) {
         if (was.on && will.on && ["bus", "source", "mode"].some((k) => was[k] !== will[k])) add("Auto upmix · its output, input or up mix will change");
         continue;
       }
+      if (key === "_apps") {
+        // App volumes and channels. An app that isn't open keeps its volume, so it's left out.
+        const plays = (id) => (id ? displayNameSafe(channelForDevice(id)) || playbackName(id) : "Windows default");
+        for (const [exe, want] of Object.entries(target || {})) {
+          const app = want.name || exeName(exe), is = live?.[exe] || {};
+          compare(`${app} volume`, is.volume, want.volume, (x) => `${Math.round(x)}%`);
+          compare(`${app} mute`, is.mute, want.mute, on);
+          if (want.route != null && !samePlaybackDevice(is.route || "", want.route)) add(`${app} plays through · ${plays(is.route)} → ${plays(want.route)}`);
+        }
+        continue;
+      }
       const ch = chans.find((c) => c.prefix === key);
       const label = ch ? displayName(ch) : key;
       if (saved.partial) {
@@ -369,7 +381,7 @@ async function openScenePreview(name) {
 // Save the mix as it is now over a scene, keeping what that scene covers (all of it, or parts).
 async function updateScene(name) {
   const saved = await engine.scenePreview(name);
-  await engine.saveScene(name, saved?.partial ? saved.scope : null);
+  await engine.saveScene(name, saved?.partial ? saved.scope : null, !!saved?.mics?._apps);
 }
 // Two clicks for anything that can't be taken back: the button asks "Confirm" for 3 seconds.
 function confirmButton(label, about, run) {

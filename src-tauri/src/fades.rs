@@ -810,6 +810,9 @@ pub fn apply_partial(app: &AppHandle, api: &Api, scene: &Value) -> Result<(), St
         );
         crate::micfx::partial_scene_apply(app, &mics);
     }
+    if scene["scope"]["apps"] == true {
+        crate::sceneapps::apply(app, &scene["apps"]);
+    }
     Ok(())
 }
 
@@ -817,7 +820,7 @@ fn load(
     app: &AppHandle,
     xml: PathBuf,
     done: Option<Value>,
-    before: Option<crate::sceneundo::Before>,
+    mut before: Option<crate::sceneundo::Before>,
 ) -> Result<(), String> {
     crate::deviceeq::scene_loaded();
     let api = app
@@ -835,7 +838,7 @@ fn load(
         let snapshot = app.state::<Vm>().last.locked().clone();
         crate::partial_scene::script(&scene, &snapshot)?;
         if let Some(b) = before {
-            b.save_partial(app, &scene["scope"]);
+            b.save_partial(app, &scene);
         }
         crate::backups::before(app, "loading a partial scene");
         apply_partial(app, &api, &scene)?;
@@ -850,6 +853,12 @@ fn load(
         .and_then(|t| serde_json::from_str::<Value>(&t).ok())
     {
         crate::micfx::scene_apply(app, &v);
+        if let Some(apps) = v.get(crate::sceneapps::KEY) {
+            if let Some(b) = &mut before {
+                b.keep_apps(app, apps);
+            }
+            crate::sceneapps::apply(app, apps);
+        }
     }
     let f = current_fades(app);
     let levels: Option<Map<String, Value>> = std::fs::read_to_string(levels_path(&xml))

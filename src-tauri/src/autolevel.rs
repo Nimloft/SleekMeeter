@@ -87,6 +87,16 @@ static QUITTING: AtomicBool = AtomicBool::new(false);
 /// Held while volumes are being set, so closing waits for the last one.
 static BUSY: Mutex<()> = Mutex::new(());
 
+/// The volume (0-100) you gave an app that's turned down now.
+pub fn own(exe: &str) -> Option<f32> {
+    OWN.locked().get(exe).map(|v| v * 100.0)
+}
+
+/// Nothing is turned up or down while this is kept: another change isn't taken for yours.
+pub fn hold() -> std::sync::MutexGuard<'static, ()> {
+    BUSY.locked()
+}
+
 struct Cfg {
     on: bool,
     target: f32,
@@ -127,6 +137,10 @@ fn restore(app: &AppHandle, only: Option<&dyn Fn(&str) -> bool>) {
     own.retain(|exe, volume| {
         if only.is_some_and(|f| !f(exe)) {
             return true;
+        }
+        // Turned down while it's in the background: it gets this one when you go back to it.
+        if crate::bgmute::keep(app, exe, *volume * 100.0) {
+            return false;
         }
         // Not running or silent for good: nothing to put back now, so it stays on the list.
         crate::appvol::set(exe, Some(*volume * 100.0), None).is_err()
@@ -196,7 +210,7 @@ fn run(app: &AppHandle) {
         let skipped = |exe: &str| c.skip.iter().any(|s| s == exe);
         let mut now: BTreeMap<&str, (f32, f32)> = BTreeMap::new();
         for (exe, s) in &open {
-            if skipped(exe) {
+            if skipped(exe) || crate::bgmute::own(exe).is_some() {
                 continue;
             }
             let Some((peak, volume)) = s.read() else {

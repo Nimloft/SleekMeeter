@@ -229,3 +229,5 @@ mixer view {1}
 undo changes back earlier compare a b
 View:{1}
 no in-game mixer window in the config
+BTD 700
+FX {1}
