@@ -30,6 +30,7 @@ A modern face for Voicemeeter Standard, Banana and Potato. Voicemeeter keeps doi
 - **The whole mixer on your phone:** scan a code to open it, and give a friend a guest address that only does what you allow.
 - **It has your back:** undo a whole scene, get your mix back by itself if Voicemeeter crashes, and hear about it when your mic drops out.
 - **Windows stays the way you set it:** pick Windows' default devices, and set the volume and sample rate of every device at once. Sleekmeeter can put them back when an update or another app changes them.
+- **Every app at its own volume:** from a shortcut, MIDI, the Stream Deck or the in-game mixer, also for whichever app you're using. Apps can go quiet while you use another window, and scenes can remember their volumes.
 - **Speakers in time:** Sleekmeeter listens with your mic and sets the delays that make two outputs play together.
 
 See the [changelog](https://sleekmeeter.app/changelog/) for everything in each version.

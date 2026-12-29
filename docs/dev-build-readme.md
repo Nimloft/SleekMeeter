@@ -13,17 +13,26 @@ published version when it becomes available.
 
 ## What to try
 
-This build is for 0.25.0-beta.4: fixes from a full review of beta.3. Worth trying on a real setup:
+This build is for 0.25.0-beta.5: better app volumes. Worth trying on a real setup:
 
-1. **Mute everywhere.** Set an input's **Routing → Mute button destination** to **Headphones**, then right-click its
-   **Mute** and pick **Mute everywhere**. It should be muted on every output.
-2. **Be right back.** Start it, quit Sleekmeeter from the tray, start it again and press **Back live**. Your mix should return.
-3. **OBS.** While recording or live with a rule, webhook or Music off stream set up, turn OBS's WebSocket server off and
-   on again. Nothing should change. Then stop: it should react straight away.
-4. **Fix my audio** with Voicemeeter running, and with it closed (it should then say so and change nothing).
-5. **Hold to talk** on a Stream Deck (plugin 0.25.0.3): hold, change page, tap quickly. The mic should always end up muted.
-6. **Backups.** Save one and restore it: your YouTube key, webhooks and MQTT password should still be there.
-7. **Updating** from a folder with an accent in its name, once a newer version is out.
+1. **WebView2 apps.** Play something in Furrow. It should have its own row in **Apps → Volumes**. If you had set
+   **Msedgewebview2** to a channel, Sleekmeeter should offer to move that to Furrow. Put a second WebView2 app on
+   another channel: it should say they share one output and offer to move them together.
+2. **App volume shortcuts.** In **Settings → Controls & remote → Shortcuts**, add **App volume: turn down** with
+   **The app in front**. Use it in a game and in a browser. The overlay should show the app and its new volume.
+3. **Background.** In **Apps → Volumes**, set it to muted or 20% next to a game, then Alt+Tab out and back. Quit
+   Sleekmeeter from the tray while you're out of the game: the game should get its own volume back.
+4. **App volumes in scenes.** Tick **Include app volumes, and which channel each app plays on**, save a scene, change some
+   volumes and channels, load the scene, then undo it.
+5. **Headset battery.** With a Bluetooth headset connected straight to the PC, look beside its output's name. Many
+   headsets don't report it. For headphones on a BTD 700, tick **Show the battery of the headphones on my BTD 700
+   dongle** in **Settings → Audio devices**.
+6. **Stream Deck** (plugin 0.25.0.5): set an **App volume** dial to **The app in front** and switch between apps.
+7. **MIDI.** Give a knob **App volume: move with a knob or fader**, and a button **App volume: mute or unmute** with
+   feedback on.
+8. **In-game mixer.** Open it over a game that has made sound: the game should be the last one, with its volume in %.
+9. **Taller faders.** With all device names hidden (**⋯ → Mixer layout**), there should be no gap under the channel
+   names, with the battery and sound tags beside the icons.
 
 From the earlier 0.25 test versions, the mixer that explains itself:
 
