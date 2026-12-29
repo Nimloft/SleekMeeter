@@ -3,24 +3,28 @@
 ## 0.25.0-beta.5
 More control over single apps, headset batteries, taller faders, and fixes from a full check of the interface. With Stream Deck plugin 0.25.0.5.
 
-- **Apps** now shows the name and icon an app gives its own sound. Apps built on Microsoft's WebView2, such as Furrow, get their own row with their own volume, mute and auto-leveling, instead of sharing one called **Msedgewebview2**. A WebView2 app that doesn't give a name still shows there. If you had set a channel, an auto-leveling exception or a Stream Deck **App volume** dial for **Msedgewebview2**, Sleekmeeter offers to move it to the app. Windows keeps one output device for all WebView2 apps, so sending one to another device can move the others too. Sleekmeeter now says so, and offers to move them together.
-- The card for a new app waits for a WebView2 app to say its name, so it no longer asks about **Msedgewebview2** first and the app itself again after that.
-- **App volume actions:** turn one app up or down, set its volume or mute it, from a shortcut, macro, MIDI button or chat command. Pick **The app in front** to control whichever app you're using.
-- **App volumes in scenes:** tick **Include app volumes, and which channel each app plays on** when you save a scene. Loading it puts them back, and undoing the scene does too. They stay out of scenes you share.
-- **App volumes on MIDI controllers:** a knob or fader can move one app's volume, and motor faders and lights follow the app's volume and mute.
-- **In-game mixer:** the game you're in, or whichever app you're using, now shows beside your channels with its own volume.
-- **Background:** in **Apps → Volumes**, choose what an app does while you use another window: muted, or turned down to between 10% and 50%. It comes back when you return to it, and when you quit Sleekmeeter.
-- **Headset battery:** a Bluetooth headset that reports its battery to Windows shows it beside its output, with a warning at 20% and 10%. Many headsets don't report it. Turn the warning off in **Settings → Audio devices**.
-- **Headphones on a Sennheiser BTD 700:** Sleekmeeter can ask them for their battery over this PC's own Bluetooth, without pairing. It's off by default and depends on the headphones. Turn it on in **Settings → Audio devices**.
-- **Taller faders with device names hidden:** the empty space under the channel names is gone. A headset's battery and the tags for what changes the sound now stand beside the channel's icon, and with Mono and EQ hidden, outputs show more of the inputs they get.
-- Fixed: hiding an output, or changing a channel's color, icon or place, didn't show on the mix tabs and the outputs' icons until something else in the mixer changed.
+- **Apps** now shows the name and icon an app gives its own sound. Apps built on Microsoft's WebView2, such as Furrow, get their own row with their own volume, mute and auto-leveling, instead of sharing one called **Msedgewebview2**. A WebView2 app that doesn't give a name still shows as **Msedgewebview2**. If you had set a channel, an auto-leveling exception or a Stream Deck **App volume** dial for **Msedgewebview2**, Sleekmeeter offers to move it to the app with **Move to** and the app's name.
+- **WebView2 apps share one output:** Windows keeps one output device for all WebView2 apps, so sending one to another device can move the others too. Sleekmeeter now says so, and offers to move them together with **Move them too**.
+- The card for a new app waits for a WebView2 app to say its name, so it no longer asks about **Msedgewebview2** first and then about the app itself.
+- **App volume actions:** turn one app up or down, set its volume, or mute and unmute it from a shortcut, macro, MIDI button or chat command, with the new **App volume: turn up**, **App volume: turn down**, **App volume: set**, **App volume: mute or unmute**, **App volume: mute** and **App volume: unmute** actions. Pick **The app in front** to control whichever app you're using. The new volume shows on screen, and if the app isn't playing sound, Sleekmeeter tells you.
+- **App volumes in scenes:** tick **Include app volumes, and which channel each app plays on** when you save a scene. Loading it puts them back, and undoing the scene does too. The scene preview lists each app's volume, mute and output that will change. A scene of selected controls can hold only app volumes. App volumes stay out of scenes you share, and a scene with nothing but app volumes can't be shared.
+- **App volumes on MIDI controllers:** the new **App volume: move with a knob or fader** action lets a knob, fader or endless knob move one app's volume, or the app in front's. Motor faders and lights follow the app's volume and mute.
+- **In-game mixer:** the game you're in, or whichever app you're using, now shows beside your channels with its own volume in percent. Scroll to change it and mute it like a channel. The mixer is a little wider to make room.
+- **Background:** in **Apps → Volumes**, a new **Background** choice sets what an app does while you use another window: **Background: muted**, or turned down to 10%, 20%, 30% or 50%. It comes back when you return to the app, when you switch the choice off, and when you quit Sleekmeeter. If Sleekmeeter closes unexpectedly, it puts the app back the next time. Changes you make to the app yourself while it's in the background stay as you set them.
+- **Headset battery:** a Bluetooth headset that reports its battery to Windows shows it beside its output, in red at 20% or less, with a warning at 20% and again at 10%. Many headsets don't report it. Turn the warning off with **Warn me when a Bluetooth headset's battery is low, if the headset tells Windows** in **Settings → Audio devices**.
+- **Headphones on a Sennheiser BTD 700:** Sleekmeeter can ask them for their battery over this PC's own Bluetooth, without pairing. It needs Bluetooth switched on, it's off by default, and it depends on the headphones. Turn it on with **Show the battery of the headphones on my BTD 700 dongle** in **Settings → Audio devices**.
+- **Taller faders with device names hidden:** the empty space under the channel names is gone. A headset's battery and the tags for what changes the sound now stand beside the channel's icon. With Mono and EQ hidden, outputs show the icons of more of the inputs they get, on two lines.
+- The message about an app switching a Bluetooth headset to call quality now names a WebView2 app by its own name.
+- Fixed: hiding an output, or changing a channel's colour, icon or place, didn't show on the mix tabs and the outputs' icons until something else in the mixer changed.
+- Fixed: showing or hiding all device names, or switching the focused mixer, didn't always give the faders their space back.
 - Fixed: the tags for what changes a channel's sound could stay as they were after a shortcut, Stream Deck key or scene switched mic clean-up or a sound setting.
 - Fixed: tags on a channel you had hidden could be cut off when you showed it again.
 - Fixed: the names in the tray panel and mini mode could have too little or too much room in some themes.
 
 **Stream Deck (plugin 0.25.0.5)**
-- The **App volume** dial can control **The app in front**, whichever app you're using.
-- An **App volume** dial set to **Msedgewebview2** now controls the app behind it. Install the new plugin from **Settings → Controls & remote → Stream Deck**. Your keys and dials stay as they are.
+- Install the new plugin from **Settings → Controls & remote → Stream Deck**. Your keys and dials stay as they are.
+- The **App volume** dial can control **The app in front**, whichever app you're using. When that app isn't playing sound, the dial says **APP IN FRONT** and **Not playing audio**.
+- An **App volume** dial set to **Msedgewebview2** now controls the app behind it, and follows the app's own name once you move its settings in Sleekmeeter.
 
 ## 0.25.0-beta.4
 Fixes from a full review of 0.25.0-beta.3, and Stream Deck plugin 0.25.0.3.
