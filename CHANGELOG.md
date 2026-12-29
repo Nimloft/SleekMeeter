@@ -1,5 +1,8 @@
 # Changelog
 
+## Unreleased
+- **Apps** now shows the name and icon an app gives its own sound. Apps built on Microsoft's WebView2, such as Furrow, get their own row with their own volume, mute and auto-leveling, instead of sharing one called **Msedgewebview2**. A WebView2 app that doesn't give a name still shows there. If you had assigned **Msedgewebview2** to a channel, assign the app itself once. Windows keeps one output device for all WebView2 apps, so sending one to another device can move the others too.
+
 ## 0.25.0-beta.4
 Fixes from a full review of 0.25.0-beta.3, and Stream Deck plugin 0.25.0.3.
 

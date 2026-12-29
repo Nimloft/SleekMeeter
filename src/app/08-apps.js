@@ -936,13 +936,15 @@ function whyNot(ch) {
 }
 // Apps keep the names Windows gives them ("Discord", "Spotify") in every language, running or
 // only remembered by an assignment. "System sounds" is Sleekmeeter's word, so it's translated.
+const appNames = new Map(); // exe → the name the app itself gave while it was open
 function keepAppNames(running) {
+  for (const a of running || []) if (a.name && a.exe !== "system sounds") appNames.set(a.exe, a.name);
   const exes = new Set([...(running || []).map((a) => a.exe), ...Object.keys(settings.appRoutes || {})]);
   const names = (running || []).filter((a) => a.exe !== "system sounds").map((a) => a.name);
   for (const exe of exes) if (exe && exe !== "system sounds") names.push(exeName(exe));
   keepNames("apps", names);
 }
-const exeName = (exe) => { const t = exe.replace(/\.exe$/i, ""); return exe === "system sounds" ? "System sounds" : t.charAt(0).toUpperCase() + t.slice(1); };
+const exeName = (exe) => { const t = exe.replace(/(\.webview2)?\.exe$/i, ""); return exe === "system sounds" ? "System sounds" : appNames.get(exe) || t.charAt(0).toUpperCase() + t.slice(1); };
 const hueOf = (s) => { let h = 0; for (const c of s) h = (h * 31 + c.charCodeAt(0)) % 360; return h; };
 const initialOf = (name) => (name.trim().charAt(0) || "?").toUpperCase();
 
@@ -1109,7 +1111,7 @@ function paintTray() {
   const all = trayModel(), waiting = (a) => !a.pids.length && a.exe !== "system sounds";
   const list = all.filter((a) => !waiting(a));
   traySavedApps = all.filter(waiting);
-  const sig = JSON.stringify([list.map((a) => [a.exe, a.active, a.pids.length, trayDestination(a)]), traySavedApps.length]);
+  const sig = JSON.stringify([list.map((a) => [a.exe, a.name, a.active, a.pids.length, trayDestination(a)]), traySavedApps.length]);
   if (sig === lastTraySig) return;
   lastTraySig = sig;
   trayAppsEl.textContent = "";
@@ -1127,7 +1129,7 @@ function paintStripApps() {
   for (const ch of chans.filter((c) => c.kind === "strip")) {
     const box = $(".app-chips", ch.mixerEl);
     const mine = Object.keys(routes).filter((exe) => assignmentInput(exe, routes[exe]) === ch);
-    const sig = JSON.stringify([displayName(ch), mine.map((exe) => [exe, running.has(exe), assignmentDeviceChanged(ch, routes[exe])])]);
+    const sig = JSON.stringify([displayName(ch), mine.map((exe) => [exe, exeName(exe), running.has(exe), assignmentDeviceChanged(ch, routes[exe])])]);
     if (box.dataset.sig === sig) continue;
     box.dataset.sig = sig;
     const focusedExe = box.contains(document.activeElement) ? document.activeElement.dataset.exe : null;

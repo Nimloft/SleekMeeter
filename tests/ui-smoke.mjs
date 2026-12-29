@@ -351,6 +351,17 @@ try {
   })()`);
   assert.deepEqual(undoneMove, { restored: true, nudges: 0 }, 'Undo during a retry skips the Windows output switch');
 
+  const appLabels = await run(`(() => {
+    const before = [...appNames];
+    keepAppNames([{ exe: 'furrow.exe', name: 'Furrow' }, { exe: 'my app.webview2.exe', name: 'My App' }]);
+    const open = [exeName('furrow.exe'), exeName('my app.webview2.exe'), exeName('discord.exe'), exeName('system sounds')];
+    appNames.clear();
+    const closed = [exeName('furrow.exe'), exeName('my app.webview2.exe')];
+    for (const [exe, name] of before) appNames.set(exe, name);
+    return { open, closed };
+  })()`);
+  assert.deepEqual(appLabels, { open: ['Furrow', 'My App', 'Discord', 'System sounds'], closed: ['Furrow', 'My app'] }, 'an app keeps the name it gave itself');
+
   const polling = await run(`(async () => {
     const volumes = engine.appVolumes;
     await readAppSessions(true);

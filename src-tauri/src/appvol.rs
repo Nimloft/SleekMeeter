@@ -8,7 +8,7 @@
 use crate::LockExt;
 
 use serde_json::{json, Value};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashMap};
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
@@ -44,9 +44,85 @@ const HIDDEN: &[&str] = &[
     "audiodg.exe",
 ];
 
+/// Many apps show their pages, and play their sound, through this one Windows program.
+const WEBVIEW: &str = "msedgewebview2.exe";
+/// Ends the made-up program name of a WebView2 app that gives a name but no program.
+const WEBVIEW_APP: &str = ".webview2.exe";
+
+/// The name an app gave its sound, as Windows' own mixer shows it. None when it gave none, or
+/// one only Windows can look up ("@%SystemRoot%\System32\AudioSrv.Dll,-202").
+fn session_name(raw: &str) -> Option<String> {
+    let name: String = raw.chars().filter(|c| !c.is_control()).take(60).collect();
+    let name = name.trim();
+    (!name.is_empty() && !name.starts_with('@') && !name.contains('\\')).then(|| name.to_string())
+}
+
+/// Which app a sound belongs to, as a program name. That's its own program, except for a WebView2
+/// app that names its sound: then the program its icon comes from ("furrow.exe"), or else one
+/// made from its name. Volumes, routes and levels are saved under this, so it has to stay the
+/// same from one start to the next.
+fn app_key(exe: &str, name: Option<&str>, icon: Option<&str>) -> String {
+    let Some(name) = name.filter(|_| exe == WEBVIEW) else {
+        return exe.to_string();
+    };
+    let program = icon
+        .and_then(crate::appicon::icon_source)
+        .and_then(|(path, _)| path.rsplit('\\').next().map(str::to_lowercase))
+        .filter(|p| p.ends_with(".exe") && p.len() > 4 && p != WEBVIEW);
+    program.unwrap_or_else(|| {
+        let safe: String = name
+            .to_lowercase()
+            .chars()
+            .map(|c| if r#"/:*?"<>|"#.contains(c) { ' ' } else { c })
+            .collect();
+        format!("{}{WEBVIEW_APP}", safe.trim().trim_start_matches('.'))
+    })
+}
+
+/// WebView2 processes that named a sound: process id → (app, its name). Each video can open a
+/// new sound that has no name for its first seconds; it's still the same app.
+static WEBVIEW_APPS: Mutex<Option<HashMap<u32, (String, String)>>> = Mutex::new(None);
+
+/// The app and the name it gave itself, for one sound of process `pid` running `exe`.
+fn identify(pid: u32, exe: &str, name: &str, icon: &str) -> (String, Option<String>) {
+    let name = session_name(name);
+    if exe != WEBVIEW {
+        return (exe.to_string(), name);
+    }
+    let mut known = WEBVIEW_APPS.locked();
+    let known = known.get_or_insert_with(HashMap::new);
+    match name {
+        Some(name) => {
+            let key = app_key(exe, Some(&name), Some(icon));
+            known.insert(pid, (key.clone(), name.clone()));
+            (key, Some(name))
+        }
+        None => match known.get(&pid) {
+            Some((key, name)) => (key.clone(), Some(name.clone())),
+            None => (exe.to_string(), None),
+        },
+    }
+}
+
+/// Process ids are used again: forget those that are no longer WebView2.
+fn forget_closed(names: &HashMap<u32, String>) {
+    if let Some(known) = WEBVIEW_APPS.locked().as_mut() {
+        known.retain(|pid, _| names.get(pid).is_some_and(|n| n == WEBVIEW));
+    }
+}
+
+/// What to call the app behind a WebView2 process, when it has named its sound.
+pub fn webview_app(pid: u32) -> Option<String> {
+    let known = WEBVIEW_APPS.locked();
+    known.as_ref()?.get(&pid).map(|(_, name)| name.clone())
+}
+
 /// "discord.exe" → "Discord"
 fn nice_name(exe: &str) -> String {
-    let stem = exe.strip_suffix(".exe").unwrap_or(exe);
+    let stem = exe
+        .strip_suffix(WEBVIEW_APP)
+        .or_else(|| exe.strip_suffix(".exe"))
+        .unwrap_or(exe);
     let mut chars = stem.chars();
     match chars.next() {
         Some(first) => first.to_uppercase().collect::<String>() + chars.as_str(),
@@ -61,6 +137,8 @@ struct Row {
     muted: bool,
     active: bool,
     seen: bool,
+    /// The names its sounds have. Used only when they agree.
+    names: Vec<String>,
     /// Process ids with a session, so the app's output device can be changed.
     pids: Vec<u32>,
     endpoints: Vec<String>,
@@ -75,6 +153,7 @@ fn merge(row: &mut Row, volume: f32, muted: bool, active: bool) {
             muted,
             active,
             seen: true,
+            names: std::mem::take(&mut row.names),
             pids: std::mem::take(&mut row.pids),
             endpoints: std::mem::take(&mut row.endpoints),
             active_endpoints: std::mem::take(&mut row.active_endpoints),
@@ -94,6 +173,8 @@ fn rows_to_json(rows: BTreeMap<String, Row>) -> Vec<Value> {
         .map(|(exe, r)| {
             let name = if exe == "system sounds" {
                 "System sounds".to_string()
+            } else if let [name] = &r.names[..] {
+                name.clone()
             } else {
                 nice_name(&exe)
             };
@@ -141,10 +222,17 @@ pub mod sessions {
         }
     }
 
-    /// Calls `f(process id, volume control, playing)` for every audio session on every active
-    /// playback device.
-    pub fn each(mut f: impl FnMut(u32, &ISimpleAudioVolume, bool, &str)) -> Result<(), String> {
-        each_control(|pid, _, volume, active, endpoint| f(pid, volume, active, endpoint))
+    /// The name and icon an app gave this sound, empty when it gave none.
+    pub fn labels(control: &IAudioSessionControl) -> (String, String) {
+        let text = |raw: windows::core::Result<windows::core::PWSTR>| {
+            raw.map(|raw| unsafe {
+                let s = raw.to_string().unwrap_or_default();
+                CoTaskMemFree(Some(raw.0.cast()));
+                s
+            })
+            .unwrap_or_default()
+        };
+        unsafe { (text(control.GetDisplayName()), text(control.GetIconPath())) }
     }
 
     /// One sound an app plays, with its meter. Stays on the thread that asked for it.
@@ -174,6 +262,8 @@ pub mod sessions {
         }
     }
 
+    /// Calls `f(process id, session, volume control, playing, device)` for every audio session
+    /// on every active playback device.
     pub fn each_control(
         mut f: impl FnMut(u32, &IAudioSessionControl, &ISimpleAudioVolume, bool, &str),
     ) -> Result<(), String> {
@@ -257,8 +347,10 @@ pub fn metered() -> Vec<(String, sessions::Metered)> {
         let Some(exe) = names.get(&pid).filter(|_| pid != 0 && active) else {
             return;
         };
+        let (name, icon) = sessions::labels(control);
+        let (exe, _) = identify(pid, exe, &name, &icon);
         if !HIDDEN.contains(&exe.as_str()) {
-            out.extend(sessions::Metered::new(control, volume).map(|m| (exe.clone(), m)));
+            out.extend(sessions::Metered::new(control, volume).map(|m| (exe, m)));
         }
     });
     out
@@ -270,21 +362,28 @@ pub fn list() -> Result<Vec<Value>, String> {
     let mut laps = crate::perf::Laps::start();
     let names = crate::apps::process_names();
     laps.mark("Read running processes");
+    forget_closed(&names);
     let mut rows: BTreeMap<String, Row> = BTreeMap::new();
-    let result = sessions::each(|pid, volume, active, endpoint| {
-        let exe = if pid == 0 {
-            "system sounds".to_string()
+    let result = sessions::each_control(|pid, control, volume, active, endpoint| {
+        let (exe, name) = if pid == 0 {
+            ("system sounds".to_string(), None)
         } else {
-            match names.get(&pid) {
-                Some(n) => n.clone(),
-                None => return,
-            }
+            let Some(exe) = names.get(&pid) else {
+                return;
+            };
+            let (name, icon) = sessions::labels(control);
+            let (exe, name) = identify(pid, exe, &name, &icon);
+            crate::appicon::note_session_icon(&exe, &icon);
+            (exe, name)
         };
         if HIDDEN.contains(&exe.as_str()) {
             return;
         }
         let (level, muted) = sessions::read(volume);
         let row = rows.entry(exe).or_default();
+        if let Some(name) = name.filter(|n| !row.names.contains(n)) {
+            row.names.push(name);
+        }
         if pid != 0 && !row.pids.contains(&pid) {
             row.pids.push(pid);
         }
@@ -309,16 +408,17 @@ pub fn set(exe: &str, volume: Option<f32>, mute: Option<bool>) -> Result<(), Str
     let wanted = exe.to_lowercase();
     let names = crate::apps::process_names();
     let mut found = false;
-    sessions::each(|pid, control, _, _| {
-        let name = if pid == 0 {
-            "system sounds"
+    sessions::each_control(|pid, session, control, _, _| {
+        let app = if pid == 0 {
+            "system sounds".to_string()
         } else {
-            match names.get(&pid) {
-                Some(n) => n.as_str(),
-                None => return,
-            }
+            let Some(exe) = names.get(&pid) else {
+                return;
+            };
+            let (name, icon) = sessions::labels(session);
+            identify(pid, exe, &name, &icon).0
         };
-        if name != wanted {
+        if app != wanted {
             return;
         }
         found = true;
@@ -391,6 +491,71 @@ mod tests {
         assert_eq!(nice_name("discord.exe"), "Discord");
         assert_eq!(nice_name("obs64.exe"), "Obs64");
         assert_eq!(nice_name(""), "");
+    }
+
+    #[test]
+    fn a_webview_app_that_names_its_sound_is_its_own_program() {
+        let furrow = Some(r"C:\Users\me\AppData\Local\Programs\Furrow\Furrow.exe");
+        assert_eq!(app_key(WEBVIEW, Some("Furrow"), furrow), "furrow.exe");
+        assert_eq!(app_key(WEBVIEW, Some("Furrow"), Some(r"C:\F\furrow.exe,-101")), "furrow.exe");
+        // No name, or not WebView2: as before.
+        assert_eq!(app_key(WEBVIEW, None, furrow), WEBVIEW);
+        assert_eq!(app_key("discord.exe", Some("Call"), furrow), "discord.exe");
+        // An icon that says nothing about the program: its name, never mixed up with a real one.
+        for icon in [None, Some(""), Some(r"C:\a\app.ico"), Some(r"\\pc\share\x.exe"), Some(r"C:\Edge\msedgewebview2.exe")] {
+            assert_eq!(app_key(WEBVIEW, Some("My: App"), icon), "my  app.webview2.exe", "{icon:?}");
+        }
+        assert_eq!(nice_name("notes.webview2.exe"), "Notes");
+    }
+
+    #[test]
+    fn only_plain_names_are_used() {
+        assert_eq!(session_name(" Furrow\u{0} ").as_deref(), Some("Furrow"));
+        for raw in ["", "  ", "@%SystemRoot%\\System32\\AudioSrv.Dll,-202", r"C:\Games\game.exe"] {
+            assert_eq!(session_name(raw), None, "{raw}");
+        }
+    }
+
+    #[test]
+    fn webview_apps_stay_apart_and_keep_their_name_between_sounds() {
+        // Process ids no real process has.
+        let (furrow, other, plain) = (u32::MAX - 1, u32::MAX - 2, u32::MAX - 3);
+        let app = |pid, name, icon| identify(pid, WEBVIEW, name, icon).0;
+        assert_eq!(app(furrow, "", ""), WEBVIEW);
+        assert_eq!(app(furrow, "Furrow", r"C:\F\furrow.exe"), "furrow.exe");
+        assert_eq!(app(other, "Other", r"C:\O\other.exe"), "other.exe");
+        assert_eq!(identify(furrow, WEBVIEW, "", ""), ("furrow.exe".into(), Some("Furrow".into())));
+        assert_eq!(app(plain, "", ""), WEBVIEW);
+        assert_eq!(webview_app(furrow).as_deref(), Some("Furrow"));
+        // Closed, and its process id used by another program.
+        forget_closed(&HashMap::from([(furrow, "game.exe".to_string())]));
+        assert_eq!(webview_app(furrow), None);
+    }
+
+    #[test]
+    fn a_name_counts_when_all_its_sounds_agree() {
+        let mut rows: BTreeMap<String, Row> = BTreeMap::new();
+        let mut add = |exe: &str, names: &[&str]| {
+            let row = rows.entry(exe.into()).or_default();
+            row.names = names.iter().map(|n| n.to_string()).collect();
+            merge(row, 1.0, false, false);
+        };
+        add("a.exe", &["Real Name"]);
+        add("b.exe", &["One", "Two"]);
+        add("c.exe", &[]);
+        let list = rows_to_json(rows);
+        let names: Vec<&str> = list.iter().map(|r| r["name"].as_str().unwrap()).collect();
+        assert_eq!(names, ["Real Name", "B", "C"]);
+    }
+
+    /// The apps as the mixer lists them now: `cargo test live_apps -- --ignored --nocapture`
+    #[cfg(windows)]
+    #[test]
+    #[ignore]
+    fn live_apps() {
+        for a in list().unwrap() {
+            println!("{} = {} {}", a["exe"], a["name"], a["pids"]);
+        }
     }
 
     #[test]

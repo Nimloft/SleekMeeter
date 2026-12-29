@@ -30,6 +30,51 @@ static ICONS: Mutex<Option<HashMap<String, Option<String>>>> = Mutex::new(None);
 /// mixer after it closes.
 static BY_EXE: Mutex<Option<HashMap<String, String>>> = Mutex::new(None);
 
+/// Program name → the icon file it gave its sound in Windows, and which icon in it.
+static SESSION_ICONS: Mutex<Option<HashMap<String, (String, i32)>>> = Mutex::new(None);
+
+/// "C:\App\app.exe,-101" → the file and which icon in it. Files on this PC only.
+pub fn icon_source(raw: &str) -> Option<(String, i32)> {
+    let raw = expand_env(raw.trim().trim_matches('"'));
+    let (path, index) = match raw.rsplit_once(',') {
+        Some((path, n)) if n.trim().parse::<i32>().is_ok() => (path, n.trim().parse().ok()?),
+        _ => (raw.as_str(), 0),
+    };
+    let path = path.trim().trim_matches('"').replace('/', "\\");
+    let local = path.as_bytes().first().is_some_and(u8::is_ascii_alphabetic) && path[1..].starts_with(":\\");
+    local.then_some((path, index))
+}
+
+/// Remember the icon an app gave its sound (appvol.rs).
+pub fn note_session_icon(exe: &str, raw: &str) {
+    if let Some(source) = icon_source(raw) {
+        SESSION_ICONS
+            .locked()
+            .get_or_insert_with(HashMap::new)
+            .insert(exe.to_string(), source);
+    }
+}
+
+fn session_icon(exe: &str) -> Option<String> {
+    let (path, index) = SESSION_ICONS.locked().as_ref()?.get(exe)?.clone();
+    (on_this_pc(&path) && std::path::Path::new(&path).is_file())
+        .then(|| icon_at(&path, index))
+        .flatten()
+}
+
+/// Not a network drive, which could keep the mixer waiting.
+#[cfg(windows)]
+fn on_this_pc(path: &str) -> bool {
+    const DRIVE_REMOTE: u32 = 4;
+    let root: Vec<u16> = path[..3].encode_utf16().chain(std::iter::once(0)).collect();
+    unsafe { windows_sys::Win32::Storage::FileSystem::GetDriveTypeW(root.as_ptr()) != DRIVE_REMOTE }
+}
+
+#[cfg(not(windows))]
+fn on_this_pc(_path: &str) -> bool {
+    false
+}
+
 /// Icons for these programs (lower-case names like "spotify.exe"), for the mixer's app chips.
 /// Found from, in order: this session, the icons saved in the `icons` folder (every app
 /// Sleekmeeter has seen before), the running program, and the location the program registered
@@ -168,11 +213,14 @@ fn found_or_running(exes: &[String]) -> HashMap<String, String> {
     let names = crate::apps::process_names();
     for exe in missing {
         // A running program first, so an app that changed its icon in an update shows the new one.
-        let running = names
-            .iter()
-            .filter(|(_, n)| **n == exe)
-            .find_map(|(pid, _)| program_path(*pid))
-            .and_then(|path| icon_for(&path));
+        // The icon it gave its sound goes before that.
+        let running = session_icon(&exe).or_else(|| {
+            names
+                .iter()
+                .filter(|(_, n)| **n == exe)
+                .find_map(|(pid, _)| program_path(*pid))
+                .and_then(|path| icon_for(&path))
+        });
         if let Some(icon) = running {
             remember(&exe, &icon);
             out.insert(exe, icon);
@@ -273,8 +321,9 @@ fn look(settings: &Value, edition: i32, strip: usize) -> Option<String> {
     assigned_apps(settings, edition, strip)
         .filter(|apps| !apps.is_empty())
         .and_then(|apps| pick_running(settings, &apps))
-        .and_then(program_path)
-        .and_then(|path| icon_for(&path))
+        .and_then(|(exe, pid)| {
+            session_icon(&exe).or_else(|| program_path(pid?).and_then(|path| icon_for(&path)))
+        })
 }
 
 /// Programs assigned to this strip, from the saved assignments (`appRoutes`, and the input each
@@ -300,9 +349,9 @@ fn assigned_apps(settings: &Value, edition: i32, strip: usize) -> Option<Vec<Str
     )
 }
 
-/// A process id of the app to show: one playing on its assigned device first, then one with
-/// sound open, then any that is running.
-fn pick_running(settings: &Value, apps: &[String]) -> Option<u32> {
+/// The app to show, and a process of its own program: one playing on its assigned device first,
+/// then one with sound open, then any that is running.
+fn pick_running(settings: &Value, apps: &[String]) -> Option<(String, Option<u32>)> {
     let names = crate::apps::process_names();
     let sessions = crate::appvol::snapshot().unwrap_or_default();
     let route = |exe: &str| {
@@ -336,10 +385,13 @@ fn pick_running(settings: &Value, apps: &[String]) -> Option<u32> {
         .and_then(|s| s["pids"].as_array().cloned())
         .unwrap_or_default()
         .into_iter()
-        .filter_map(|p| p.as_u64().map(|p| p as u32));
-    with_sound
+        .filter_map(|p| p.as_u64().map(|p| p as u32))
+        // A WebView2 app's sound is in a process that isn't its own program.
+        .filter(|p| names.get(p).is_some_and(|n| n == exe));
+    let pid = with_sound
         .chain(names.iter().filter(|(_, n)| *n == exe).map(|(p, _)| *p))
-        .find(|pid| program_path(*pid).is_some())
+        .find(|pid| program_path(*pid).is_some());
+    Some((exe.clone(), pid))
 }
 
 #[cfg(windows)]
@@ -367,11 +419,15 @@ fn program_path(_pid: u32) -> Option<String> {
 }
 
 fn icon_for(path: &str) -> Option<String> {
-    let key = path.to_lowercase();
+    icon_at(path, 0)
+}
+
+fn icon_at(path: &str, index: i32) -> Option<String> {
+    let key = format!("{},{index}", path.to_lowercase());
     if let Some(found) = ICONS.locked().as_ref().and_then(|m| m.get(&key)) {
         return found.clone();
     }
-    let icon = read_icon(path, 64).and_then(|(w, h, rgba)| png_data_url(w, h, &rgba));
+    let icon = read_icon(path, index, 64).and_then(|(w, h, rgba)| png_data_url(w, h, &rgba));
     ICONS
         .locked()
         .get_or_insert_with(HashMap::new)
@@ -395,9 +451,9 @@ fn png_data_url(w: u32, h: u32, rgba: &[u8]) -> Option<String> {
     ))
 }
 
-/// The program's main icon at `size` pixels, as (width, height, RGBA).
+/// One of a program's icons (0 is its main one) at `size` pixels, as (width, height, RGBA).
 #[cfg(windows)]
-fn read_icon(path: &str, size: u32) -> Option<(u32, u32, Vec<u8>)> {
+fn read_icon(path: &str, index: i32, size: u32) -> Option<(u32, u32, Vec<u8>)> {
     use windows_sys::Win32::Graphics::Gdi::{
         DeleteObject, GetDC, GetDIBits, GetObjectW, ReleaseDC, BITMAP, BITMAPINFO,
         BITMAPINFOHEADER, BI_RGB, DIB_RGB_COLORS,
@@ -409,7 +465,7 @@ fn read_icon(path: &str, size: u32) -> Option<(u32, u32, Vec<u8>)> {
     unsafe {
         let mut icon = std::ptr::null_mut();
         // Low word: the large size wanted; high word: the small one (not asked for).
-        if SHDefExtractIconW(wide.as_ptr(), 0, 0, &mut icon, std::ptr::null_mut(), size) != 0
+        if SHDefExtractIconW(wide.as_ptr(), index, 0, &mut icon, std::ptr::null_mut(), size) != 0
             || icon.is_null()
         {
             return None;
@@ -472,7 +528,7 @@ fn read_icon(path: &str, size: u32) -> Option<(u32, u32, Vec<u8>)> {
 }
 
 #[cfg(not(windows))]
-fn read_icon(_path: &str, _size: u32) -> Option<(u32, u32, Vec<u8>)> {
+fn read_icon(_path: &str, _index: i32, _size: u32) -> Option<(u32, u32, Vec<u8>)> {
     None
 }
 
@@ -529,6 +585,16 @@ mod tests {
     }
 
     #[test]
+    fn session_icons_are_files_on_this_pc() {
+        let at = |raw: &str| icon_source(raw);
+        assert_eq!(at(r"C:\F\furrow.exe"), Some((r"C:\F\furrow.exe".into(), 0)));
+        assert_eq!(at(r#""C:\F\a, b.dll",-101"#), Some((r"C:\F\a, b.dll".into(), -101)));
+        for bad in ["", "@C:\\x.dll,-1", r"\\pc\share\x.exe", r"\\?\C:\x.exe", "https://a/x.ico", "x.exe", "C:x.exe", "é"] {
+            assert_eq!(at(bad), None, "{bad}");
+        }
+    }
+
+    #[test]
     fn icon_files_are_program_names_only() {
         assert!(icon_file("spotify.exe")
             .unwrap()
@@ -560,6 +626,15 @@ mod tests {
 #[cfg(all(test, windows))]
 mod windows_tests {
     #[test]
+    fn a_sounds_own_icon_is_used() {
+        super::note_session_icon("test app.webview2.exe", r"%SystemRoot%\explorer.exe,0");
+        super::note_session_icon("gone.webview2.exe", r"C:\no such folder\gone.exe");
+        let found = super::found_or_running(&["test app.webview2.exe".into(), "gone.webview2.exe".into()]);
+        assert_eq!(found.get("test app.webview2.exe"), super::icon_for(r"C:\Windows\explorer.exe").as_ref());
+        assert!(!found.contains_key("gone.webview2.exe"));
+    }
+
+    #[test]
     fn reads_a_programs_icon() {
         let url = super::icon_for(r"C:\Windows\explorer.exe").expect("explorer has an icon");
         assert!(url.starts_with("data:image/png;base64,"));
@@ -575,9 +650,8 @@ mod windows_tests {
         for strip in 0..8 {
             let apps = super::assigned_apps(&s, 3, strip).unwrap_or_default();
             let pid = super::pick_running(&s, &apps);
-            let exe = pid.and_then(super::program_path);
-            let icon = exe.as_deref().and_then(super::icon_for).map(|u| u.len());
-            println!("Strip[{strip}] {apps:?} -> {exe:?} icon bytes {icon:?}");
+            let icon = super::look(&s, 3, strip).map(|u| u.len());
+            println!("Strip[{strip}] {apps:?} -> {pid:?} icon bytes {icon:?}");
         }
     }
 }

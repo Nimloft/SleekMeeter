@@ -471,7 +471,7 @@ In **Settings → Controls & remote → Shortcuts**, set an action to **Push to 
 
 **New apps:** the first time an app makes sound, a card asks which channel it should play through, with the likeliest one first. **Leave it where it is** changes nothing, and Sleekmeeter doesn't ask about that app again. Untick it in **Settings → Appearance & layout → Mixer layout** to never be asked.
 
-**Apps → Volumes** lists programs with Windows audio sessions. A green dot means the app is playing right now. Double-click a slider to put it back to 100%.
+**Apps → Volumes** lists programs with Windows audio sessions. A green dot means the app is playing right now. Double-click a slider to put it back to 100%. An app that names its own sound is listed by that name. Apps built on WebView2 that don't, share the row **Msedgewebview2**. Volume and mute are separate for each named app, but Windows keeps one output device for all WebView2 apps, so sending one to another device can move the others too.
 
 **Keep apps at a similar loudness** turns loud apps down so they match the others. Set how loud they should be, and press **Level** next to an app to leave it out. The volume you set stays the most an app gets, and it comes back when you switch this off or quit Sleekmeeter. Windows can't make a quiet app louder than 100%, so if a quiet one still stands out, lower the loudness.
 

@@ -525,6 +525,46 @@ mod tests {
         assert_eq!(app_device(std::process::id()), None);
     }
 
+    /// Plays silence for the test below.
+    #[test]
+    #[ignore = "started by programs_share_their_device"]
+    fn plays_silence() {
+        use rodio::Source;
+        let (_stream, out) = rodio::OutputStream::try_default().unwrap();
+        out.play_raw(rodio::source::SineWave::new(440.0).amplify(0.0)).unwrap();
+        std::thread::sleep(std::time::Duration::from_secs(12));
+    }
+
+    /// Windows keeps one device per program file, so two WebView2 apps can't be sent apart.
+    /// `cargo test programs_share -- --ignored --nocapture`
+    #[test]
+    #[ignore = "opens (silent) sound on two devices"]
+    fn programs_share_their_device() {
+        let play = || {
+            std::process::Command::new(std::env::current_exe().unwrap())
+                .args(["--ignored", "--exact", "policy::tests::plays_silence"])
+                .stdout(std::process::Stdio::null())
+                .spawn()
+                .unwrap()
+        };
+        let (mut a, mut b) = (play(), play());
+        std::thread::sleep(std::time::Duration::from_secs(3));
+        let default = default_device(1).unwrap_or_default();
+        let other = crate::routing::devices()
+            .iter()
+            .filter_map(|d| d["id"].as_str().map(str::to_string))
+            .find(|id| !id.eq_ignore_ascii_case(&default))
+            .expect("two playback devices");
+        let before = app_device(b.id());
+        let moved = set_app_device(a.id(), &other);
+        let after = app_device(b.id());
+        let _ = set_app_device(a.id(), "");
+        let _ = (a.kill(), b.kill(), a.wait(), b.wait());
+        println!("moved {moved:?}, the other one: {before:?} -> {after:?}");
+        assert_eq!(moved, Ok(Moved::Moved));
+        assert_eq!(after.as_deref(), Some(other.as_str()));
+    }
+
     /// Against a real app: SM_TEST_PID=<pid with sound open> cargo test live_app -- --ignored
     #[test]
     #[ignore]

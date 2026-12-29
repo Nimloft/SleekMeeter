@@ -194,7 +194,8 @@ fn scan(mics: &[crate::endpoints::Endpoint]) -> Vec<User> {
         };
         let u = User {
             device: headset_name(&mic.full),
-            app: app_name(exe),
+            // Many apps record through WebView2; one that named its sound is told apart.
+            app: crate::appvol::webview_app(pid).unwrap_or_else(|| app_name(exe)),
         };
         if !out.contains(&u) {
             out.push(u);
