@@ -99,6 +99,17 @@ pub fn template_dialog(save: bool, name: &str) -> Option<String> {
     )
 }
 
+/// Save or open one of your own themes (the theme studio).
+pub fn theme_dialog(save: bool, name: &str) -> Option<String> {
+    dialog(
+        save,
+        if save { "Save a Sleekmeeter theme" } else { "Open a Sleekmeeter theme" },
+        name,
+        "Sleekmeeter themes (*.sleektheme)\0*.sleektheme\0\0",
+        "sleektheme",
+    )
+}
+
 /// Save or open scenes, macros and EQ presets shared with someone else (share.rs).
 pub fn share_dialog(save: bool, name: &str) -> Option<String> {
     dialog(

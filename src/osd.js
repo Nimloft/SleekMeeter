@@ -27,8 +27,8 @@
     }
     i18n.use(code || "");
   }
-  function show({ theme = "graphite", language: lang = "", notice: p, freshNotice, speakers = [] }) {
-    document.body.dataset.theme = theme;
+  function show({ theme = "graphite", look, language: lang = "", notice: p, freshNotice, speakers = [] }) {
+    SleekLooks.show(document.body, theme, look);
     useLanguage(lang);
     // People's Discord names as Discord spells them; only "You" is Sleekmeeter's word. The list
     // is marked untranslatable in osd.html, so "You" is translated here.

@@ -28,8 +28,8 @@
     i18n.use(code || "");
   }
   const el = (cls, tag = "div") => Object.assign(document.createElement(tag), { className: cls });
-  function show({ theme = "graphite", language: lang = "", channels = [], chosen = 0 }) {
-    document.body.dataset.theme = theme;
+  function show({ theme = "graphite", look, language: lang = "", channels = [], cards = [], chosen = 0 }) {
+    SleekLooks.show(document.body, theme, look);
     useLanguage(lang);
     const key = JSON.stringify(channels.map((c) => [c.kind, c.i, c.name, c.own, c.icon, c.color]));
     // An app's volume in Windows is in percent, not dB.
@@ -57,7 +57,39 @@
       t.fill.style.transform = `scaleY(${at(c).toFixed(3)})`;
       if (t.value.textContent !== text) t.value.textContent = text;
     });
-    $("panel").hidden = !channels.length;
+    const on = cards[chosen - channels.length];
+    showCards(cards, on);
+    const hint = HINTS[on ? on.kind : "level"];
+    if ($("hint").dataset.of !== hint) { $("hint").dataset.of = hint; $("hint").textContent = hint; }
+    $("panel").hidden = !channels.length && !cards.length;
+  }
+  const HINTS = {
+    level: "Wheel: level · Left and right click: channel · Middle click: mute",
+    scene: "Wheel: choose a scene · Let go: load it", output: "Wheel: choose outputs · Let go: switch",
+    music: "Wheel: previous or next track · Middle click: play or pause",
+  };
+  const CARDS = { scene: ["Scene", "sliders", "violet"], output: ["Outputs", "headphones", "cyan"], music: ["Music", "music", "green"] };
+  // The scene, the outputs and the music, under the channels.
+  let builtCards = "";
+  function showCards(cards, on) {
+    const key = JSON.stringify([cards, on && on.kind]);
+    if (key === builtCards) return;
+    builtCards = key;
+    $("cards").hidden = !cards.length;
+    $("cards").replaceChildren(...cards.map((c) => {
+      const [label, icon, color] = CARDS[c.kind], box = el("card"), pic = el("icon"), name = el("", "b"), more = el("", "small");
+      box.dataset.color = color;
+      box.classList.toggle("on", c === on);
+      box.classList.toggle("picked", !!c.picked);
+      pic.innerHTML = window.SleekIcons.svg(icon, 20);
+      name.textContent = c.text || "None yet";
+      name.toggleAttribute("data-no-i18n", !!c.text);
+      more.textContent = c.more || label;
+      more.toggleAttribute("data-no-i18n", !!c.more);
+      box.append(pic, name, more);
+      if (c.of > 1) box.append(Object.assign(el("of", "span"), { textContent: `${c.at || "–"}/${c.of}` }));
+      return box;
+    }));
   }
   function levels(lv) {
     for (const t of tiles) {
@@ -75,7 +107,8 @@
       { kind: "strip", i: 0, name: "Mic", icon: "mic", color: "amber", gain: 0 }, { kind: "strip", i: 5, name: "Game", icon: "game", color: "violet", gain: -6 },
       { kind: "strip", i: 6, name: "Discord", icon: "chat", color: "blue", gain: -3, own: true }, { kind: "strip", i: 7, name: "Music", icon: "music", color: "green", gain: -14, mute: true },
       { kind: "bus", i: 0, name: "Headphones", icon: "headphones", color: "cyan", gain: -4.5 },
-      { kind: "app", i: 0, name: "Elden Ring", icon: "game", color: "slate", volume: 80, own: true }] });
+      { kind: "app", i: 0, name: "Elden Ring", icon: "game", color: "slate", volume: 80, own: true }],
+      cards: [{ kind: "scene", text: "Gaming", at: 2, of: 5 }, { kind: "output", text: "Headset", at: 1, of: 2, picked: true }, { kind: "music", text: "Midnight City", more: "M83" }] });
     levels({ inputs: { 0: [-22, -20], 5: [-14, -12], 6: [-30, -28] }, outputs: [[-12, -10]] });
   }
 })();

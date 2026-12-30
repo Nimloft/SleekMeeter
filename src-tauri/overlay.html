@@ -8,6 +8,7 @@
   /* Transparent so OBS shows only the badge, meter and sound name over your scene. */
   html, body { margin: 0; background: transparent; overflow: hidden; }
   body { font: 600 22px/1.2 "Segoe UI", system-ui, sans-serif; color: #fff; padding: 12px; }
+  [hidden] { display: none !important; }
   .wrap { display: inline-flex; flex-direction: column; gap: 10px; align-items: flex-start; }
   .badge { display: none; padding: 8px 16px; border-radius: 999px; letter-spacing: .08em; text-transform: uppercase; font-size: 18px; box-shadow: 0 4px 16px rgba(0,0,0,.45); }
   .badge.show { display: inline-block; }
@@ -23,6 +24,7 @@
   .song.show { display: block; animation: pop .25s ease-out; }
   .song b, .song span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .song span { font-weight: 400; font-size: 15px; opacity: .8; }
+  #stage { position: fixed; inset: 0; }
   @keyframes pop { from { transform: translateY(6px); opacity: 0; } to { transform: none; opacity: 1; } }
 </style>
 </head>
@@ -33,6 +35,9 @@
   <div class="sound" id="sound"></div>
   <div class="song" id="song"><b id="title"></b><span id="artist"></span></div>
 </div>
+<div id="stage" hidden></div>
+<script src="/theme-maker.js"></script>
+<script src="/overlay-view.js"></script>
 <script>
 (() => {
   // Options go in the address: ?k=KEY&mic=0&show=badge,meter,sound,song&secs=4
@@ -44,11 +49,42 @@
   const $ = (id) => document.getElementById(id);
   $("meter").classList.toggle("off", !show.includes("meter"));
   let shown = -200;
+  // Made in the overlay designer: that one is drawn by overlay-view.js, unless the address asks
+  // for the simple overlay with its own options.
+  const simple = q.has("show") || q.has("secs") || !window.SleekOverlay;
+  let stage = null, artId = "", art = "";
+  async function picture(id) {
+    if (id === artId) return;
+    artId = id;
+    let next = "";
+    if (id) {
+      try {
+        const r = await fetch("/api/art", { headers: { "X-Key": key }, cache: "no-store" });
+        if (r.ok) next = URL.createObjectURL(await r.blob());
+      } catch (e) { artId = ""; }
+    }
+    if (art) URL.revokeObjectURL(art);
+    art = next;
+  }
+  function designed(d) {
+    if (!stage) {
+      stage = SleekOverlay.create($("stage"));
+      addEventListener("resize", stage.resize);
+    }
+    document.querySelector(".wrap").hidden = true; $("stage").hidden = false;
+    stage.resize();
+    const n = q.has("mic") ? mic : d.mic || 0, levels = (d.levels && d.levels.inputs) || [];
+    picture((d.song && d.song.art) || "");
+    stage.update(d.design, { ...d, muted: !!(d.strips[n] && d.strips[n].mute), mic: levels[n], art,
+      channels: (d.channels || []).map((c) => ({ ...c, db: levels[c.i] ? Math.max(...levels[c.i]) : -200 })) });
+  }
   async function tick() {
     try {
       const r = await fetch("/api/overlay", { headers: { "X-Key": key }, cache: "no-store" });
       if (!r.ok) throw new Error(r.status);
       const d = await r.json();
+      if (d.design && !simple) { designed(d); return; }
+      if (stage) { $("stage").hidden = true; document.querySelector(".wrap").hidden = false; }
       const muted = !!(d.strips[mic] && d.strips[mic].mute);
       const b = $("badge");
       const text = d.brb ? "BRB" : muted ? "Muted" : "";

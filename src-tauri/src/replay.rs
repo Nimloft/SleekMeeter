@@ -293,7 +293,7 @@ impl Clip {
 }
 
 /// The stream mix and any separate tracks, all the same length and ending at the same moment.
-struct Take {
+pub struct Take {
     mix: Clip,
     tracks: Vec<Clip>,
 }
@@ -428,7 +428,11 @@ pub fn save(app: &AppHandle) -> Result<String, String> {
 
 /// Set the last seconds aside to look at: `{ secs, peaks, tracks }`.
 pub fn hold(app: &AppHandle) -> Result<Value, String> {
-    let t = take(app)?;
+    set_aside(take(app)?)
+}
+
+/// Keep `t` to look at, and say what the window draws of it.
+fn set_aside(t: Take) -> Result<Value, String> {
     const BARS: usize = 300;
     let s = &t.mix.samples;
     let peaks: Vec<f32> = (0..BARS)
@@ -474,6 +478,135 @@ pub fn stop_listening() {
 pub fn save_held(app: &AppHandle, name: &str, from: f64, to: f64) -> Result<String, String> {
     let held = HELD.locked();
     write_take(app, held.as_ref().ok_or(GONE)?, name, from, to)
+}
+
+/// Save the chosen part as a sound for the soundboard. Returns the file's path.
+pub fn held_to_sound(name: &str, from: f64, to: f64) -> Result<String, String> {
+    let held = HELD.locked();
+    let mix = &held.as_ref().ok_or(GONE)?.mix;
+    let part = mix.part(from, to);
+    if part.is_empty() {
+        return Err("Nothing is left after trimming".into());
+    }
+    let dir = settings::app_dir().join("sounds");
+    std::fs::create_dir_all(&dir).map_err(|e| format!("Couldn't make {}: {e}", dir.display()))?;
+    let path = free_path(&dir, &file_name(name), ".wav");
+    std::fs::write(&path, wav(part, mix.rate, mix.channels))
+        .map_err(|e| format!("Couldn't save the sound: {e}"))?;
+    Ok(path.display().to_string())
+}
+
+/* ---------------- recording a sound ---------------- */
+
+/// The longest recording: a sound for a button, not a podcast.
+const LONGEST_SECS: usize = 60;
+
+/// What's being recorded for a sound button, and the loudest moment since it was last asked.
+struct Recording {
+    clip: Clip,
+    peak: f32,
+    stop: std::sync::Arc<AtomicBool>,
+    lost: bool,
+}
+static RECORDING: Mutex<Option<Recording>> = Mutex::new(None);
+
+/// Every recording device, for the list.
+pub fn microphones() -> Vec<String> {
+    #[cfg(windows)]
+    {
+        imp::microphones()
+    }
+    #[cfg(not(windows))]
+    {
+        Vec::new()
+    }
+}
+
+/// Start recording `device`. Comes back once it's listening, or with why it can't.
+pub fn record(device: &str) -> Result<(), String> {
+    record_stop();
+    #[cfg(windows)]
+    {
+        let stop = std::sync::Arc::new(AtomicBool::new(false));
+        let (tx, rx) = std::sync::mpsc::channel();
+        let (device, ended) = (device.to_string(), stop.clone());
+        // The stream has to be made, kept and dropped on one thread.
+        std::thread::spawn(move || {
+            let begin = |rate, channels| {
+                *RECORDING.locked() = Some(Recording {
+                    clip: Clip { name: "Recording".into(), samples: Vec::new(), rate, channels },
+                    peak: 0.0,
+                    stop: ended.clone(),
+                    lost: false,
+                });
+            };
+            let stream = imp::capture(&device, begin, record_more, record_lost);
+            let ok = stream.is_ok();
+            let _ = tx.send(stream.as_ref().map(|_| ()).map_err(|e| e.clone()));
+            while ok && !ended.load(Ordering::Relaxed) {
+                std::thread::sleep(Duration::from_millis(20));
+            }
+            drop(stream);
+        });
+        let started = rx.recv_timeout(Duration::from_secs(8)).unwrap_or(Err("Windows didn't answer".into()));
+        started.inspect_err(|_| {
+            stop.store(true, Ordering::Relaxed);
+            *RECORDING.locked() = None;
+        })
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = device;
+        Err("Only available on Windows".into())
+    }
+}
+
+#[cfg_attr(not(windows), allow(dead_code))]
+fn record_more(data: &mut dyn Iterator<Item = i16>) {
+    if let Some(r) = RECORDING.locked().as_mut() {
+        let most = LONGEST_SECS * r.clip.rate as usize * r.clip.channels as usize;
+        for s in data.take(most.saturating_sub(r.clip.samples.len())) {
+            r.clip.samples.push(s);
+            r.peak = r.peak.max(s.unsigned_abs() as f32 / 32768.0);
+        }
+    }
+}
+
+#[cfg_attr(not(windows), allow(dead_code))]
+fn record_lost() {
+    if let Some(r) = RECORDING.locked().as_mut() {
+        r.lost = true;
+    }
+}
+
+/// How long it is so far and how loud just now: `{ secs, peak, full }`.
+pub fn record_status() -> Value {
+    match RECORDING.locked().as_mut() {
+        Some(r) => {
+            let secs = r.clip.secs();
+            json!({ "secs": secs, "peak": std::mem::take(&mut r.peak), "lost": r.lost, "full": secs >= LONGEST_SECS as f64 })
+        }
+        None => json!({ "secs": 0, "peak": 0, "lost": true, "full": false }),
+    }
+}
+
+/// Stop recording, and give what there is.
+pub fn record_stop() -> Option<Take> {
+    let r = RECORDING.locked().take()?;
+    r.stop.store(true, Ordering::Relaxed);
+    Some(Take { mix: r.clip, tracks: Vec::new() })
+}
+
+/// Stop and set the recording aside to trim, like a replay: `{ secs, peaks }`.
+pub fn record_hold() -> Result<Value, String> {
+    let t = record_stop().ok_or("Nothing was recorded")?;
+    if t.mix.secs() < 0.2 {
+        return Err("That was too short to use".into());
+    }
+    if t.mix.samples.iter().all(|s| s.unsigned_abs() < 40) {
+        return Err("Nothing was heard. Choose another microphone and try again.".into());
+    }
+    set_aside(t)
 }
 
 /// Let go of the held replay (up to 3 minutes of audio in memory).
@@ -708,6 +841,58 @@ mod imp {
             .unwrap_or_default()
     }
 
+    pub fn microphones() -> Vec<String> {
+        rodio::cpal::default_host()
+            .input_devices()
+            .map(|l| l.filter_map(|d| d.name().ok()).collect())
+            .unwrap_or_default()
+    }
+
+    /// Listen to a device: `begin(rate, channels)` once, then `push` with each piece of its
+    /// first two channels.
+    type Push = fn(&mut dyn Iterator<Item = i16>);
+
+    pub fn capture(
+        name: &str,
+        begin: impl FnOnce(u32, u16),
+        push: Push,
+        lost: fn(),
+    ) -> Result<Stream, String> {
+        let dev = rodio::cpal::default_host()
+            .input_devices()
+            .map_err(|e| e.to_string())?
+            .find(|d| d.name().ok().as_deref() == Some(name))
+            .ok_or_else(|| format!("Couldn't find {name}"))?;
+        let cfg = dev.default_input_config().map_err(|e| e.to_string())?;
+        let ch = cfg.channels() as usize;
+        begin(cfg.sample_rate().0, ch.min(2) as u16);
+        let err = move |e: rodio::cpal::StreamError| {
+            log_warn!("Recording a sound: {e}");
+            lost();
+        };
+        fn each(data: impl Iterator<Item = i16>, ch: usize, push: Push) {
+            push(&mut data.enumerate().filter(|(n, _)| ch <= 2 || n % ch < 2).map(|(_, s)| s));
+        }
+        let to16 = |s: f32| (s.clamp(-1.0, 1.0) * 32767.0) as i16;
+        let conf = cfg.clone().into();
+        let stream = match cfg.sample_format() {
+            SampleFormat::F32 => dev.build_input_stream(&conf, move |d: &[f32], _| each(d.iter().map(|s| to16(*s)), ch, push), err, None),
+            SampleFormat::I16 => dev.build_input_stream(&conf, move |d: &[i16], _| each(d.iter().copied(), ch, push), err, None),
+            SampleFormat::U16 => dev.build_input_stream(&conf, move |d: &[u16], _| each(d.iter().map(|s| (*s as i32 - 32768) as i16), ch, push), err, None),
+            other => return Err(format!("Unsupported audio format {other:?}")),
+        }
+        .map_err(|e| busy(&e.to_string(), name))?;
+        stream.play().map_err(|e| busy(&e.to_string(), name))?;
+        Ok(stream)
+    }
+
+    fn busy(error: &str, name: &str) -> String {
+        if error.to_ascii_uppercase().contains("8889000A") {
+            return format!("{name} is in use by another program, usually Voicemeeter. Record one of the Voicemeeter Out devices your mic goes to instead.");
+        }
+        format!("Couldn't listen to {name}: {error}")
+    }
+
     /// Keep the first two channels of each frame (an output set to 8 channels is still saved
     /// as stereo, and uses a quarter of the memory).
     fn write(data: impl Iterator<Item = i16>, channels: usize) {
@@ -786,6 +971,36 @@ mod tests {
         assert_eq!(c.part(0.5, 99.0).len(), 10);
         assert_eq!(c.part(-1.0, 0.1), [0, 1]);
         assert!(c.part(0.8, 0.2).is_empty());
+    }
+
+    #[test]
+    fn a_recording_becomes_something_to_trim() {
+        let put = |samples: Vec<i16>| {
+            *RECORDING.locked() = Some(Recording {
+                clip: Clip { name: "x".into(), samples, rate: 100, channels: 1 },
+                peak: 0.0,
+                stop: Default::default(),
+                lost: false,
+            });
+        };
+        put(Vec::new());
+        record_more(&mut std::iter::repeat_n(16384, 50));
+        let s = record_status();
+        assert_eq!((s["secs"].as_f64(), s["peak"].as_f64()), (Some(0.5), Some(0.5)));
+        assert_eq!(record_status()["peak"], 0.0, "only since the last look");
+        let held = record_hold().unwrap();
+        assert_eq!(held["secs"], 0.5);
+        assert_eq!(held["peaks"].as_array().unwrap().len(), 300);
+        put(vec![0; 100]);
+        assert!(record_hold().unwrap_err().starts_with("Nothing was heard"));
+        put(vec![9000; 5]);
+        assert!(record_hold().unwrap_err().contains("too short"));
+        assert!(record_hold().is_err(), "nothing recorded");
+        // A minute at most.
+        put(vec![1; 5999]);
+        record_more(&mut std::iter::repeat_n(1, 5));
+        assert_eq!(record_stop().unwrap().mix.samples.len(), 6000);
+        release();
     }
 
     #[test]

@@ -198,7 +198,7 @@ try {
     await send('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: 1, mobile: false });
     await sleep(200);
     for (const theme of themes) {
-      await run(`settings.theme = ${JSON.stringify(theme)}; applyTheme(); new Promise(ok => requestAnimationFrame(() => requestAnimationFrame(ok)))`);
+      await run(`${theme.startsWith('own-') ? `settings.customThemes = [{ ...SleekLooks.bundled('${theme.slice(4)}'), id: 'my-test0001' }]; settings.theme = 'my-test0001'` : `settings.theme = ${JSON.stringify(theme)}`}; applyTheme(); new Promise(ok => requestAnimationFrame(() => requestAnimationFrame(ok)))`);
       for (const view of views) {
         await run(`(${open})(${JSON.stringify(view)})`);
         for (const p of await run(`(${scan})()`)) problems.push(`${theme} · ${w}x${h} · ${view} · ${p}`);
@@ -230,8 +230,8 @@ try {
       await run(`showOsd(${JSON.stringify({ theme, notice })}), new Promise(ok => setTimeout(ok, 60))`);
       for (const p of await run(`(${scan})(true)`)) problems.push(`${theme} · overlay (${n}) · ${p}`);
     }
-    await go('gamemix.html', 1024, 250, `typeof showGameMix === 'function'`);
-    await run(`showGameMix({ theme: ${JSON.stringify(theme)}, ...{ chosen: 3, channels: Array.from({ length: 10 }, (_, i) => ({ kind: i < 7 ? 'strip' : 'bus', i, name: i % 2 ? 'Voice chat and calls' : 'Game', own: true, gain: i ? -6.5 : -60, mute: i === 4, color: ['slate', 'amber', 'coral', 'rose', 'violet', 'blue', 'cyan', 'green'][i % 8], icon: 'game' })).concat({ kind: 'app', i: 0, name: 'Elden Ring', own: true, volume: 80, color: 'slate', icon: 'game' }) } }), new Promise(ok => setTimeout(ok, 200))`);
+    await go('gamemix.html', 1024, 330, `typeof showGameMix === 'function'`);
+    await run(`showGameMix({ theme: ${JSON.stringify(theme)}, ...{ cards: [{ kind: 'scene', text: 'Late night stream', at: 2, of: 12, picked: true }, { kind: 'output', text: '', of: 2 }, { kind: 'music', text: 'A song with a rather long title in it', more: 'Someone' }], chosen: 3, channels: Array.from({ length: 10 }, (_, i) => ({ kind: i < 7 ? 'strip' : 'bus', i, name: i % 2 ? 'Voice chat and calls' : 'Game', own: true, gain: i ? -6.5 : -60, mute: i === 4, color: ['slate', 'amber', 'coral', 'rose', 'violet', 'blue', 'cyan', 'green'][i % 8], icon: 'game' })).concat({ kind: 'app', i: 0, name: 'Elden Ring', own: true, volume: 80, color: 'slate', icon: 'game' }) } }), new Promise(ok => setTimeout(ok, 200))`);
     for (const p of await run(`(${scan})(true)`)) problems.push(`${theme} · in-game mixer · ${p}`);
   }
   await saved({ theme: 'graphite', panelLayout: 'rows' });

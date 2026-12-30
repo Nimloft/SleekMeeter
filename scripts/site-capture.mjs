@@ -13,7 +13,7 @@ import { fileURLToPath } from "node:url";
 const BASE = (process.argv[2] || "http://localhost:8000").replace(/\/$/, "");
 const OUT = join(dirname(fileURLToPath(import.meta.url)), "..", "site", "img");
 const EDGE = process.env.EDGE || "C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe";
-const THEMES = ["graphite", "oled", "holo", "abyss", "snowfall", "glass", "lacquer", "neon", "terminal", "glitch", "arcade", "ceramic", "block", "transit", "nordic", "sakura", "aero", "riso", "bricks", "clay", "bubblegum"];
+const THEMES = ["graphite", "oled", "holo", "abyss", "totality", "glass", "lacquer", "neon", "terminal", "glitch", "arcade", "ceramic", "block", "transit", "nordic", "sakura", "aero", "riso", "bricks", "clay", "bubblegum"];
 const ONLY = process.argv.slice(3);
 const W = 1440, H = 812;
 

@@ -1225,7 +1225,7 @@ body[data-theme="transit"] {
   body[data-theme="block"][data-theme-motion="full"] .theme-light::after { animation: mk-halftone 16s linear infinite; }
 }
 /* Particles only show in the themes and motion levels that animate them. */
-body:not([data-theme="arcade"], [data-theme="bubblegum"], [data-theme="abyss"], [data-theme="aero"], [data-theme="snowfall"], [data-theme="sakura"]) .theme-fx { display: none; }
+body:not([data-theme="arcade"], [data-theme="bubblegum"], [data-theme="abyss"], [data-theme="aero"], [data-theme="sakura"], [data-theme="totality"]) .theme-fx { display: none; }
 @media (prefers-reduced-motion: reduce) { .theme-fx { display: none !important; } }
 
 @keyframes mk-sweep { from { left: -40%; } to { left: 100%; } }
@@ -2352,13 +2352,12 @@ body.dlg-open :not(dialog, dialog *), body.dlg-open :not(dialog, dialog *)::befo
 :root body[data-theme] .muted .meter .glow { display: none; }
 
 /* ====================================================================== New themes (0.24)
- * Holo, Snowfall, Sakura and Bricks, matched to the approved mock-ups.
+ * Holo, Sakura and Bricks, matched to the approved mock-ups.
  * Same shape as the premium blocks above: tokens first (they also colour the Settings card,
  * dialogs and menus), then the materials, then motion. Everything that loops moves with
  * transform or opacity only, follows Theme motion and Windows reduced motion, and pauses while
  * Sleekmeeter isn't the window in front (body.is-idle above). No new fonts: Holo uses Space
- * Grotesk, Bricks Fredoka and Snowfall Nunito (all bundled),
- * and Sakura Yu Mincho, which Windows has. */
+ * Grotesk and Bricks Fredoka (both bundled), and Sakura Yu Mincho, which Windows has. */
 
 /* ---------------------------------------------------------------- Holo */
 /* Holographic foil: dark pearl-black cards with a rainbow foil rim, a light that sweeps across
@@ -2480,145 +2479,158 @@ body.dlg-open :not(dialog, dialog *), body.dlg-open :not(dialog, dialog *)::befo
 .theme-card[data-theme="holo"] .tc-cap { height: 6px; border-radius: 3px; background: linear-gradient(115deg, #fdfbff, #c9f6ff, #e3cfff, #ffd6ec); box-shadow: 0 0 6px #b8a6ff80; }
 .theme-card[data-theme="holo"] .tc-slot::before { width: 2px; margin-left: -1px; background: linear-gradient(to top, #7df3ff, #ff8fcf); }
 
-/* ---------------------------------------------------------------- Snowfall */
-/* A snowy winter night: wool-navy cards with snow settled on top and a knitted band in the
-   channel's colour, a moon and snowy hills, fairy lights strung along the top and snowball fader
-   caps. Theme motion: snow falls and the fairy lights twinkle (app.js fills .theme-fx). */
-[data-theme="snowfall"] {
-  --bg: #0f1a31; --bay: #ffffff05; --bay-edge: #ffffff0d; --bay-shadow: none;
-  --mod-a: #1d2b4b; --mod-b: #16213b; --mod-edge: #ffffff14; --mod-shadow: 0 14px 26px -14px #000c;
-  --key: #ffffff10; --key-hi: #ffffff1c; --key-edge: transparent; --key-ink: #c3cfe8; --key-shadow: none;
-  --well: #0a1226; --flyout: #18243ffa; --line: #ffffff17;
-  --ink: #f4f7ff; --ink-2: #d2dcf0; --muted: #93a3c4;
-  --amber: #e0435a; --cyan: #3aa36b; --red: #e0435a; --solo: #f2c14e; --on-ink: #ffffff;
-  --focus: #9fd0ff; --panel-hi: #22314f; --track: #2a3a5c;
-  --led-g: #9fd0ff; --led-y: #e8f4ff; --led-r: #ff5a6e;
-  --led-g-off: #ffffff0d; --led-y-off: #ffffff0d; --led-r-off: #ffffff0f;
-  --glow: .4; --scroll: #2a3a5c; --scroll-hi: #3a4d73;
-  --field: #131d35; --rail: #2a3a5c; --switch: #34466b;
-  --cap-w: 26px; --cap-h: 26px;
-  --pop-shadow: 0 0 0 1px #ffffff1a, 0 24px 50px #000c;
-  --cap-metal: radial-gradient(circle at 35% 30%, #ffffff 0 28%, #eef3fb 55%, #c3d0e4);
-  --cap-ridge: transparent; --cap-shadow: 0 4px 8px #0009, inset 0 -2px 3px #9fb3d088; --cap-ink: #1a2747;
-  --c-slate: #9aa8c4; --c-amber: #f2c14e; --c-coral: #ff8a6e; --c-rose: #ff7a9a;
-  --c-violet: #a98bff; --c-blue: #7cb4ff; --c-cyan: #6fd6e8; --c-green: #5cc98a;
-  --font: "Nunito", "Segoe UI", system-ui, sans-serif;
-  --sf-lights: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='120' height='24'><path d='M0 4Q30 16 60 4T120 4' fill='none' stroke='%23050a16' stroke-opacity='.7' stroke-width='1.2'/><g opacity='.35'><circle cx='15' cy='12' r='6' fill='%23ff5a6e'/><circle cx='45' cy='12' r='6' fill='%23ffd65a'/><circle cx='75' cy='12' r='6' fill='%236ee7a0'/><circle cx='105' cy='12' r='6' fill='%237cc4ff'/></g><circle cx='15' cy='12' r='2.6' fill='%23ff8a96'/><circle cx='45' cy='12' r='2.6' fill='%23ffe38a'/><circle cx='75' cy='12' r='2.6' fill='%239af0bd'/><circle cx='105' cy='12' r='2.6' fill='%23a8d6ff'/></svg>");
+/* ---------------------------------------------------------------- Totality */
+/* The total solar eclipse of 2 August 2027: a violet midday night over a sunset all the way round
+   the horizon. Fader caps are the black moon in front of the sun, with a corona that flares with
+   the channel's sound (.corona, moved by writeMeter in 01-core.js) and a diamond-ring flash; cards
+   are lit from below by the horizon, meters rise from dusk to white, and icons are crescents.
+   Theme motion: the stars twinkle, and the light along the cards' edges breathes (Full). */
+[data-theme="totality"] {
+  --bg: #0b0d20; --bay: #05061266; --bay-edge: #ffffff0d; --bay-shadow: none;
+  --mod-a: #0b0c1af2; --mod-b: #150f1fd1; --mod-edge: #ffffff12; --mod-shadow: 0 18px 32px -18px #000;
+  --key: #ffffff12; --key-hi: #ffffff20; --key-edge: #ffffff14; --key-ink: #cfc8d8; --key-shadow: none;
+  --well: #05060d; --flyout: #100f1ffa; --line: #ffffff17;
+  --ink: #fbf4e8; --ink-2: #ddd3dc; --muted: #a398ad;
+  --amber: #ffb765; --cyan: #b4bfff; --red: #ff5a5f; --solo: #ffe08a; --on-ink: #1c1206;
+  --focus: #ffd9a0; --panel-hi: #1f1b30; --track: #ffffff14;
+  --led-g: #c8648a; --led-y: #ffb765; --led-r: #ff5a5f;
+  --led-g-off: #ffffff0b; --led-y-off: #ffffff0b; --led-r-off: #ff5a5f1c;
+  --glow: .6; --scroll: #3a3350; --scroll-hi: #524870;
+  --field: #0a0a16; --rail: #2a2540; --switch: #463d62;
+  --cap-w: 28px; --cap-h: 28px;
+  --pop-shadow: 0 0 0 1px #ffffff17, 0 26px 60px #000d;
+  --cap-metal: radial-gradient(circle at 50% 50%, #020206 0 62%, #0d0c16);
+  --cap-ridge: transparent; --cap-shadow: 0 0 0 1px #fff4dc, 0 0 5px 1px #fff0cc; --cap-ink: #fff4dc;
+  --c-slate: #b9b4cc; --c-amber: #ffc470; --c-coral: #ff9468; --c-rose: #ff86a8;
+  --c-violet: #b79bff; --c-blue: #8db4ff; --c-cyan: #7fdcea; --c-green: #93dc9c;
+  --font: "Inter", "Segoe UI", system-ui, sans-serif;
+  --to-numbers: "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif;
   --warning-ink: #ffd27a;
 }
-:root body[data-theme="snowfall"] { background: #0f1a31; }
-/* The night: a moon top left and soft snowy hills along the bottom. */
-:root body[data-theme="snowfall"] .theme-light {
-  --ambient-base: radial-gradient(circle at 9% 13%, #f6f3e6 0 22px, #f6f3e640 24px, transparent 70px),
-    radial-gradient(ellipse 60% 40% at 10% 0%, #3a5a9a40, transparent 70%), linear-gradient(180deg, #0c1529, #15244a 62%, #213a6a);
+:root body[data-theme="totality"] { background: #0b0d20; }
+/* The sky in totality: stars out at the top, sunset colours all along the horizon. */
+:root body[data-theme="totality"] .theme-light {
+  --ambient-base:
+    radial-gradient(circle at 13% 9%, #fff 0 1px, transparent 1.6px), radial-gradient(circle at 29% 21%, #fffc 0 .8px, transparent 1.4px),
+    radial-gradient(circle at 41% 6%, #ffe9c4 0 1.1px, transparent 1.7px), radial-gradient(circle at 63% 14%, #fffb 0 .8px, transparent 1.4px),
+    radial-gradient(circle at 78% 5%, #dfe5ff 0 1.1px, transparent 1.7px), radial-gradient(circle at 91% 19%, #fffc 0 .9px, transparent 1.5px),
+    linear-gradient(180deg, #070918, #10122c 38%, #2a1f49 64%, #6b3557 80%, #c8603f 92%, #ffb45e);
   --ambient-accent: none;
 }
-:root body[data-theme="snowfall"] .theme-light::after {
-  content: ""; position: absolute; inset: 0; opacity: .9;
-  background: var(--sf-lights) 0 0 / 120px 24px repeat-x,
-    radial-gradient(70% 100% at 20% 100%, #e9f0fb59 98%, transparent 100%) 0 100% / 100% 90px no-repeat,
-    radial-gradient(80% 90% at 85% 100%, #d5e1f447 98%, transparent 100%) 0 100% / 100% 110px no-repeat;
+:root body[data-theme="totality"] .glass-aurora { display: none; }
+:root body[data-theme="totality"] .theme-fx b { width: 3px; height: 3px; border-radius: 50%; background: #fff6e2; opacity: 0; }
+:root body[data-theme="totality"] .group { border-radius: 22px; }
+:root body[data-theme="totality"] .group-head h2 { color: #d9b48c; font-weight: 600; letter-spacing: .18em; text-transform: uppercase; font-size: 11px; }
+:root body[data-theme="totality"] .linkish { color: #ffcb8c; }
+:root body[data-theme="totality"] .app-tray { background: #100e1df5; }
+:root body[data-theme="totality"] .bar { background: #080918e0; box-shadow: inset 0 -1px 0 #ffffff12; }
+:root body[data-theme="totality"] :is(.strip .name, .mini-name, .brand-name, .dlg-head h2) { font-family: var(--font); font-weight: 600; letter-spacing: -.01em; }
+:root body[data-theme="totality"] .strip .name { font-size: 15px; }
+:root body[data-theme="totality"] .strip .sub { color: var(--muted); }
+/* Cards: the ground in the moon's shadow, with the horizon's light along the bottom edge. */
+:root body[data-theme="totality"] :is(.strip, .mini-row) {
+  border-radius: 18px;
+  background: radial-gradient(110% 22% at 50% 102%, color-mix(in srgb, var(--acc) 26%, #ff8a4a1f), transparent 75%), linear-gradient(180deg, var(--mod-a), var(--mod-b));
+  box-shadow: inset 0 0 0 1px #ffffff0f, var(--mod-shadow);
 }
-:root body[data-theme="snowfall"] .group { border-radius: 20px; }
-:root body[data-theme="snowfall"] .group-head h2 { color: var(--muted); font-size: 11px; font-weight: 800; letter-spacing: .14em; text-transform: uppercase; }
-:root body[data-theme="snowfall"] .linkish { color: #9fd0ff; }
-/* The apps tray lies over the snowy hills: dark enough to read on them. */
-:root body[data-theme="snowfall"] .app-tray { background: #15213df2; }
-:root body[data-theme="snowfall"] :is(.strip .name, .mini-name, .brand-name, .dlg-head h2) { font-family: var(--font); font-weight: 800; letter-spacing: 0; }
-:root body[data-theme="snowfall"] .strip .name { font-size: 15px; }
-:root body[data-theme="snowfall"] .strip .sub { color: var(--muted); }
-:root body[data-theme="snowfall"] .brand-name::after { content: " \2744"; color: #9fd0ff; font-weight: 400; }
-:root body[data-theme="snowfall"] .strip.muted { --acc: #6b7895; }
-:root body[data-theme="snowfall"] .strip.muted :is(.name, .readout) { color: #7f8fb0; }
-/* Cards: wool navy, a knitted band in the channel's colour, and snow on top. */
-:root body[data-theme="snowfall"] .strip {
-  border-radius: 16px; padding-top: 36px;
+:root body[data-theme="totality"] .mini-row { border-radius: 14px; background: linear-gradient(180deg, var(--mod-a), var(--mod-b)); }
+:root body[data-theme="totality"] :is(.strip, .mini-row):hover { box-shadow: inset 0 0 0 1px #ffd9a033, var(--mod-shadow); }
+:root body[data-theme="totality"] .strip::before {
+  content: ""; position: absolute; inset: 0; border-radius: inherit; padding: 1.4px; pointer-events: none; z-index: 0;
+  background: linear-gradient(0deg, color-mix(in srgb, var(--acc) 70%, #ffd9a0), color-mix(in srgb, var(--acc) 40%, transparent) 9%, transparent 30%);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+}
+:root body[data-theme="totality"] .strip.muted { background: linear-gradient(180deg, #0a0a14f2, #0d0b14f2); }
+:root body[data-theme="totality"] .strip.muted::before { opacity: .25; }
+/* The channel's icon in a partial eclipse: a dark disc with a crescent of its colour. */
+:root body[data-theme="totality"] :is(.strip .head .chip, .mini-row .chip) {
+  border-radius: 50%; color: color-mix(in srgb, var(--acc) 60%, #fff); background: #07070f;
+  box-shadow: inset -2.5px 2.5px 0 -1px var(--acc), 0 0 0 1px color-mix(in srgb, var(--acc) 28%, transparent), 3px -3px 10px -3px color-mix(in srgb, var(--acc) 70%, transparent);
+}
+:root body[data-theme="totality"] .strip.muted .head .chip { color: #9a92a8; box-shadow: inset 0 0 0 1px #ffffff1f; }
+/* Keys: smoked eclipse glass; the ones switched on are sunlight. */
+:root body[data-theme="totality"] :is(.btn, .route, .tog, .keys, select, .scene-list .load, .route-expand) { border-radius: 10px; background: var(--key); color: var(--key-ink); box-shadow: inset 0 0 0 1px var(--key-edge); }
+:root body[data-theme="totality"] :is(.btn, .route, .tog, .keys):not([aria-pressed="true"], .primary, .update-btn):hover { background: var(--key-hi); color: var(--ink); box-shadow: inset 0 0 0 1px #ffd9a040; }
+:root body[data-theme="totality"] .strip-routes .route.a[aria-pressed="true"], :root body[data-theme="totality"] :is(.strip, .mini-row) :is(.modes .tog, .tog.mono, .tog.eq)[aria-pressed="true"] {
+  color: #2a1602; background: linear-gradient(180deg, #fff6e0, #ffcf8a); box-shadow: 0 0 12px #ffb76566;
+}
+:root body[data-theme="totality"] .strip-routes .route.b[aria-pressed="true"] { color: #12143a; background: linear-gradient(180deg, #eef0ff, #b4bfff); box-shadow: 0 0 12px #8f9dff59; }
+:root body[data-theme="totality"] :is(.strip, .mini-row) .tog.solo[aria-pressed="true"] { color: #2b1d00; background: #ffe08a; box-shadow: 0 0 14px #ffe08a66; }
+:root body[data-theme="totality"] :is(.strip, .mini-row) .tog.mute[aria-pressed="true"] { color: #2b0306; background: linear-gradient(180deg, #ff9490, #ff5a5f); box-shadow: 0 0 14px #ff5a5f59; }
+:root body[data-theme="totality"] :is(.btn.primary, .btn[aria-pressed="true"], .update-btn) { color: #2a1602; background: linear-gradient(180deg, #ffe9c2, #ffb765); box-shadow: none; }
+/* Meters: one smooth column from dusk to daylight, red past 0 dB. */
+:root body[data-theme="totality"] .strip .well { border-radius: 999px; background: var(--well); box-shadow: inset 0 0 0 1px #ffffff0f; }
+:root body[data-theme="totality"] .meter { -webkit-mask: none; mask: none; border-radius: 999px; }
+:root body[data-theme="totality"] .meter .unlit { background: #ffffff0b; }
+:root body[data-theme="totality"] .meter .lit b { background: linear-gradient(to top, #4b3a86, #a34f86 32%, #f0805c 60%, #ffc27a var(--p-yellow), #fff6e0 var(--p-zero), #ff5a5f var(--p-zero)); }
+:root body[data-theme="totality"] .fader.h .meter .lit b { background: linear-gradient(to right, #4b3a86, #a34f86 32%, #f0805c 60%, #ffc27a var(--p-yellow), #fff6e0 var(--p-zero), #ff5a5f var(--p-zero)); }
+:root body[data-theme="totality"] .meter .pk i { background: #fff6e0; height: 2px; }
+/* The fader: the sun's path across the sky, dotted ahead of the moon and lit behind it. */
+:root body[data-theme="totality"] .fader .groove::before { display: none; }
+:root body[data-theme="totality"] .fader:not(.h) .groove {
+  width: 2px; margin-left: -1px; border: 0; border-radius: 2px; box-shadow: none;
+  background: linear-gradient(to top, #ff8a4a33, #ffd9a0 calc(var(--cap-h) / 2 + var(--p, 0) * (100% - var(--cap-h))), transparent 0), repeating-linear-gradient(to top, #ffffff42 0 2px, transparent 2px 7px);
+}
+:root body[data-theme="totality"] .muted .fader:not(.h) .groove { background: repeating-linear-gradient(to top, #ffffff38 0 2px, transparent 2px 7px); }
+/* The corona: uneven streamers fading out from the moon's edge. Drawn once; the sound only
+   changes its size and opacity. Kept inside the slot's clip margin at its largest. */
+:root body[data-theme="totality"] .fader:not(.h) .corona {
+  display: block; position: absolute; left: 50%; top: 0; width: 64px; height: 64px; margin: -32px 0 0 -32px; border-radius: 50%; pointer-events: none;
   background:
-    linear-gradient(135deg, var(--acc) 25%, transparent 25%) -5px 18px / 10px 10px repeat-x,
-    linear-gradient(225deg, var(--acc) 25%, transparent 25%) -5px 18px / 10px 10px repeat-x,
-    radial-gradient(circle, #f4efe6 0 1.1px, transparent 1.6px) 0 18px / 10px 10px repeat-x,
-    linear-gradient(color-mix(in srgb, var(--acc) 30%, #1d2b4b), color-mix(in srgb, var(--acc) 30%, #1d2b4b)) 0 18px / 100% 10px no-repeat,
-    linear-gradient(180deg, var(--mod-a), var(--mod-b));
-  box-shadow: inset 0 1px 0 #ffffff14, var(--mod-shadow);
+    radial-gradient(circle, transparent 0 12px, #fffdf6 14px, #ffeac0e6 17px, color-mix(in srgb, var(--acc) 60%, #ffb765a6) 21px, transparent 30px),
+    conic-gradient(from 20deg, #fff1d61a 0, #fff1d6 5%, #fff1d61a 11%, #fff1d6b3 19%, #fff1d61a 26%, #fff1d6 36%, #fff1d61a 44%, #fff1d6a6 53%, #fff1d61a 60%, #fff1d6 70%, #fff1d61a 78%, #fff1d6bf 88%, #fff1d61a 96%);
+  -webkit-mask: radial-gradient(circle, #000 0 17px, #0009 23px, transparent 32px); mask: radial-gradient(circle, #000 0 17px, #0009 23px, transparent 32px);
+  opacity: .3; transform: scale(.68); will-change: transform, opacity; /* as in silence, until sound moves it */
 }
-:root body[data-theme="snowfall"] .strip::before {
-  content: ""; position: absolute; inset: 0 0 auto; height: 24px; z-index: 1; pointer-events: none; border-radius: 16px 16px 0 0;
-  background: radial-gradient(ellipse 26px 14px at 16% 0, #fff 98%, transparent), radial-gradient(ellipse 20px 12px at 45% 0, #f4f8ff 98%, transparent), radial-gradient(ellipse 28px 15px at 74% 0, #fff 98%, transparent), radial-gradient(ellipse 18px 11px at 98% 0, #f4f8ff 98%, transparent), linear-gradient(#fff 0 9px, transparent 9px);
-  filter: drop-shadow(0 2px 1px #0005);
+@media (prefers-reduced-motion: reduce) { :root body[data-theme="totality"] .fader:not(.h) .corona { opacity: .75 !important; transform: scale(.9) !important; } }
+:root body[data-theme="totality"] .muted .fader .corona { visibility: hidden; }
+:root body[data-theme="totality"] .fader .thumb { border-radius: 50%; clip-path: none; filter: none; background: var(--cap-metal); box-shadow: var(--cap-shadow); }
+:root body[data-theme="totality"] .fader .thumb::before { content: none; }
+/* The small sliders in windows: a little eclipse, or the black moon would be lost on the night. */
+:root body[data-theme="totality"] input[type="range"]::-webkit-slider-thumb { width: 18px; height: 18px; margin-top: -6px; border-radius: 50%; background: #06060d; box-shadow: 0 0 0 2px #fff0cc, 0 0 10px 2px #ffb76599; }
+/* The diamond ring: the last bead of sunlight at the moon's edge. */
+:root body[data-theme="totality"] .fader:not(.h) .thumb::after {
+  left: auto; right: 0; top: 1px; width: 7px; height: 7px; margin: 0; border-radius: 50%; transform: none; font-size: 0;
+  background: #fff; box-shadow: 0 0 6px 2px #fffbf0, 0 0 14px 4px #ffe2a899;
 }
-:root body[data-theme="snowfall"] .mini-row { border-radius: 12px; background: linear-gradient(180deg, var(--mod-a), var(--mod-b)); box-shadow: inset 3px 0 0 var(--acc), inset 0 1px 0 #ffffff14, var(--mod-shadow); }
-:root body[data-theme="snowfall"] :is(.strip, .mini-row):hover { box-shadow: inset 0 1px 0 #ffffff1f, 0 0 0 1px #9fd0ff33, var(--mod-shadow); }
-:root body[data-theme="snowfall"] .mini-row:hover { box-shadow: inset 3px 0 0 var(--acc), 0 0 0 1px #9fd0ff33, var(--mod-shadow); }
-:root body[data-theme="snowfall"] :is(.strip .head .chip, .mini-row .chip) {
-  border-radius: 50%; color: color-mix(in srgb, var(--acc) 70%, #fff); background: color-mix(in srgb, var(--acc) 22%, #1d2b4b);
-  box-shadow: 0 0 0 1.5px color-mix(in srgb, var(--acc) 45%, transparent);
-}
-/* Keys: soft wool pills. */
-:root body[data-theme="snowfall"] :is(.btn, .route, .tog, .keys, select, .scene-list .load, .route-expand) {
-  border-radius: 999px; background: var(--key); color: var(--key-ink); box-shadow: none; font-weight: 700;
-}
-:root body[data-theme="snowfall"] :is(.btn, .route, .tog, .keys):not([aria-pressed="true"], .primary, .update-btn):hover { background: var(--key-hi); color: var(--ink); }
-:root body[data-theme="snowfall"] .strip-routes .route.a[aria-pressed="true"], :root body[data-theme="snowfall"] :is(.strip, .mini-row) :is(.modes .tog, .tog.mono, .tog.eq)[aria-pressed="true"] {
-  background: var(--acc); color: oklch(from var(--acc) clamp(0, (0.6 - l) * 1000, 1) 0 0); box-shadow: 0 0 10px color-mix(in srgb, var(--acc) 45%, transparent);
-}
-:root body[data-theme="snowfall"] .strip-routes .route.b[aria-pressed="true"] { background: #3aa36b; color: #fff; box-shadow: 0 0 10px #3aa36b59; }
-:root body[data-theme="snowfall"] :is(.strip, .mini-row) .tog.solo[aria-pressed="true"] { background: #f2c14e; color: #3a2a05; box-shadow: 0 0 10px #f2c14e59; }
-:root body[data-theme="snowfall"] :is(.strip, .mini-row) .tog.mute[aria-pressed="true"] { background: #e0435a; color: #fff; box-shadow: 0 0 12px #e0435a73; }
-:root body[data-theme="snowfall"] :is(.btn.primary, .btn[aria-pressed="true"], .update-btn) { background: #e0435a; color: #fff; box-shadow: none; }
-/* The header stays see-through so the fairy lights show along the top. */
-:root body[data-theme="snowfall"] .bar { background: transparent; box-shadow: none; }
-/* Meters: icy blue to white, red past 0 dB. */
-:root body[data-theme="snowfall"] .strip .well { border-radius: 999px; background: var(--well); box-shadow: inset 0 1px 3px #0008; }
-:root body[data-theme="snowfall"] .meter { -webkit-mask: none; mask: none; border-radius: 999px; }
-:root body[data-theme="snowfall"] .meter .unlit { background: #ffffff0a; }
-:root body[data-theme="snowfall"] .meter .lit b { background: linear-gradient(to top, #5a8fe0 0, #9fd0ff var(--p-yellow), #e8f4ff var(--p-zero), #ff5a6e var(--p-zero)); }
-:root body[data-theme="snowfall"] .fader.h .meter .lit b { background: linear-gradient(to right, #5a8fe0 0, #9fd0ff var(--p-yellow), #e8f4ff var(--p-zero), #ff5a6e var(--p-zero)); }
-:root body[data-theme="snowfall"] .meter .pk i { background: #fff; height: 2px; }
-/* Fader: a snowy track up to a snowball. */
-:root body[data-theme="snowfall"] .fader .groove {
-  width: 6px; margin-left: -3px; border: 0; border-radius: 3px;
-  background: linear-gradient(to top, #dfe9fb calc(var(--p, 0) * 100%), var(--well) 0); box-shadow: inset 0 1px 2px #0008;
-}
-:root body[data-theme="snowfall"] .fader .groove::before { display: none; }
-:root body[data-theme="snowfall"] .muted .fader .groove { background: linear-gradient(to top, #5d6a86 calc(var(--p, 0) * 100%), var(--well) 0); }
-:root body[data-theme="snowfall"] .fader .thumb { border-radius: 50%; clip-path: none; filter: none; background: var(--cap-metal); box-shadow: var(--cap-shadow); }
-:root body[data-theme="snowfall"] .fader .thumb::before { content: none; }
-:root body[data-theme="snowfall"] .fader:not(.h) .thumb::after { left: calc(50% - 3px); right: auto; width: 6px; height: 6px; top: calc(50% - 3px); margin: 0; border-radius: 50%; background: var(--acc); box-shadow: none; transform: none; font-size: 0; }
-:root body[data-theme="snowfall"] .fader.dragging .thumb { box-shadow: 0 0 0 3px #9fd0ff66, 0 4px 10px #0009; }
-:root body[data-theme="snowfall"] .unity { background: #fff; opacity: .3; }
-:root body[data-theme="snowfall"] .scale span { color: #7f8fb0; font-size: 10px; }
-:root body[data-theme="snowfall"] .scale span.zero { color: var(--ink-2); }
-:root body[data-theme="snowfall"] .strip .readout { font-family: var(--font); font-weight: 800; font-size: 20px; color: var(--ink); background: transparent; font-variant-numeric: tabular-nums; }
-:root body[data-theme="snowfall"] .strip .readout:hover { background: #ffffff0f; }
-/* Mini mode and the tray panel. */
-:root body[data-theme="snowfall"] .fader.h { --cap-w: 44px; }
-:root body[data-theme="snowfall"] .fader.h .track { border-radius: 999px; background: linear-gradient(to right, #dfe9fb40 calc(var(--cap-w) / 2 + (100% - var(--cap-w)) * var(--p, .8)), transparent 0), var(--well); box-shadow: inset 0 1px 3px #0008; }
-:root body[data-theme="snowfall"] .fader.h .thumb { top: 0; bottom: 0; border-radius: 999px; background: var(--cap-metal); box-shadow: var(--cap-shadow); color: var(--cap-ink); }
-:root body[data-theme="snowfall"] .fader.h .db { color: var(--cap-ink); font-weight: 800; }
+:root body[data-theme="totality"] .muted .fader .thumb { background: #0a0911; box-shadow: 0 0 0 1px #8d8499, 0 4px 8px #000a; }
+:root body[data-theme="totality"] .muted .fader:not(.h) .thumb::after { background: #8d8499; box-shadow: none; width: 4px; height: 4px; right: 2px; top: 3px; }
+:root body[data-theme="totality"] .fader.dragging .thumb { box-shadow: 0 0 0 2px #fff, 0 0 12px 3px #ffe2a8; }
+:root body[data-theme="totality"] .unity { background: #ffd9a0; opacity: .35; }
+:root body[data-theme="totality"] .scale span { color: #8d8499; font-size: 10px; }
+:root body[data-theme="totality"] .scale span.zero { color: var(--ink-2); }
+:root body[data-theme="totality"] .strip .readout { font-family: var(--to-numbers); font-weight: 400; font-size: 22px; letter-spacing: -.02em; color: var(--ink); background: transparent; font-variant-numeric: tabular-nums; }
+:root body[data-theme="totality"] .strip .readout:hover { background: #ffffff0f; }
+:root body[data-theme="totality"] .strip.muted .readout { color: #a398ad; }
+/* Mini mode and the tray panel: a narrower moon, with the level on it. */
+:root body[data-theme="totality"] .fader.h { --cap-w: 46px; }
+:root body[data-theme="totality"] .fader.h .track { border-radius: 999px; background: var(--well); box-shadow: inset 0 0 0 1px #ffffff14; }
+:root body[data-theme="totality"] .fader.h .thumb { border-radius: 999px; color: #fff4dc; background: #06060d; box-shadow: 0 0 0 1.3px #fff0cc, 0 0 10px 1px color-mix(in srgb, var(--acc) 50%, #ffb765); }
+:root body[data-theme="totality"] .muted .fader.h .thumb { color: #b9afc2; box-shadow: 0 0 0 1px #8d8499; }
+:root body[data-theme="totality"] .fader.h .db { color: inherit; font-weight: 600; }
 /* Dialogs, menus and window buttons. */
-:root body[data-theme="snowfall"] :is(.dlg, .menu) { border-radius: 18px; background: var(--flyout); box-shadow: var(--pop-shadow); }
-:root body[data-theme="snowfall"] .dlg::backdrop { background: rgba(8, 14, 30, .7); }
-:root body[data-theme="snowfall"] .wc { border-radius: 999px; }
-:root body[data-theme="snowfall"] .wc:hover { background: var(--key-hi); color: var(--ink); }
-:root body[data-theme="snowfall"] .wc.close:hover { background: #e0435a; color: #fff; }
-/* Snowflakes and twinkling lights (only while Theme motion is on). */
-body[data-theme="snowfall"] .theme-fx b { width: var(--s, 4px); height: var(--s, 4px); border-radius: 50%; background: #fff; opacity: .8; }
-body[data-theme="snowfall"] .theme-fx::before, body[data-theme="snowfall"] .theme-fx::after {
-  content: ""; position: absolute; left: 0; right: 0; top: 0; height: 24px; opacity: 0;
-  background: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='120' height='24'><circle cx='15' cy='12' r='5' fill='%23ffb3bb'/><circle cx='75' cy='12' r='5' fill='%23c9ffe0'/></svg>") 0 0 / 120px 24px repeat-x;
-}
-body[data-theme="snowfall"] .theme-fx::after { background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='120' height='24'><circle cx='45' cy='12' r='5' fill='%23fff0b8'/><circle cx='105' cy='12' r='5' fill='%23d4ebff'/></svg>"); }
+:root body[data-theme="totality"] :is(.dlg, .menu) { border-radius: 18px; background: var(--flyout); box-shadow: inset 0 -1px 0 #ffb76559, var(--pop-shadow); }
+:root body[data-theme="totality"] .dlg::backdrop { background: rgba(4, 4, 12, .7); }
+:root body[data-theme="totality"] .wc { border-radius: 10px; }
+:root body[data-theme="totality"] .wc:hover { background: var(--key-hi); color: var(--ink); }
+:root body[data-theme="totality"] .wc.close:hover { background: #ff5a5f; color: #2b0306; }
 /* Theme-picker sample. */
-.theme-card[data-theme="snowfall"] .tc-desk { background: radial-gradient(70% 30% at 30% 105%, #e9f0fb 98%, transparent 100%), radial-gradient(circle at 12% 16%, #f6f3e6 0 4px, transparent 5px), linear-gradient(180deg, #0c1529, #213a6a); }
-.theme-card[data-theme="snowfall"] .tc-mod { border-radius: 7px; background: #1d2b4b; box-shadow: inset 0 3px 0 #fff, inset 0 6px 0 #e0435a; }
-.theme-card[data-theme="snowfall"] :is(.tc-keys i, .tc-mute) { border-radius: 99px; background: #ffffff1a; box-shadow: none; }
-.theme-card[data-theme="snowfall"] .tc-keys i.on.a { background: #e0435a; }
-.theme-card[data-theme="snowfall"] .tc-keys i.on.b { background: #3aa36b; }
-.theme-card[data-theme="snowfall"] .tc-mute.on { background: #e0435a; }
-.theme-card[data-theme="snowfall"] .tc-well { background: #0a1226; border-radius: 99px; }
-.theme-card[data-theme="snowfall"] .tc-well b { background: linear-gradient(to top, #5a8fe0, #e8f4ff); border-radius: 99px; }
-.theme-card[data-theme="snowfall"] .tc-cap { width: 11px; height: 11px; margin-left: -5.5px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #fff, #c3d0e4); }
-.theme-card[data-theme="snowfall"] .tc-slot::before { width: 3px; margin-left: -1.5px; border-radius: 2px; background: #dfe9fb; }
+.theme-card[data-theme="totality"] .tc-desk { background: linear-gradient(180deg, #070918, #1c1838 45%, #6b3557 74%, #ffb45e); }
+.theme-card[data-theme="totality"] .tc-mod { border-radius: 8px; background: #0b0b18; box-shadow: inset 0 0 0 1px #ffffff14, inset 0 -1.5px 0 #ffb765; }
+.theme-card[data-theme="totality"] :is(.tc-keys i, .tc-mute) { border-radius: 3px; background: #ffffff1f; box-shadow: none; }
+.theme-card[data-theme="totality"] .tc-keys i.on.a { background: #ffe2b0; }
+.theme-card[data-theme="totality"] .tc-keys i.on.b { background: #b4bfff; }
+.theme-card[data-theme="totality"] .tc-mute.on { background: #ff5a5f; }
+.theme-card[data-theme="totality"] .tc-well { background: #05060d; border-radius: 99px; }
+.theme-card[data-theme="totality"] .tc-well b { background: linear-gradient(to top, #4b3a86, #f0805c, #ffe2b0); border-radius: 99px; }
+.theme-card[data-theme="totality"] .tc-cap { width: 10px; height: 10px; margin-left: -5px; border-radius: 50%; background: #020206; box-shadow: 0 0 0 1px #fff4dc, 0 0 7px 2px #ffcf8a; }
+.theme-card[data-theme="totality"] .tc-slot::before { width: 1px; margin-left: -.5px; background: #ffd9a080; }
+@media (prefers-reduced-motion: no-preference) {
+  body[data-theme="totality"]:not([data-theme-motion="off"]) .theme-fx b { animation: mk-twinkle var(--d) ease-in-out infinite; animation-delay: var(--dl); }
+  :root body[data-theme="totality"][data-theme-motion="full"] .strip:not(.muted)::before { animation: to-horizon 7s ease-in-out infinite alternate; }
+  :root body[data-theme="totality"][data-theme-motion="full"] .strip:nth-child(even)::before { animation-delay: -3.5s; }
+}
+@keyframes to-horizon { from { opacity: .6; } to { opacity: 1; } }
 
 /* ---------------------------------------------------------------- Sakura */
 /* Spring blossom: washi-white cards on a blush sky, an ink branch in blossom across the top
@@ -2866,10 +2878,7 @@ body[data-theme="sakura"] .theme-fx b { width: var(--s, 10px); height: calc(var(
 
 /* ---------------------------------------------------------------- Motion for the 0.24 themes */
 /* The light drifts in Holo and Sakura; Holo's rim turns and its sheen sweeps in Full;
-   snow and petals fall and the fairy lights twinkle. All transform or opacity. */
-@keyframes sf-twinkle { 0%, 100% { opacity: 0; } 50% { opacity: 1; } }
-@keyframes sf-snow { 0% { transform: translate(0, 0); } 50% { transform: translate(18px, 55vh); } 100% { transform: translate(-6px, 112vh); } }
-@keyframes sf-snow-b { 0% { transform: translate(0, 0); } 50% { transform: translate(-16px, 55vh); } 100% { transform: translate(8px, 112vh); } }
+   petals fall. All transform or opacity. */
 @keyframes sk-fall { 0% { transform: translate(0, 0) rotate(0); } 25% { transform: translate(34px, 28vh) rotate(150deg); } 50% { transform: translate(-6px, 56vh) rotate(300deg); } 75% { transform: translate(42px, 84vh) rotate(450deg); } 100% { transform: translate(14px, 112vh) rotate(600deg); } }
 @keyframes sk-fall-b { 0% { transform: translate(0, 0) rotate(0); } 25% { transform: translate(-30px, 28vh) rotate(-140deg); } 50% { transform: translate(8px, 56vh) rotate(-280deg); } 75% { transform: translate(-38px, 84vh) rotate(-420deg); } 100% { transform: translate(-10px, 112vh) rotate(-560deg); } }
 @media (prefers-reduced-motion: no-preference) {
@@ -2881,10 +2890,6 @@ body[data-theme="sakura"] .theme-fx b { width: var(--s, 10px); height: calc(var(
   body[data-theme="holo"][data-theme-motion="full"] .strip:nth-child(3n + 2) .fx-sheen::before { animation-delay: -2.7s; }
   body[data-theme="holo"][data-theme-motion="full"] .strip:nth-child(3n + 3) .fx-sheen::before { animation-delay: -5.4s; }
   :root body[data-theme="holo"][data-theme-motion="full"] :is(.strip, .mini-row) .tog.mute[aria-pressed="true"] { animation: fx-breathe 2s ease-in-out infinite; }
-  body[data-theme="snowfall"]:not([data-theme-motion="off"]) .theme-fx b { animation: sf-snow var(--d) linear infinite; animation-delay: var(--dl); }
-  body[data-theme="snowfall"]:not([data-theme-motion="off"]) .theme-fx b:nth-child(even) { animation-name: sf-snow-b; }
-  body[data-theme="snowfall"]:not([data-theme-motion="off"]) .theme-fx::before { animation: sf-twinkle 2.4s ease-in-out infinite; }
-  body[data-theme="snowfall"]:not([data-theme-motion="off"]) .theme-fx::after { animation: sf-twinkle 2.4s ease-in-out -1.2s infinite; }
   body[data-theme="sakura"]:not([data-theme-motion="off"]) .theme-fx b { animation: sk-fall var(--d) linear infinite; animation-delay: var(--dl); }
   body[data-theme="sakura"]:not([data-theme-motion="off"]) .theme-fx b:nth-child(even) { animation-name: sk-fall-b; }
 }
@@ -3394,7 +3399,7 @@ body[data-theme="sakura"] .theme-fx b { width: var(--s, 10px); height: calc(var(
 /* ---------- Easy to read in every theme (0.24): from tests/ui-contrast.mjs ---------- */
 /* Accent-coloured text (links, Show all themes, What's new headings): on a light theme the bright
    accent is too pale for text, so it's mixed with the theme's ink there. */
-:root body:is([data-theme="aero"], [data-theme="bricks"], [data-theme="bubblegum"], [data-theme="ceramic"], [data-theme="clay"], [data-theme="nordic"], [data-theme="riso"], [data-theme="sakura"], [data-theme="transit"], [data-theme="block"], [data-theme="snowfall"]) {
+:root body:is([data-theme="aero"], [data-theme="bricks"], [data-theme="bubblegum"], [data-theme="ceramic"], [data-theme="clay"], [data-theme="nordic"], [data-theme="riso"], [data-theme="sakura"], [data-theme="transit"], [data-theme="block"]) {
   --accent-text: color-mix(in srgb, var(--amber) 55%, var(--ink));
   /* An off switch's knob: the light metal knob vanishes on a light track, so it takes the muted ink. */
   --knob-off: var(--muted);
@@ -3444,4 +3449,109 @@ a[data-setup-page], .about-pop-list a, .theme-more, .linkish { color: var(--acce
    light background (that made white text unreadable in Clay, Riso, Aero and Bricks). They brighten
    a little under dark text and darken a little under white text, so the text only gains contrast. */
 :root body[data-theme] :is(.btn.primary, .update-btn):hover { filter: brightness(1.07); }
-:root body:is([data-theme="riso"], [data-theme="snowfall"], [data-theme="sakura"], [data-theme="bricks"], [data-theme="clay"], [data-theme="lacquer"], [data-theme="ceramic"], [data-theme="aero"]) :is(.btn.primary, .update-btn):hover { filter: brightness(.92); }
+:root body:is([data-theme="riso"], [data-theme="sakura"], [data-theme="bricks"], [data-theme="clay"], [data-theme="lacquer"], [data-theme="ceramic"], [data-theme="aero"]) :is(.btn.primary, .update-btn):hover { filter: brightness(.92); }
+
+/* ---------------------------------------------------------------- Your own themes (theme studio)
+ * theme-maker.js works out the tokens from the choices made in the studio and writes them on the
+ * body; these rules only read them. The caps, meters and card finishes are picked by data-my-…. */
+[data-theme="custom"] { --my-r: 16px; --my-key-r: 8px; --my-edge: #ffffff40; }
+:root body[data-theme="custom"] { background: var(--bg); font-family: var(--font); }
+:root body[data-theme="custom"] .theme-light { background: var(--my-back); }
+:root body[data-theme="custom"]:is(.is-mini, .is-panel, .is-mixwin) { background: var(--bg); }
+:root body[data-theme="custom"] .bar { background: color-mix(in srgb, var(--bg) 90%, transparent); box-shadow: inset 0 -1px 0 var(--line); }
+:root body[data-theme="custom"] .group { border-radius: calc(var(--my-r) + 4px); }
+:root body[data-theme="custom"] .group-head h2 { color: var(--muted); }
+/* Cards, by finish. */
+:root body[data-theme="custom"] :is(.strip, .mini-row) {
+  border-radius: var(--my-r); background: linear-gradient(180deg, var(--mod-a), var(--mod-b));
+  box-shadow: inset 0 0 0 1px var(--mod-edge), 0 10px 22px -14px #000a;
+}
+:root body[data-theme="custom"] .mini-row { border-radius: min(var(--my-r), 14px); }
+:root body[data-theme="custom"][data-my-surface="flat"] :is(.strip, .mini-row) { box-shadow: none; }
+:root body[data-theme="custom"][data-my-surface="outline"] :is(.strip, .mini-row) { box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--acc) 55%, transparent), 0 0 calc(16px * var(--glow)) -4px color-mix(in srgb, var(--acc) 45%, transparent); }
+:root body[data-theme="custom"][data-my-surface="glass"] :is(.strip, .mini-row) {
+  background: linear-gradient(160deg, color-mix(in srgb, var(--acc) 9%, var(--mod-a)), var(--mod-b) 60%);
+  box-shadow: inset 0 0 0 1px var(--mod-edge), inset 0 1px 0 color-mix(in srgb, #fff 45%, transparent), 0 14px 28px -16px #000a;
+}
+:root body[data-theme="custom"][data-my-surface="gloss"] :is(.strip, .mini-row) {
+  background: linear-gradient(180deg, color-mix(in srgb, #fff 10%, var(--mod-a)), var(--mod-a) 34px, var(--mod-b));
+  box-shadow: inset 0 0 0 1px var(--mod-edge), inset 0 2px 0 color-mix(in srgb, #fff 40%, transparent), 0 14px 26px -14px #000a;
+}
+:root body[data-theme="custom"][data-my-surface="pop"] :is(.strip, .mini-row) { box-shadow: inset 0 0 0 2px var(--ink), 4px 4px 0 var(--acc); }
+:root body[data-theme="custom"] :is(.strip .head .chip, .mini-row .chip) { border-radius: min(var(--my-r), 50%); background: color-mix(in srgb, var(--acc) 16%, var(--key)); color: color-mix(in srgb, var(--acc) 72%, var(--ink)); box-shadow: none; }
+/* Keys. */
+:root body[data-theme="custom"] :is(.btn, .route, .tog, .keys, select, .scene-list .load, .route-expand) { border-radius: var(--my-key-r); background: var(--key); color: var(--key-ink); box-shadow: none; }
+:root body[data-theme="custom"] :is(.btn, .route, .tog, .keys):not([aria-pressed="true"], .primary, .update-btn):hover { background: var(--key-hi); color: var(--ink); }
+:root body[data-theme="custom"][data-my-surface="outline"] :is(.btn, .route, .tog, .keys, select):not([aria-pressed="true"], .primary, .update-btn) { box-shadow: inset 0 0 0 1px var(--line); }
+:root body[data-theme="custom"][data-my-surface="pop"] :is(.btn, .route, .tog, .keys, select):not(.linkish) { box-shadow: inset 0 0 0 1.5px var(--ink); }
+:root body[data-theme="custom"] :is(.btn.primary, .btn[aria-pressed="true"], .update-btn, .strip-routes .route.a[aria-pressed="true"]), :root body[data-theme="custom"] :is(.strip, .mini-row) :is(.modes .tog, .tog.mono, .tog.eq)[aria-pressed="true"] { --lp: var(--amber); background: var(--lp); color: var(--on-ink); box-shadow: 0 0 calc(12px * var(--glow)) -2px color-mix(in srgb, var(--lp) 65%, transparent); }
+:root body[data-theme="custom"] .strip-routes .route.b[aria-pressed="true"] { --lp: var(--cyan); background: var(--lp); color: var(--on-ink); box-shadow: 0 0 calc(12px * var(--glow)) -2px color-mix(in srgb, var(--lp) 65%, transparent); }
+:root body[data-theme="custom"] :is(.strip, .mini-row) .tog.solo[aria-pressed="true"] { --lp: var(--solo); background: var(--lp); color: var(--on-ink); box-shadow: 0 0 calc(12px * var(--glow)) -2px color-mix(in srgb, var(--lp) 65%, transparent); }
+:root body[data-theme="custom"] :is(.strip, .mini-row) .tog.mute[aria-pressed="true"] { --lp: var(--red); background: var(--lp); color: var(--on-ink); box-shadow: 0 0 calc(12px * var(--glow)) -2px color-mix(in srgb, var(--lp) 65%, transparent); }
+/* Meters, by style. */
+:root body[data-theme="custom"] .strip .well { border-radius: min(var(--my-r), 10px); background: var(--well); box-shadow: inset 0 0 0 1px var(--mod-edge); }
+:root body[data-theme="custom"][data-my-meter="smooth"] .meter { -webkit-mask: none; mask: none; border-radius: 4px; }
+:root body[data-theme="custom"][data-my-meter="blocks"] .meter { border-radius: 0; -webkit-mask: repeating-linear-gradient(to top, #000 0 8px, transparent 8px 11px); mask: repeating-linear-gradient(to top, #000 0 8px, transparent 8px 11px); }
+:root body[data-theme="custom"][data-my-meter="dots"] .meter { border-radius: 0; -webkit-mask: radial-gradient(circle at 50% 50%, #000 0 58%, transparent 66%) 50% 100% / 7px 8px repeat; mask: radial-gradient(circle at 50% 50%, #000 0 58%, transparent 66%) 50% 100% / 7px 8px repeat; }
+:root body[data-theme="custom"][data-my-meter="stripes"] .meter { border-radius: 0; -webkit-mask: repeating-linear-gradient(-35deg, #000 0 5px, transparent 5px 8px); mask: repeating-linear-gradient(-35deg, #000 0 5px, transparent 5px 8px); }
+:root body[data-theme="custom"][data-my-meter="blocks"] .fader.h .meter { -webkit-mask: repeating-linear-gradient(to right, #000 0 8px, transparent 8px 11px); mask: repeating-linear-gradient(to right, #000 0 8px, transparent 8px 11px); }
+:root body[data-theme="custom"][data-my-meter="dots"] .fader.h .meter { -webkit-mask-size: 8px 7px; mask-size: 8px 7px; -webkit-mask-position: 0 50%; mask-position: 0 50%; }
+:root body[data-theme="custom"] .meter .pk i { background: var(--ink); height: 2px; }
+:root body[data-theme="custom"] .fader.h .meter .pk i { height: auto; width: 2px; }
+/* Faders, by cap. */
+:root body[data-theme="custom"] .fader .groove { width: 4px; margin-left: -2px; border: 0; border-radius: 2px; box-shadow: none; background: linear-gradient(to top, var(--acc) calc(var(--p, 0) * 100%), var(--track) 0); }
+:root body[data-theme="custom"] .muted .fader .groove { background: linear-gradient(to top, var(--muted) calc(var(--p, 0) * 100%), var(--track) 0); }
+:root body[data-theme="custom"] .fader:not(.h) .thumb { border-radius: 5px; background: var(--cap-metal); box-shadow: var(--cap-shadow); }
+:root body[data-theme="custom"][data-my-cap="pill"] .fader:not(.h) .thumb { border-radius: 999px; }
+:root body[data-theme="custom"][data-my-cap="pill"] .fader:not(.h) .thumb::after { left: 11px; right: 11px; top: calc(50% - 1.5px); height: 3px; box-shadow: none; }
+:root body[data-theme="custom"][data-my-cap="round"] .fader:not(.h) .thumb { border-radius: 50%; }
+:root body[data-theme="custom"][data-my-cap="round"] .fader:not(.h) .thumb::after { left: calc(50% - 5px); right: auto; width: 10px; height: 10px; top: calc(50% - 5px); border-radius: 50%; box-shadow: inset 0 1px 2px #0005; }
+:root body[data-theme="custom"][data-my-cap="slim"] .fader:not(.h) .thumb { border-radius: 4px; background: var(--acc); }
+:root body[data-theme="custom"][data-my-cap="slim"] .fader:not(.h) .thumb::after { background: var(--on-ink); opacity: .55; box-shadow: none; left: 9px; right: 9px; }
+:root body[data-theme="custom"][data-my-cap="chrome"] .fader:not(.h) .thumb { border-radius: 7px; }
+:root body[data-theme="custom"][data-my-cap="jelly"] .fader:not(.h) .thumb { border-radius: 14px; background: linear-gradient(180deg, #ffffffb0, #ffffff10 46%, #ffffff00 50%, #ffffff40), var(--acc); }
+:root body[data-theme="custom"][data-my-cap="jelly"] .fader:not(.h) .thumb::after { display: none; }
+:root body[data-theme="custom"]:is([data-my-cap="heart"], [data-my-cap="star"]) .fader:not(.h) .thumb { border-radius: 0; background: radial-gradient(circle at 32% 26%, #ffffffb8, transparent 34%), var(--acc); box-shadow: none; }
+:root body[data-theme="custom"][data-my-cap="heart"] .fader:not(.h) .thumb { clip-path: path("M18 33C5 24 0 17 0 10 0 4 4 0 9.6 0 13 0 16 1.8 18 4.8 20 1.8 23 0 26.4 0 32 0 36 4 36 10 36 17 31 24 18 33Z"); }
+:root body[data-theme="custom"][data-my-cap="star"] .fader:not(.h) .thumb { clip-path: path("M19 0 24.4 12.2 38 13.8 27.9 22.8 30.7 36.2 19 29.5 7.3 36.2 10.1 22.8 0 13.8 13.6 12.2Z"); }
+:root body[data-theme="custom"]:is([data-my-cap="heart"], [data-my-cap="star"]) .fader:not(.h) .thumb::after { display: none; }
+:root body[data-theme="custom"] .muted .fader:not(.h) .thumb { filter: saturate(.15); }
+:root body[data-theme="custom"] .fader:not(.h).dragging .thumb { filter: brightness(1.1); }
+:root body[data-theme="custom"] .fader.h .track { border-radius: min(var(--my-r), 15px); background: linear-gradient(to right, color-mix(in srgb, var(--acc) 26%, transparent) calc(var(--cap-w) / 2 + (100% - var(--cap-w)) * var(--p, .8)), transparent 0), var(--well); box-shadow: inset 0 0 0 1px var(--mod-edge); }
+:root body[data-theme="custom"] .fader.h .thumb { border-radius: min(var(--my-r), 999px); background: #f6f6fa; box-shadow: var(--cap-shadow); color: var(--cap-ink); }
+:root body[data-theme="custom"] .fader.h .db { color: var(--cap-ink); font-weight: 600; }
+/* Type: a pixel font needs more size, and has one weight. */
+:root body[data-theme="custom"][data-my-font="pixel"] :is(.strip .name, .strip .readout, .brand-name, .dlg-head h2, .mini-name) { font-size: 20px; font-weight: 400; }
+:root body[data-theme="custom"][data-my-font="mono"] .strip .name { letter-spacing: -.03em; }
+:root body[data-theme="custom"] :is(.dlg, .menu) { border-radius: calc(var(--my-r) * .75); background: var(--flyout); box-shadow: var(--pop-shadow); }
+:root body[data-theme="custom"] .wc:hover { background: var(--key-hi); color: var(--ink); }
+:root body[data-theme="custom"] .wc.close:hover { background: #c42b3a; color: #fff; }
+/* Its card in the theme picker. */
+.theme-card[data-theme="custom"] .tc-desk { background: var(--my-back); }
+.theme-card[data-theme="custom"] .tc-mod { border-radius: calc(var(--my-r) * .4); background: var(--mod-a); box-shadow: inset 0 0 0 1px var(--mod-edge); }
+.theme-card[data-theme="custom"]:is([data-my-cap="heart"], [data-my-cap="star"], [data-my-cap="jelly"], [data-my-cap="slim"]) .tc-cap { background: var(--acc); box-shadow: none; }
+.theme-card[data-theme="custom"]:is([data-my-cap="round"], [data-my-cap="jelly"]) .tc-cap { width: 12px; height: 12px; margin-left: -6px; border-radius: 50%; }
+.theme-card[data-theme="custom"][data-my-cap="pill"] .tc-cap { height: 6px; border-radius: 3px; }
+.theme-card[data-theme="custom"][data-my-cap="slim"] .tc-cap { height: 4px; }
+.theme-card[data-theme="custom"][data-my-cap="heart"] .tc-cap { width: 18px; height: 16px; margin-left: -9px; border-radius: 0; clip-path: path("M9 16C2.5 12 0 8.5 0 5 0 2 2 0 4.8 0 6.5 0 8 .9 9 2.4 10 .9 11.5 0 13.2 0 16 0 18 2 18 5 18 8.5 15.5 12 9 16Z"); }
+.theme-card[data-theme="custom"][data-my-cap="star"] .tc-cap { width: 19px; height: 18px; margin-left: -9.5px; border-radius: 0; clip-path: polygon(50% 0, 64% 34%, 100% 38%, 73% 63%, 81% 100%, 50% 82%, 19% 100%, 27% 63%, 0 38%, 36% 34%); }
+
+/* The theme studio: a slim window at the side, so the mixer behind it is the preview. */
+.dlg.studio-dlg { width: min(372px, calc(100vw - 24px)); height: calc(100vh - 24px); max-height: none; margin: 12px 12px 12px auto; padding: 14px 16px; overflow: hidden; }
+.dlg.studio-dlg[open] { display: flex; flex-direction: column; }
+:root body[data-theme] .dlg.studio-dlg::backdrop { background: transparent; backdrop-filter: none; }
+.studio-body { flex: 1; min-height: 0; overflow-y: auto; margin: 0 -16px; padding: 0 16px 8px; }
+.studio-body h4 { margin: 16px 0 6px; font-size: var(--s0); }
+.studio-body .field { margin: 0 0 8px; }
+.studio-body input[type="text"] { width: 100%; }
+.studio-colours { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; }
+.studio-colours label { display: grid; justify-items: center; gap: 4px; font-size: 11px; line-height: 14px; color: var(--ink-2); text-align: center; cursor: pointer; }
+.studio-colours input { width: 100%; height: 38px; padding: 0; border: 0; border-radius: 9px; background: none; cursor: pointer; }
+.studio-colours input::-webkit-color-swatch-wrapper { padding: 0; }
+.studio-colours input::-webkit-color-swatch { border: 0; border-radius: 9px; box-shadow: inset 0 0 0 1px var(--line), inset 0 0 0 2px #0002; }
+.studio-picks { display: flex; flex-wrap: wrap; gap: 6px; }
+.studio-picks .btn { padding: 0 10px; min-height: 30px; font-size: 13px; }
+.studio-cap { flex-direction: column; }
+.studio-foot { display: flex; flex-wrap: wrap; gap: 8px; padding-top: 12px; border-top: 1px solid var(--line); }
+.studio-foot .grow { flex: 1; }
+.theme-mine { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0 12px; }

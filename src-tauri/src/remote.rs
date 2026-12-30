@@ -24,6 +24,7 @@ const OVERLAY: &str = include_str!("../overlay.html");
 const ALLOWED: &[&str] = &[
     "brb",
     "scene",
+    "morph",
     "sound",
     "soundstop",
     "output",
@@ -35,6 +36,8 @@ const ALLOWED: &[&str] = &[
     "routeswap",
     "replay",
     "musicguard",
+    "livemix",
+    "cue",
     "partmute",
     "micfx",
     "micengine",
@@ -130,17 +133,50 @@ fn overlay_json(app: &AppHandle) -> Value {
         .map(|c| json!({ "mute": c["mute"].as_bool().unwrap_or(false) }))
         .collect();
     let (name, age) = crate::sounds::last_played();
-    let song = {
+    let (song, design, theme, look, looks, mic, appearance) = {
         let st = app.state::<Settings>();
-        let s = st.0.locked()["overlaySong"].clone();
-        s
+        let s = st.0.locked();
+        let theme = crate::settings::theme(&s);
+        let picked = s["obsOverlay"]["theme"].as_str().unwrap_or("").to_string();
+        (
+            s["overlaySong"].clone(),
+            s["obsOverlay"].clone(),
+            theme.clone(),
+            crate::settings::look(&s, &theme),
+            json!({ picked.clone(): crate::settings::look(&s, &picked) }),
+            crate::settings::my_mic(&s),
+            s["appearance"].clone(),
+        )
     };
-    let song = if song["on"] == true {
+    // Only what the overlay shows is read and sent: a design's parts are switched on one by one.
+    let part = |name: &str| design["parts"][name]["on"] == true;
+    let song = if (design.is_object() && part("song")) || (design.is_null() && song["on"] == true) {
+        crate::media::want_art();
         crate::media::song(song["browsers"] == true)
     } else {
         Value::Null
     };
+    let talk = if part("talk") { crate::discord::talkers() } else { json!([]) };
+    let channels: Vec<Value> = snap["strips"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .enumerate()
+        .filter(|(i, _)| part("levels") && appearance[format!("strip-{i}")]["hidden"] != true)
+        .map(|(i, c)| {
+            let label = c["label"].as_str().unwrap_or("").trim();
+            json!({ "i": i, "mute": c["mute"] == true, "color": appearance[format!("strip-{i}")]["color"],
+                    "name": if label.is_empty() { format!("Input {}", i + 1) } else { label.to_string() } })
+        })
+        .collect();
     json!({
+        "design": design,
+        "theme": theme,
+        "look": look,
+        "looks": looks,
+        "mic": mic,
+        "talk": talk,
+        "channels": channels,
         "brb": snap["brb"].as_bool().unwrap_or(false),
         "strips": strips,
         "song": song,
@@ -380,11 +416,12 @@ fn web_manifest(key: &str) -> Value {
     })
 }
 
-/// The translator and its words, the same files the window uses: "/i18n.js", "/lang/de.js".
+/// The translator, its words and the theme colours, the same files the window uses: "/i18n.js",
+/// "/lang/de.js", "/theme-maker.js".
 fn language_file(path: &str) -> Option<&str> {
     let name = path.strip_prefix('/')?;
     let code = name.strip_prefix("lang/").and_then(|n| n.strip_suffix(".js"));
-    let ok = name == "i18n.js"
+    let ok = ["i18n.js", "theme-maker.js", "overlay-view.js"].contains(&name)
         || code.is_some_and(|c| {
             (2..=5).contains(&c.len()) && c.chars().all(|c| c.is_ascii_alphabetic() || c == '-')
         });
@@ -414,6 +451,7 @@ fn layer_change(body: &Value) -> Result<(String, f32), String> {
 fn state_json(app: &AppHandle) -> Value {
     let vm = app.state::<Vm>();
     let snap = vm.last.locked().clone();
+    let looks = app.state::<Settings>().0.locked()["appearance"].clone();
     let list = |name: &str, prefix: &str, fallback: &str| -> Vec<Value> {
         snap[name]
             .as_array()
@@ -425,6 +463,8 @@ fn state_json(app: &AppHandle) -> Value {
                 json!({
                     "key": format!("{prefix}[{i}]"),
                     "name": if label.is_empty() { format!("{fallback} {}", i + 1) } else { label.to_string() },
+                    // The colour picked for it in the mixer ("violet"), or null.
+                    "color": looks[format!("{}-{i}", prefix.to_lowercase())]["color"],
                     "gain": c["gain"].as_f64().unwrap_or(0.0),
                     "mute": c["mute"].as_bool().unwrap_or(false),
                     "solo": c["solo"].as_bool().unwrap_or(false),
@@ -475,11 +515,20 @@ fn state_json(app: &AppHandle) -> Value {
         (sounds, profiles, brb_set)
     };
     let language = app.state::<Settings>().0.locked()["language"].clone();
-    let (theme, duck_by, loud_target) = {
+    let (theme, look, own_themes, duck_by, loud_target) = {
         let state = app.state::<Settings>();
         let s = state.0.locked();
+        let theme = crate::settings::theme(&s);
+        let own: Vec<Value> = s["customThemes"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .map(|l| json!({ "id": l["id"], "name": l["name"], "accent": l["accent"] }))
+            .collect();
         (
-            crate::settings::theme(&s),
+            theme.clone(),
+            crate::settings::look(&s, &theme),
+            own,
             s["ducking"]["amount"].as_f64().unwrap_or(12.0),
             s["loudness"]["target"].as_f64().unwrap_or(-14.0),
         )
@@ -530,6 +579,9 @@ fn state_json(app: &AppHandle) -> Value {
         "duck": duck,
         "brb": snap["brb"].as_bool().unwrap_or(false),
         "brbSet": brb_set,
+        // The show: { cues: [{ name, mins }], at, secs, total } (showrunner.rs).
+        "show": crate::showrunner::status(app),
+        "liveMix": crate::livemix::status(app)["on"],
         "musicGuard": snap["musicGuard"].as_bool().unwrap_or(false),
         "musicGuardSet": guard_set,
         "replay": replay_on,
@@ -538,6 +590,8 @@ fn state_json(app: &AppHandle) -> Value {
         "balanceSet": balance_set,
         // Output balance: { available, set, position, a, b } (output_balance.rs).
         "outputBalance": crate::output_balance::api_state(app, snap["edition"].as_i64().unwrap_or(0)),
+        // Scene morph: { position (0 to 100), a, b }, a and b only once chosen (morph.rs).
+        "morph": crate::morph::status(app),
         // Mics with clean-up or plugins set up, and whether each is on: { "Strip[0]": { "on" } }.
         "micFx": crate::micfx::api_state(app),
         "soundLimit": crate::soundfx::limits_state(&app.state::<Settings>().0.locked()["soundFx"]),
@@ -550,6 +604,9 @@ fn state_json(app: &AppHandle) -> Value {
         "scenes": crate::scene_list().unwrap_or_default(),
         "scene": crate::fades::last_scene(),
         "theme": theme,
+        // One of your own themes: what it's made of, and the ones a Stream Deck key can pick.
+        "look": look,
+        "ownThemes": own_themes,
         "duckBy": duck_by,
         // OBS streaming now, Discord's own mute and deafen, stream loudness (LUFS), and whether
         // you're talking into a muted mic right now.
@@ -558,6 +615,8 @@ fn state_json(app: &AppHandle) -> Value {
         "loudness": loudness,
         "talkingMuted": crate::watch::talking_muted(),
         "sounds": sounds,
+        // Colours and pictures of the buttons that have them: { name: { color, emoji, pic } }.
+        "soundLooks": sound_looks(&app.state::<Settings>().0.locked()),
         "outputs": profiles,
         "outputNow": snap["outputProfile"],
     })
@@ -575,10 +634,13 @@ fn guest_json(app: &AppHandle, g: &Guest) -> Value {
     json!({
         "guest": true,
         "language": all["language"],
+        "theme": all["theme"],
+        "look": all["look"],
         "connected": all["connected"],
         "strips": own,
         "buses": [],
         "sounds": if g.sounds { all["sounds"].clone() } else { json!([]) },
+        "soundLooks": if g.sounds { all["soundLooks"].clone() } else { json!({}) },
         "soundsPlaying": if g.sounds { all["soundsPlaying"].clone() } else { json!([]) },
         // Not what a browser plays: that's nobody else's business.
         "media": g.media.then(|| json!({ "song": crate::media::song(false) })),
@@ -643,6 +705,21 @@ fn levels_json() -> Value {
 }
 
 /// Apps with an audio session, without the process ids the app's own window uses for routing.
+fn sound_looks(s: &Value) -> Value {
+    let mut out = serde_json::Map::new();
+    for x in s["soundboard"]["sounds"].as_array().into_iter().flatten() {
+        let look: serde_json::Map<String, Value> = ["color", "emoji", "pic"]
+            .iter()
+            .filter(|k| x[**k].as_str().is_some_and(|v| !v.is_empty()))
+            .map(|k| (k.to_string(), x[*k].clone()))
+            .collect();
+        if let (Some(name), false) = (x["name"].as_str(), look.is_empty()) {
+            out.insert(name.to_string(), Value::Object(look));
+        }
+    }
+    Value::Object(out)
+}
+
 fn apps_json() -> Result<Value, String> {
     let rows = crate::appvol::list()?;
     let tree = crate::apps::process_tree();
@@ -709,7 +786,15 @@ fn handle(app: &AppHandle, c: &Cfg, stream: &mut TcpStream) {
     if !req.path.starts_with("/api/") {
         return respond(stream, "404 Not Found", "text/plain", "Not found");
     }
-    if let Some(g) = c.guest.as_ref().filter(|g| same(&req.key, &g.key)) {
+    let guest = c.guest.as_ref().filter(|g| same(&req.key, &g.key));
+    // A soundboard button's picture; its name says what's in it, so it's never read twice.
+    if let Some(id) = req.path.strip_prefix("/api/soundpic/").filter(|_| req.method == "GET" && (same(&req.key, &c.key) || guest.is_some_and(|g| g.sounds))) {
+        return match crate::soundpics::bytes(id) {
+            Some(bytes) => respond_bytes(stream, "200 OK", "image/webp", &bytes),
+            None => respond(stream, "404 Not Found", "text/plain", "Not found"),
+        };
+    }
+    if let Some(g) = guest {
         return answer(stream, guest_request(app, g, &req));
     }
     if !same(&req.key, &c.key) {
@@ -720,6 +805,12 @@ fn handle(app: &AppHandle, c: &Cfg, stream: &mut TcpStream) {
             "application/json",
             r#"{"error":"Wrong key"}"#,
         );
+    }
+    if req.method == "GET" && req.path == "/api/art" {
+        return match crate::media::art() {
+            Some((kind, bytes)) => respond_bytes(stream, "200 OK", kind, &bytes),
+            None => respond(stream, "404 Not Found", "text/plain", "Not found"),
+        };
     }
     let body: Value = serde_json::from_str(&req.body).unwrap_or(Value::Null);
     let result: Result<Value, String> = match (req.method.as_str(), req.path.as_str()) {
@@ -761,6 +852,15 @@ fn handle(app: &AppHandle, c: &Cfg, stream: &mut TcpStream) {
             let amount = body["amount"].as_i64().unwrap_or(0).clamp(-200, 200) as i32;
             crate::chat_balance::change(app, None, amount, true, false)
                 .map(|v| json!({ "position": v["position"] }))
+        }
+        // Scene morph from a dial or a phone: { "amount": 5 } moves it toward the second scene,
+        // { "to": 40 } puts it there.
+        ("POST", "/api/morph") => {
+            let (amount, relative) = match body["to"].as_f64() {
+                Some(to) => (to, false),
+                None => (body["amount"].as_f64().unwrap_or(0.0).clamp(-100.0, 100.0), true),
+            };
+            crate::morph::change(app, None, amount as f32, relative)
         }
         // Output balance from a dial: { "amount": 5 } moves it toward the second output.
         ("POST", "/api/outputbalance") => {
@@ -995,6 +1095,8 @@ mod tests {
     #[test]
     fn only_the_translator_and_its_words_are_served() {
         assert_eq!(language_file("/i18n.js"), Some("i18n.js"));
+        assert_eq!(language_file("/theme-maker.js"), Some("theme-maker.js"));
+        assert_eq!(language_file("/overlay-view.js"), Some("overlay-view.js"));
         assert_eq!(language_file("/lang/pt-BR.js"), Some("lang/pt-BR.js"));
         for p in ["/lang/../x.js", "/lang/.js", "/index.html", "/app/01-core.js", "i18n.js", "/lang/toolong.js"] {
             assert_eq!(language_file(p), None, "{p}");

@@ -6,7 +6,7 @@
 /* ---------- MIDI controller (midi.rs) ---------- */
 // Learned controls, each with an action like a shortcut's. "fader" moves a level.
 const MI = () => (settings.midi = Object.assign({}, DEFAULT_SETTINGS.midi, settings.midi, { maps: (settings.midi && settings.midi.maps) || [] }));
-const MIDI_ACTIONS = [["fader", "Move the level"], ["appfader", "App volume: move with a knob or fader"], ...ACTIONS.filter(([v]) => !["ptt", "ptm", "gamemixer"].includes(v))];
+const MIDI_ACTIONS = [["fader", "Move the level"], ["appfader", "App volume: move with a knob or fader"], ["morphfader", "Scene morph: move with a knob or fader"], ...ACTIONS.filter(([v]) => !["ptt", "ptm", "gamemixer"].includes(v))];
 let midiLearning = false, midiLearnTimer = null, midiStatusTimer = null;
 const midiName = (m) => (m.kind === "pb" ? `Pitch bend · ch ${m.ch + 1}` : `${m.kind === "cc" ? "CC" : "Note"} ${m.num} · ch ${m.ch + 1}`);
 function stopMidiLearn() {
@@ -36,7 +36,7 @@ function renderMidi() {
       rel.setAttribute("aria-label", "Kind of knob");
       rel.append(new Option("Knob or fader with an end", "0"), ...[1, 2, 3].map((n) => new Option(`Endless knob, type ${n}`, n)));
       rel.value = String(m.rel || 0);
-      const turns = () => m.action === "fader" || m.action === "appfader";
+      const turns = () => ["fader", "appfader", "morphfader"].includes(m.action);
       rel.hidden = !turns();
       rel.addEventListener("change", () => { if (+rel.value) m.rel = +rel.value; else delete m.rel; saveSettings(); });
       boxes[0].addEventListener("change", () => { rel.hidden = !turns(); });
@@ -232,7 +232,7 @@ function renameEverywhere(kind, from, to) {
     if (kind === "macro") { swap(r, "macro"); swap(r, "endMacro"); }
   }
   if (kind === "eqpreset") for (const r of settings.deviceEq || []) swap(r, "preset");
-  const uses = [...(settings.hotkeys || []), ...((settings.midi || {}).maps || []), ...(tw.commands || []), ...(tw.rewards || []), ...(tw.events || []), ...macros().flatMap((m) => m.steps || [])];
+  const uses = [...(settings.hotkeys || []), ...((settings.midi || {}).maps || []), ...(tw.commands || []), ...(tw.rewards || []), ...(tw.events || []), ...macros().flatMap((m) => m.steps || []), ...(settings.show?.cues || []).flatMap((c) => c.steps || [])];
   for (const a of uses) {
     if (kind === "eqpreset") { // "Bus[0]:My EQ"
       const at = String(a.target || "").indexOf(":");
@@ -241,6 +241,8 @@ function renameEverywhere(kind, from, to) {
     else if (a.action === "if") for (const not of ["", "!"]) if (a.target === `${not}${kind}:${from}`) { a.target = `${not}${kind}:${to}`; break; }
   }
   if (kind === "scene") {
+    swap(settings.morph, "a"); swap(settings.morph, "b");
+    if (settings.sceneFades && from in settings.sceneFades) { settings.sceneFades[to] = settings.sceneFades[from]; delete settings.sceneFades[from]; }
     knownScenes = knownScenes.map((n) => (n === from ? to : n));
     for (const r of obs.rules || []) swap(r, "scene");
     swap(obs, "liveScene"); swap(obs, "offScene");
@@ -279,9 +281,10 @@ async function openScenePreview(name) {
   const result = $("#sceneChanges");
   const add = (text) => result.append(Object.assign(document.createElement("li"), { textContent: text }));
   previewScene = "";
+  paintSceneFade(name);
   $("#scenePreviewTitle").textContent = `Preview “${name}”`;
   $("#scenePreview").hidden = false;
-  $("#sceneApply").disabled = true;
+  $("#sceneApply").disabled = $("#sceneTry").disabled = $("#sceneFade").disabled = true;
   result.textContent = "";
   add("Reading saved mix…");
   try {
@@ -370,7 +373,7 @@ async function openScenePreview(name) {
     if (!saved.partial && !hasRoutes) add("Routing preview is unavailable for this scene. Save it again to capture routes.");
     add(saved.partial ? "Only the selected channels and controls will change. Devices stay as they are." : "Applying also restores the Voicemeeter settings stored in the scene file.");
     previewScene = name;
-    $("#sceneApply").disabled = false;
+    $("#sceneApply").disabled = $("#sceneTry").disabled = $("#sceneFade").disabled = false;
     $("#sceneApply").focus();
   } catch (e) {
     if (generation !== previewGeneration) return;
@@ -429,6 +432,7 @@ function startSceneRename(li, name) {
 }
 async function renderScenes() {
   const names = await engine.listScenes().then((n) => { setKnownScenes(n); return n; }, (e) => { fail(e); return []; });
+  paintMorph();
   list.textContent = "";
   if (!names.length) {
     list.appendChild(Object.assign(document.createElement("li"), { className: "empty", textContent: "No scenes yet. Set up your mix, name it below and save it." }));
@@ -443,7 +447,7 @@ async function renderScenes() {
     const rename = Object.assign(document.createElement("button"), { type: "button", className: "btn", textContent: "Rename" });
     rename.setAttribute("aria-label", `Rename ${n}`);
     rename.addEventListener("click", () => startSceneRename(li, n));
-    const del = confirmButton("Delete", `Delete ${n}`, async () => { await engine.deleteScene(n); if ($("#sceneNow b")?.textContent === n) $("#sceneNow").hidden = true; toast(`Deleted “${n}”`); renderScenes(); });
+    const del = confirmButton("Delete", `Delete ${n}`, async () => { await engine.deleteScene(n); if (settings.sceneFades?.[n] != null) { delete settings.sceneFades[n]; saveSettings(); } if ($("#sceneNow b")?.textContent === n) $("#sceneNow").hidden = true; toast(`Deleted “${n}”`); renderScenes(); });
     li.append(load, update, rename, del);
     list.appendChild(li);
   }
@@ -585,7 +589,7 @@ async function renderRules() {
       line.append(Object.assign(document.createElement("span"), { textContent: label }), grid);
       return line;
     };
-    const theme = ruleSelect({ theme: RETIRED[r.theme] || r.theme || "" }, "theme", "Theme while it lasts", [["", "Keep my theme"], ...THEMES.map(([id, name]) => [id, `Theme: ${name}`])]);
+    const theme = ruleSelect({ theme: RETIRED[r.theme] || r.theme || "" }, "theme", "Theme while it lasts", [["", "Keep my theme"], ...allThemes().map(([id, name]) => [id, `Theme: ${name}`])]);
     theme.addEventListener("change", () => { r.theme = theme.value; saveSettings(); });
     // Keep NVIDIA's mic clean-up off the GPU while a heavy game runs, before it can fall behind.
     const mic = document.createElement("select");

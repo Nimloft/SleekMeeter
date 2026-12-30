@@ -73,6 +73,8 @@ pub fn press(app: &AppHandle, id: &str, talk: bool, target: &str) {
         if holds.held.contains_key(id) {
             return; // still held, a repeat
         }
+        // Muted by another held shortcut: what counts is how it was before that one.
+        let was_muted = before(&holds.held, target, talk).unwrap_or(was_muted);
         holds.held.insert(
             id.to_string(),
             Held {
@@ -86,6 +88,13 @@ pub fn press(app: &AppHandle, id: &str, talk: bool, target: &str) {
     if let Err(e) = fades::mute_quick(app, &api, target, !talk, OPEN_MS) {
         log_warn!("Hold shortcut {id}: couldn't change {target}: {e}");
     }
+}
+
+/// Whether the channel was muted before the shortcuts that hold it now, if any do.
+fn before(held: &HashMap<String, Held>, target: &str, talk: bool) -> Option<bool> {
+    held.values()
+        .find(|h| h.target == target && h.talk == talk)
+        .map(|h| h.was_muted)
 }
 
 /// The keys came up.
@@ -219,5 +228,20 @@ pub fn arm(app: &AppHandle, hotkeys: &serde_json::Value) {
             }
         }
         vm.holds.locked().armed.insert(target);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_second_push_to_mute_remembers_how_it_was_before_the_first() {
+        let mut held = HashMap::new();
+        assert_eq!(before(&held, "Strip[0]", false), None);
+        held.insert("Ctrl+M".to_string(), Held { target: "Strip[0]".into(), talk: false, was_muted: false });
+        assert_eq!(before(&held, "Strip[0]", false), Some(false));
+        assert_eq!(before(&held, "Strip[1]", false), None);
+        assert_eq!(before(&held, "Strip[0]", true), None);
     }
 }

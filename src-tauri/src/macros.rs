@@ -29,7 +29,7 @@ const REPEAT_GAP_MS: u64 = 100;
 static RUNNING: Mutex<Option<HashMap<String, Arc<AtomicBool>>>> = Mutex::new(None);
 
 #[derive(Clone, Debug, PartialEq)]
-struct Step {
+pub struct Step {
     action: String,
     target: String,
 }
@@ -38,6 +38,11 @@ struct Step {
 /// need a key held down.
 fn allowed(action: &str) -> bool {
     !matches!(action, "" | "macro" | "ptt" | "ptm" | "gamemixer" | "fader")
+}
+
+/// Actions a cue of the show can't use: moving the show on (showrunner.rs), and the held ones.
+pub fn allowed_in_cue(action: &str) -> bool {
+    action == "macro" || (action != "cue" && allowed(action))
 }
 
 fn find<'a>(settings: &'a Value, name: &str) -> Option<&'a Value> {
@@ -54,22 +59,23 @@ fn own_name(settings: &Value, name: &str) -> Option<String> {
 }
 
 fn steps(settings: &Value, name: &str) -> Option<Vec<Step>> {
-    let m = find(settings, name)?;
-    Some(
-        m["steps"]
-            .as_array()
-            .into_iter()
-            .flatten()
-            .filter_map(|s| {
-                Some(Step {
-                    action: s["action"].as_str()?.to_string(),
-                    target: s["target"].as_str().unwrap_or("").to_string(),
-                })
+    Some(read_steps(&find(settings, name)?["steps"], allowed))
+}
+
+/// `[{ action, target }]` from the settings, without the ones that aren't `allowed`.
+pub fn read_steps(list: &Value, allowed: fn(&str) -> bool) -> Vec<Step> {
+    list.as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|s| {
+            Some(Step {
+                action: s["action"].as_str()?.to_string(),
+                target: s["target"].as_str().unwrap_or("").to_string(),
             })
-            .filter(|s| allowed(&s.action))
-            .take(MAX_STEPS)
-            .collect(),
-    )
+        })
+        .filter(|s| allowed(&s.action))
+        .take(MAX_STEPS)
+        .collect()
 }
 
 /// How many times a macro runs: once, a number, or None until it's stopped.
@@ -160,7 +166,44 @@ fn step(app: &AppHandle, s: &Step, stop: &AtomicBool) -> Result<(), String> {
             actions::perform(app, &s.action, &s.target)?;
             crate::fades::scene_settled(stop)
         }
+        "morph" => crate::morph::run(app, &s.target, stop),
         _ => actions::perform(app, &s.action, &s.target),
+    }
+}
+
+/// Do the steps in order until they're done or stopped. `failed` hears which step (from 1) can't
+/// run and why; a deleted scene or OBS being closed doesn't end the rest.
+pub fn perform(app: &AppHandle, list: &[Step], stop: &AtomicBool, mut failed: impl FnMut(usize, &str)) {
+    let mut gate = Gate::new();
+    for (i, s) in list.iter().enumerate() {
+        if stop.load(Ordering::Relaxed) {
+            return;
+        }
+        let wrong = match s.action.as_str() {
+            "endif" => {
+                gate.end();
+                None
+            }
+            "if" => {
+                let got = crate::triggers::holds(app, &s.target);
+                gate.condition(got.as_ref().is_ok_and(|yes| *yes));
+                got.err()
+            }
+            _ => {
+                gate.adding = false;
+                match s.action.as_str() {
+                    _ if !gate.open => None,
+                    "wait" => {
+                        pause(s.target.trim().parse().unwrap_or(0), stop);
+                        None
+                    }
+                    _ => step(app, s, stop).err(),
+                }
+            }
+        };
+        if let Some(e) = wrong {
+            failed(i + 1, &e);
+        }
     }
 }
 
@@ -199,52 +242,15 @@ pub fn run(app: &AppHandle, name: &str) -> Result<(), String> {
                 pause(REPEAT_GAP_MS, &stop);
             }
             round += 1;
-            let mut gate = Gate::new();
-            for (i, s) in list.iter().enumerate() {
-                if stop.load(Ordering::Relaxed) {
-                    break;
+            perform(&app, &list, &stop, |i, e| {
+                log_warn!("Macro {name:?}, step {i}: {e}");
+                // Said once a run: a macro that repeats would say it for ever.
+                if !told {
+                    told = true;
+                    let _ = app.emit("macro-error", json!({ "name": name, "step": i, "error": e }));
+                    crate::show_osd_alert(&app, &format!("Macro step {i} didn't work"), e, "stream");
                 }
-                // One step that can't run (a deleted scene, OBS closed) doesn't end the rest.
-                let failed = match s.action.as_str() {
-                    "endif" => {
-                        gate.end();
-                        None
-                    }
-                    "if" => {
-                        let got = crate::triggers::holds(&app, &s.target);
-                        gate.condition(got.as_ref().is_ok_and(|yes| *yes));
-                        got.err()
-                    }
-                    _ => {
-                        gate.adding = false;
-                        match s.action.as_str() {
-                            _ if !gate.open => None,
-                            "wait" => {
-                                pause(s.target.trim().parse().unwrap_or(0), &stop);
-                                None
-                            }
-                            _ => step(&app, s, &stop).err(),
-                        }
-                    }
-                };
-                if let Some(e) = failed {
-                    log_warn!("Macro {name:?}, step {}: {e}", i + 1);
-                    // Said once a run: a macro that repeats would say it for ever.
-                    if !told {
-                        told = true;
-                        let _ = app.emit(
-                            "macro-error",
-                            json!({ "name": name, "step": i + 1, "error": e }),
-                        );
-                        crate::show_osd_alert(
-                            &app,
-                            &format!("Macro step {} didn't work", i + 1),
-                            &e,
-                            "stream",
-                        );
-                    }
-                }
-            }
+            });
         }
         if let Some(r) = RUNNING.locked().as_mut() {
             r.remove(&name);

@@ -66,7 +66,7 @@
   },
   "com.nimloft.sleekmeeter.level": {
     "Name": "Paso de nivel",
-    "Tooltip": "Sube o baja un canal, o va a un nivel."
+    "Tooltip": "Sube o baja un canal, o va a un nivel: en todas las salidas o solo en una, por ejemplo A3 (Voicemeeter Potato)."
   },
   "com.nimloft.sleekmeeter.scene": {
     "Name": "Cargar escena",
@@ -218,6 +218,21 @@
         "Rotate": "Más de una salida o de la otra",
         "Push": "Volver al centro",
         "Touch": "Volver al centro"
+      }
+    }
+  },
+  "com.nimloft.sleekmeeter.showcue": {
+    "Name": "Guion del programa",
+    "Tooltip": "Lleva tu programa al siguiente momento: intro, juego, pausa, outro. Planifícalo en Sleekmeeter."
+  },
+  "com.nimloft.sleekmeeter.morphdial": {
+    "Name": "Dial de morphing de escenas",
+    "Tooltip": "Deslízate entre dos escenas: gira para mover toda la mezcla de una a otra. Pulsa o toca para que se deslice sola.",
+    "Encoder": {
+      "TriggerDescription": {
+        "Rotate": "Más de una escena o de la otra",
+        "Push": "Deslizar a la otra escena",
+        "Touch": "Deslizar a la otra escena"
       }
     }
   },
@@ -608,7 +623,7 @@
     "OLED black": "Negro OLED",
     "Holo": "Holo",
     "Abyss": "Abyss",
-    "Snowfall": "Nevada",
+    "Totality": "Totalidad",
     "Glass": "Glass",
     "Lacquer": "Laca",
     "Neon": "Neon",
@@ -641,7 +656,7 @@
     "OLED BLACK": "NEGRO OLED",
     "HOLO": "HOLO",
     "ABYSS": "ABYSS",
-    "SNOWFALL": "NEVADA",
+    "TOTALITY": "TOTALIDAD",
     "GLASS": "GLASS",
     "LACQUER": "LACA",
     "NEON": "NEON",
@@ -676,6 +691,21 @@
     "BANANA OR POTATO ONLY": "SOLO BANANA O POTATO",
     "This Voicemeeter has one A output": "Aquí solo hay una salida A",
     "SET UP OUTPUT BALANCE": "CONFIGURA EL BALANCE",
-    "Use Output balance in Sleekmeeter": "⋯ → Balance de salidas"
+    "Use Output balance in Sleekmeeter": "⋯ → Balance de salidas",
+    "Glide to the other scene": "Deslizar a la otra escena",
+    "Turn to glide between two scenes: levels move together, muted channels fade and sends switch halfway. Choose the two scenes first in Sleekmeeter: Scenes → Scene morph.": "Gira para deslizarte entre dos escenas: los niveles se mueven juntos, los canales silenciados se funden y los envíos cambian a mitad de camino. Elige antes las dos escenas en Sleekmeeter: Escenas → Morphing de escenas.",
+    "Scene morph needs a newer app": "Necesita una app más nueva",
+    "SET UP SCENE MORPH": "CONFIGURA EL MORPHING",
+    "Choose two scenes in Sleekmeeter": "Elige dos escenas en la app",
+    "SHOW": "PROGRAMA",
+    "Plan it in app": "Planifica en app",
+    "END SHOW": "TERMINAR",
+    "PREVIOUS CUE": "ANTERIOR",
+    "Start": "Empezar",
+    "Go to the next cue": "Ir al siguiente momento",
+    "Go back a cue": "Volver un momento",
+    "End the show": "Terminar el programa",
+    "The key shows the cue that's on and the one that's next. It turns red when a cue runs over its time. Plan your show first in Sleekmeeter: Stream → Show runner.": "La tecla muestra el momento actual y el siguiente. Se pone roja cuando un momento se pasa de tiempo. Planifica antes tu programa en Sleekmeeter: Stream → Guion del programa.",
+    "# per click": "# por clic"
   }
 }

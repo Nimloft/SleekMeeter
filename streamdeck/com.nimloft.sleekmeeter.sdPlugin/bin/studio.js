@@ -206,6 +206,15 @@ function renderKey(c,e) {
       const on=now.toLowerCase()===String(what).toLowerCase();
       return draw({name:out.name,icon:'speaker',caption:on?busModeName(what).toUpperCase():'→ '+busModeName(what).toUpperCase(),color:on?C.cyan:C.muted,active:on});
     }
+    case 'showcue':{
+      if(!st.show)return tile({name:'SHOW',icon:'scene',caption:'Update Sleekmeeter',color:C.muted});
+      const {cues,at,secs}=st.show,on=Number.isInteger(at)&&!!cues[at],what=s.what||'next';
+      if(!cues.length)return tile({name:'SHOW',icon:'settings',caption:'Plan it in app',color:C.amber});
+      if(what==='stop')return draw({name:'SHOW',icon:'stop',caption:'END SHOW',color:on?C.red:C.muted});
+      if(what==='prev')return draw({name:on?cues[at].name:'SHOW',icon:'down',caption:'PREVIOUS CUE',color:on?C.cyan:C.muted});
+      const over=on&&cues[at].mins>0&&secs>=cues[at].mins*60,next=cues[on?at+1:0];
+      return draw({name:on?cues[at].name:'SHOW',icon:'scene',caption:!on?'Start':next?'→ '+next.name:'END SHOW',color:over?C.red:on?C.green:C.cyan,active:on});
+    }
     case 'brb':return draw({name:'STREAM MODE',icon:'coffee',caption:st.brb?'BACK LIVE':st.brbSet?'GO BRB':'Not set up',color:st.brb?C.amber:C.cyan,active:!!st.brb});
     case 'record':return draw({name:'RECORDER',icon:'record',caption:st.recording?'RECORDING':'START RECORD',color:st.recording?C.red:C.cyan,active:!!st.recording});
     case 'replay':return st.replay===undefined?tile({name:'REPLAY',icon:'replay',caption:'Update Sleekmeeter',color:C.muted}):st.replay?draw({name:'INSTANT REPLAY',icon:'replay',caption:'SAVE REPLAY',color:C.green,active:true}):tile({name:'INSTANT REPLAY',icon:'settings',caption:'Turn on in app',color:C.amber});
@@ -244,7 +253,7 @@ function renderKey(c,e) {
       return draw({name:Math.abs(off)<=2?'ON TARGET':off>0?'TOO LOUD':'TOO QUIET',icon:'gauge',value:(v<0?'−':'')+Math.abs(v).toFixed(1),unit:`LUFS · AIM ${target}`,color,active:Math.abs(off)<=2});
     }
     case 'theme':{
-      const id=s.theme||'',now=THEMES.find(t=>t[0]===st.theme),pick=THEMES.find(t=>t[0]===id);
+      const all=allThemes(st),id=RETIRED_THEMES[s.theme]||s.theme||'',now=all.find(t=>t[0]===st.theme),pick=all.find(t=>t[0]===id);
       if(id==='random')return draw({name:'RANDOM THEME',icon:'palette',caption:now?now[1]:'Random theme',color:now?now[2]:C.cyan});
       if(!id)return draw({name:'NEXT THEME',icon:'palette',caption:now?now[1]:'Next theme',color:now?now[2]:C.cyan});
       if(!pick)return tile({name:'THEME',icon:'settings',caption:'Choose a theme',color:C.amber});
@@ -254,8 +263,12 @@ function renderKey(c,e) {
     default:return null;
   }
 }
+// Themes a key can switch to: the bundled ones, then the ones made in Sleekmeeter's theme studio.
+const allThemes=st=>[...THEMES,...((st&&st.ownThemes)||[]).filter(t=>t&&t.id&&t.name).map(t=>[t.id,t.name,/^#[0-9a-f]{6}$/i.test(t.accent)?t.accent:C.cyan])];
 // Themes a key can switch to, with the colour each key shows (the site's swatches).
-const THEMES=[['graphite','Graphite','#3fe0ff'],['oled','OLED black','#9a9ba3'],['holo','Holo','#c9b8ff'],['abyss','Abyss','#3ff2d6'],['snowfall','Snowfall','#9fd0ff'],['glass','Glass','#b18bff'],['lacquer','Lacquer','#e0283f'],['neon','Neon','#ec48be'],['terminal','Terminal','#76d48e'],['glitch','Glitch','#ff2bd6'],['arcade','Arcade','#b271f3'],['ceramic','Ceramic','#2448a8'],['block','Block','#ffe358'],['transit','Transit','#4aa3e8'],['nordic','Nordic','#9fb0a9'],['sakura','Sakura','#f29ab3'],['aero','Aero','#1aa7e8'],['riso','Riso','#ff48b0'],['bricks','Bricks','#e3242b'],['clay','Clay','#e2725b'],['bubblegum','Bubblegum','#f1a4c9']];
+// Keys set to a theme that has gone show the one Sleekmeeter now switches to instead.
+const RETIRED_THEMES={halo:'holo',overclock:'glitch',outrun:'neon',snowfall:'totality'};
+const THEMES=[['graphite','Graphite','#3fe0ff'],['oled','OLED black','#9a9ba3'],['holo','Holo','#c9b8ff'],['abyss','Abyss','#3ff2d6'],['totality','Totality','#ffb765'],['glass','Glass','#b18bff'],['lacquer','Lacquer','#e0283f'],['neon','Neon','#ec48be'],['terminal','Terminal','#76d48e'],['glitch','Glitch','#ff2bd6'],['arcade','Arcade','#b271f3'],['ceramic','Ceramic','#2448a8'],['block','Block','#ffe358'],['transit','Transit','#4aa3e8'],['nordic','Nordic','#9fb0a9'],['sakura','Sakura','#f29ab3'],['aero','Aero','#1aa7e8'],['riso','Riso','#ff48b0'],['bricks','Bricks','#e3242b'],['clay','Clay','#e2725b'],['bubblegum','Bubblegum','#f1a4c9']];
 const GOLIVE_SHOWN_MS=120000;
 // Voicemeeter's bus modes with the names Sleekmeeter shows (src/engine.js BUS_MODES).
 const BUS_MODES=[['normal','Normal'],['Amix','Mix down A'],['Bmix','Mix down B'],['Repeat','Repeat'],['Composite','Composite'],['TVMix','TV mix'],['UpMix21','Up mix 2.1'],['UpMix41','Up mix 4.1'],['UpMix61','Up mix 6.1'],['CenterOnly','Center only'],['LFEOnly','LFE only'],['RearOnly','Rear only'],['LeftOnly','Left only'],['RightOnly','Right only']];
@@ -373,6 +386,19 @@ function renderOutBalanceDial(c,e) {
   const value=text(p===0?T('Centre'):`${louder} ${Math.abs(p)}`,100,62,p!==0&&louder.length>6?20:28,C.ink,'middle',450);
   return base(200,100,heading+value+centreBar(p,color),color);
 }
+// Scene morph dial: the two scenes at the ends, and how far along it is.
+function renderMorphDial(c,e) {
+  const s=c.settings||{},st=e.st;
+  if(e.status!=='ok'||!st)return renderNote('SLEEKMEETER OFFLINE','Check the connection');
+  const o=st.morph;
+  if(!o)return renderNote('UPDATE SLEEKMEETER','Scene morph needs a newer app');
+  if(!o.a||!o.b)return renderNote('SET UP SCENE MORPH','Choose two scenes in Sleekmeeter');
+  const p=clamp(Math.round(Number.isFinite(e.morph)?e.morph:o.position||0),0,100),color=p>=50?C.blue:C.amber;
+  const heading=s.showText!==false?text(fit(o.a.toUpperCase(),12),12,22,10,p<50?C.amber:C.subtle)+text(fit(o.b.toUpperCase(),12),188,22,10,p>=50?C.blue:C.subtle,'end'):'';
+  const value=p===0||p===100?text(fit(p?o.b:o.a,12),100,62,20,C.ink,'middle',450):text(`${p}%`,100,62,28,C.ink,'middle',450);
+  const x=12+p/100*176;
+  return base(200,100,heading+value+`<rect x="12" y="78" width="176" height="6" rx="3" fill="#28303c"/><rect x="12" y="78" width="${(x-12).toFixed(1)}" height="6" rx="3" fill="${color}"/><circle cx="${x.toFixed(1)}" cy="81" r="6" fill="${C.ink}"/>`,color);
+}
 function renderNote(line1,line2){return base(200,100,text(T(line1),12,43,12,C.amber)+text(T(line2),12,64,11,C.subtle),C.amber);}
 /* Potato: an output's place in an input's gain layers. A1… come first, then B1…. */
 function busIndex(st,bus){if(!bus||bus==='all')return -1;const a=((st&&st.strips||[])[0]||{}).a||[],n=Number(bus.slice(1));if(!(n>=1))return -1;return bus[0]==='A'?n-1:a.length+n-1;}
@@ -434,4 +460,4 @@ function followApp(settings,apps,renames){
   const to=renames.filter(r=>r&&r.kind==='app'&&r.from===s.exe&&typeof r.to==='string').pop()?.to,app=apps.find(a=>a.exe===to);
   return app?{...s,exe:to,appName:app.name}:null;
 }
-module.exports={setWords,followRenames,appNow,followApp,THEMES,BUS_MODES,busModeName,renderDuckDial,balanceLabel,renderBalanceDial,renderOutBalanceDial,busIndex,partOutputs,outputsLabel,renderNote,renderKey,renderDial,renderNowPlaying,renderNowPlayingKey,renderTrackDial,renderAppDial,time,profileSettings};
+module.exports={allThemes,setWords,followRenames,appNow,followApp,THEMES,RETIRED_THEMES,BUS_MODES,busModeName,renderDuckDial,balanceLabel,renderBalanceDial,renderOutBalanceDial,renderMorphDial,busIndex,partOutputs,outputsLabel,renderNote,renderKey,renderDial,renderNowPlaying,renderNowPlayingKey,renderTrackDial,renderAppDial,time,profileSettings};

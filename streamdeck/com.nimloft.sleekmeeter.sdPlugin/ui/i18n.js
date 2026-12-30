@@ -17,6 +17,9 @@
  *                            translated: the page's own text, and anything in [data-i18n].
  *   SleekI18n.missing()      English text seen on screen that has no translation yet
  *   SleekI18n.scan(root)     the same for a parsed copy of a page (scripts/i18n-check.mjs)
+ *   SleekI18n.has(text)      whether a text is translated. For the checker, so like scan it
+ *                            says no when only a pattern fits and English words are left in
+ *                            it: "Select with other channels" caught by "{1} channels".
  *
  * Translations are keyed by the exact English text, in three forms:
  *   "Mixer layout"                      a whole text, as it appears.
@@ -39,6 +42,7 @@
   let current = "en";
   const cache = new Map();
   const missing = new Set();
+  let checking = false, partial = false; // has and scan: a value was left in English
   let kept = new Set(); // SleekI18n.keep: the user's own names, shown as typed
   // node → { orig, shown } so the English comes back when the language changes, and so a
   // change the app makes is told apart from one this file made.
@@ -91,9 +95,10 @@
   function lookup(s) {
     const hit = dict.get(s);
     if (hit) return hit;
-    if (cache.has(s)) return cache.get(s);
+    if (!checking && cache.has(s)) return cache.get(s);
     let found = fit(s, false);
     if (!found && SENTENCE_END.test(s)) found = sentences(s, true) || fit(s, true);
+    if (checking) return found;
     if (cache.size > 4000) cache.clear();
     cache.set(s, found);
     return found;
@@ -104,7 +109,11 @@
     const s = v.trim();
     if (kept.has(s)) return v;
     const hit = s && (dict.get(s) || (SENTENCE_END.test(s) && sentences(s)) || list(s));
-    return hit ? v.replace(s, hit) : v;
+    return hit ? v.replace(s, hit) : leftOver(s, v);
+  }
+  function leftOver(s, v) {
+    if (checking && /[A-Za-z]{2}/.test(s.replace(/\{\d+\}|<[^>]+>/g, ""))) partial = true;
+    return v;
   }
   function list(s) {
     const parts = s.split(/(, | and )/);
@@ -165,7 +174,9 @@
     if (!dict || !text) return text;
     const trimmed = text.trim().replace(/\s+/g, " ");
     if (!ours && (kept.has(trimmed) || made.has(trimmed))) return text;
+    partial = false;
     const hit = lookup(trimmed) || facts(trimmed) || sentences(trimmed);
+    if (partial && missing.size < 3000) missing.add(trimmed);
     if (hit) { if (made.size > 6000) made.clear(); if (!dict.has(hit)) made.add(hit); }
     if (!hit) {
       if (/[A-Za-z]{2}/.test(trimmed) && missing.size < 3000) missing.add(trimmed);
@@ -371,6 +382,11 @@
     if (!NAMES[code]) NAMES[code] = String(words["@name"] || code);
   }
 
+  function check(run) {
+    checking = true; partial = false;
+    try { return run(); } finally { checking = false; }
+  }
+
   window.SleekI18n = {
     use, detect, add, extend, t, keep,
     current: () => current,
@@ -378,8 +394,8 @@
     languages: () => Object.entries(NAMES),
     words: (code) => Object.assign({}, LANGS[code]?.words),
     missing: () => [...missing].sort(),
-    has: (text) => !!(dict && lookup(String(text).trim().replace(/\s+/g, " "))),
+    has: (text) => check(() => !!(dict && lookup(String(text).trim().replace(/\s+/g, " "))) && !partial),
     // The text in a piece of markup (a parsed copy of a page) that has no translation yet.
-    scan: (root) => { missing.clear(); if (dict) walk(root); return [...missing].sort(); },
+    scan: (root) => check(() => { missing.clear(); if (dict) walk(root); return [...missing].sort(); }),
   };
 })();

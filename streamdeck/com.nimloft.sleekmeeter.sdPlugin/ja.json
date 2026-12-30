@@ -66,7 +66,7 @@
   },
   "com.nimloft.sleekmeeter.level": {
     "Name": "レベルを増減",
-    "Tooltip": "チャンネルを上げ下げするか、指定レベルにします。"
+    "Tooltip": "チャンネルを上げ下げするか、指定レベルにします。全出力、または A3 など 1 つの出力だけ (Voicemeeter Potato)。"
   },
   "com.nimloft.sleekmeeter.scene": {
     "Name": "シーンを読み込む",
@@ -218,6 +218,21 @@
         "Rotate": "どちらかの出力を大きく",
         "Push": "中央に戻す",
         "Touch": "中央に戻す"
+      }
+    }
+  },
+  "com.nimloft.sleekmeeter.showcue": {
+    "Name": "進行表",
+    "Tooltip": "ショーを次のキュー(オープニング、ゲーム、休憩、エンディング)に進めます。計画はSleekmeeterで行います。"
+  },
+  "com.nimloft.sleekmeeter.morphdial": {
+    "Name": "シーンモーフダイヤル",
+    "Tooltip": "2つのシーンの間を移行します。回すとミックス全体が一方からもう一方へ動きます。押すかタップすると自動で移行します。",
+    "Encoder": {
+      "TriggerDescription": {
+        "Rotate": "どちらかのシーンに寄せる",
+        "Push": "もう一方のシーンへ移行",
+        "Touch": "もう一方のシーンへ移行"
       }
     }
   },
@@ -608,7 +623,7 @@
     "OLED black": "OLED ブラック",
     "Holo": "Holo",
     "Abyss": "Abyss",
-    "Snowfall": "スノーフォール",
+    "Totality": "皆既日食",
     "Glass": "Glass",
     "Lacquer": "ラッカー",
     "Neon": "Neon",
@@ -641,7 +656,7 @@
     "OLED BLACK": "OLED ブラック",
     "HOLO": "HOLO",
     "ABYSS": "ABYSS",
-    "SNOWFALL": "スノーフォール",
+    "TOTALITY": "皆既日食",
     "GLASS": "GLASS",
     "LACQUER": "ラッカー",
     "NEON": "NEON",
@@ -676,6 +691,21 @@
     "BANANA OR POTATO ONLY": "BANANA / POTATO 専用",
     "This Voicemeeter has one A output": "A 出力が 1 つだけです",
     "SET UP OUTPUT BALANCE": "出力バランスを設定",
-    "Use Output balance in Sleekmeeter": "⋯ → 出力バランス"
+    "Use Output balance in Sleekmeeter": "⋯ → 出力バランス",
+    "Glide to the other scene": "もう一方のシーンへ移行",
+    "Turn to glide between two scenes: levels move together, muted channels fade and sends switch halfway. Choose the two scenes first in Sleekmeeter: Scenes → Scene morph.": "回すと2つのシーン間を移行します。レベルは一緒に動き、ミュートのチャンネルはフェードし、送り先は中間で切り替わります。先にSleekmeeterの「シーン → シーンモーフ」で2つのシーンを選んでください。",
+    "Scene morph needs a newer app": "新しいアプリが必要です",
+    "SET UP SCENE MORPH": "シーンモーフを設定",
+    "Choose two scenes in Sleekmeeter": "アプリで2つのシーンを選択",
+    "SHOW": "ショー",
+    "Plan it in app": "アプリで計画",
+    "END SHOW": "ショー終了",
+    "PREVIOUS CUE": "前のキュー",
+    "Start": "開始",
+    "Go to the next cue": "次のキューへ",
+    "Go back a cue": "前のキューへ戻る",
+    "End the show": "ショーを終了",
+    "The key shows the cue that's on and the one that's next. It turns red when a cue runs over its time. Plan your show first in Sleekmeeter: Stream → Show runner.": "キーには現在のキューと次のキューが表示され、時間を超えると赤くなります。先にSleekmeeterの「配信 → 進行表」でショーを計画してください。",
+    "# per click": "1クリックで#"
   }
 }

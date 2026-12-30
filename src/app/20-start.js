@@ -16,7 +16,7 @@ const THEMES = [
   ["oled", "OLED black", "Pure black with hairline outlines, and meters and faders lit in each channel’s colour"],
   ["holo", "Holo", "Holographic foil: pearl-black cards with a rainbow foil rim, a light sweep and pearl chrome faders"],
   ["abyss", "Abyss", "The deep sea at night: bioluminescent rims, plankton meters and glowing lure faders"],
-  ["snowfall", "Snowfall", "A snowy winter night: snow on every channel, knitted bands, fairy lights and snowball faders"],
+  ["totality", "Totality", "The 2027 total solar eclipse: black moon faders whose corona flares with the sound, over a sunset horizon"],
   ["glass", "Glass", "Clear panes with prism rims over a bright, ever-moving spectrum of light"],
   ["lacquer", "Lacquer", "Show-car paint: candy lacquer channels with metal flake under a glossy clear coat, chrome keys and machined chrome faders"],
   ["neon", "Neon", "Neon signs on a brick wall: glass-tube outlines, tube-capsule faders and synth-coloured meters"],
@@ -49,13 +49,17 @@ const RETIRED = {
   darkroom: "riso", watercolour: "riso",
   // Retired in 0.24: Holo took Halo's place; Overclock and Outrun were too close to Glitch and Neon.
   halo: "holo", overclock: "glitch", outrun: "neon",
+  // Retired in 0.25: Totality took Snowfall's place, as another night sky.
+  snowfall: "totality",
 };
 // Said once, to anyone still on a theme retired in this version: [its name, where it went].
-const RETIRED_NOTICE = { halo: ["Halo", "Holo"], overclock: ["Overclock", "Glitch"], outrun: ["Outrun", "Neon"] };
+const RETIRED_NOTICE = { halo: ["Halo", "Holo"], overclock: ["Overclock", "Glitch"], outrun: ["Outrun", "Neon"], snowfall: ["Snowfall", "Totality"] };
 const currentTheme = () => {
   const t = RETIRED[settings.theme] || settings.theme;
-  return THEMES.some((x) => x[0] === t) ? t : settings.oled ? "oled" : "graphite";
+  return allThemes().some((x) => x[0] === t) ? t : settings.oled ? "oled" : "graphite";
 };
+// The bundled themes, then your own (19a-themes.js).
+const allThemes = () => [...THEMES, ...customThemes().map((l) => [l.id, l.name, "Your own theme"])];
 let autoTheme = "";
 // Theme effects are opt-in: performance comes first, so motion is off until it is chosen.
 const themeMotion = () => ["off", "subtle", "full"].includes(settings.themeMotion) ? settings.themeMotion : "off";
@@ -91,7 +95,7 @@ const THEME_LOGOS = {
   block: '<rect x="4" y="4" width="19" height="19" fill="#111"/><rect x="1" y="1" width="19" height="19" fill="#ffe24a" stroke="#111" stroke-width="2"/><rect x="4.5" y="9" width="3" height="8" fill="#ff6b1a" stroke="#111"/><rect x="9" y="5.5" width="3" height="11.5" fill="#8a5cff" stroke="#111"/><rect x="13.5" y="8" width="3" height="9" fill="#2ad1ff" stroke="#111"/>',
   bubblegum: '<defs><linearGradient id="bm-bg" x2="0" y2="1"><stop stop-color="#ff9ed2"/><stop offset="1" stop-color="#ff3d9a"/></linearGradient></defs><path d="M12 22C4 16.5 1 12.5 1 8.3 1 4.8 3.6 2.4 6.7 2.4c2.1 0 3.9 1.1 5.3 2.9 1.4-1.8 3.2-2.9 5.3-2.9 3.1 0 5.7 2.4 5.7 5.9 0 4.2-3 8.2-11 13.7z" fill="url(#bm-bg)"/><ellipse cx="6.5" cy="6.4" rx="2.4" ry="1.4" fill="#ffffffaa" transform="rotate(-25 6.5 6.4)"/>' + markBars("#fff", "#fff", "#e9dcff", "#ffffff40", 1.1, [7.4, 11, 14.6], 7.5, 10),
   holo: '<defs><linearGradient id="bm-ho" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#7df3ff"/><stop offset=".35" stop-color="#b99bff"/><stop offset=".7" stop-color="#ff8fcf"/><stop offset="1" stop-color="#ffe08a"/></linearGradient></defs><rect x="1" y="1" width="22" height="22" rx="7" fill="#15141d"/><rect x="1.6" y="1.6" width="20.8" height="20.8" rx="6.4" fill="none" stroke="url(#bm-ho)" stroke-width="1.2"/>' + markBars("url(#bm-ho)", "url(#bm-ho)", "#7df3ff", "#ffffff14"),
-  snowfall: '<rect x="1" y="1" width="22" height="22" rx="7" fill="#1d2b4b"/><path d="M1 7.5V8a7 7 0 0 1 7-7h8a7 7 0 0 1 7 7v-.5c-1.6 1.6-3 .6-4.4 1.4-1.6.9-3.2-.4-4.9.3-1.8.7-3.3-.6-5 .1C5.9 10 3 9.6 1 7.5z" fill="#fff"/>' + markBars("#e0435a", "#3aa36b", "#f2c14e", "#ffffff1f", 1.1, [6, 11, 16], 10, 10),
+  totality: '<defs><radialGradient id="bm-to"><stop offset=".5" stop-color="#fff6e0"/><stop offset=".62" stop-color="#ffc27a"/><stop offset="1" stop-color="#ff8a4a" stop-opacity="0"/></radialGradient></defs><rect x="1" y="1" width="22" height="22" rx="7" fill="#0b0d20"/><circle cx="12" cy="12" r="11" fill="url(#bm-to)"/><circle cx="12" cy="12" r="7.6" fill="#05060d"/><circle cx="17.6" cy="6.6" r="1.5" fill="#fff"/>' + markBars("#ffb765", "#fff6e0", "#b4bfff", "", 1, [7.9, 10.9, 13.9], 7, 9),
   sakura: '<g transform="translate(12 12)" fill="#ffd3df" stroke="#e0618a" stroke-width=".7"><path id="bm-sk" d="M0 0C-4-3-4-9 0-11-.8-9.6.8-9.6 0-11 4-9 4-3 0 0Z"/><use href="#bm-sk" transform="rotate(72)"/><use href="#bm-sk" transform="rotate(144)"/><use href="#bm-sk" transform="rotate(216)"/><use href="#bm-sk" transform="rotate(288)"/></g><circle cx="12" cy="12" r="2.6" fill="#c8323a"/>',
   bricks: '<rect x="1" y="5" width="22" height="17" rx="2.5" fill="#e3242b"/><rect x="1" y="19" width="22" height="3" rx="1.5" fill="#9a1015"/><rect x="4" y="2" width="6" height="4" rx="1.2" fill="#e3242b"/><rect x="14" y="2" width="6" height="4" rx="1.2" fill="#e3242b"/><rect x="4" y="2" width="6" height="1.4" rx=".7" fill="#ff7a7e"/><rect x="14" y="2" width="6" height="1.4" rx=".7" fill="#ff7a7e"/>' + markBars("#fff", "#fff", "#ffe14a", "#00000033", 1.1, [6, 11, 16], 8, 10),
   clay: '<path d="M3 3.5c5-3 13-3 18 0 2.2 5 2.2 12 0 16.5-5 3-13 3-18 0-2.2-5-2.2-11.5 0-16.5z" fill="#e2725b"/><path d="M4 5c4-2 10-2 15-.5" stroke="#ffffff70" stroke-width="1.4" fill="none" stroke-linecap="round"/>' + markBars("#fff7ec", "#fff7ec", "#fff7ec", "#00000026", 1.1),
@@ -111,7 +115,7 @@ function paintBrandMark(theme) {
   document.querySelectorAll(".brand-mark").forEach((svg) => { svg.setAttribute("viewBox", vb); svg.innerHTML = inner; });
 }
 // Drifting particles: [count, shortest and longest loop in seconds]. Stars and marine snow start above the window.
-const THEME_FX = { arcade: [30, 4, 9], bubblegum: [16, 2.5, 5], abyss: [40, 22, 48], aero: [12, 26, 48], snowfall: [46, 11, 24], sakura: [16, 13, 24] };
+const THEME_FX = { arcade: [30, 4, 9], bubblegum: [16, 2.5, 5], abyss: [40, 22, 48], aero: [12, 26, 48], sakura: [16, 13, 24], totality: [26, 3, 7] };
 let fxFor = "";
 function fillThemeFx(theme) {
   if (theme === fxFor) return;
@@ -125,9 +129,8 @@ function fillThemeFx(theme) {
   for (let k = 0; k < n; k++) {
     const b = document.createElement("b");
     b.style.setProperty("--x", (Math.random() * 100).toFixed(1) + "%");
-    b.style.setProperty("--y", theme === "abyss" ? (-2 - Math.random() * 8).toFixed(1) + "%" : theme === "arcade" ? (-10 - Math.random() * 100).toFixed(1) + "%" : theme === "bubblegum" ? (8 + Math.random() * 84).toFixed(1) + "%" : theme === "aero" ? (102 + Math.random() * 10).toFixed(1) + "%" : theme === "snowfall" || theme === "sakura" ? (-4 - Math.random() * 8).toFixed(1) + "%" : "0");
+    b.style.setProperty("--y", theme === "abyss" ? (-2 - Math.random() * 8).toFixed(1) + "%" : theme === "arcade" ? (-10 - Math.random() * 100).toFixed(1) + "%" : theme === "bubblegum" ? (8 + Math.random() * 84).toFixed(1) + "%" : theme === "aero" ? (102 + Math.random() * 10).toFixed(1) + "%" : theme === "sakura" ? (-4 - Math.random() * 8).toFixed(1) + "%" : theme === "totality" ? (Math.random() * 60).toFixed(1) + "%" : "0");
     if (theme === "aero") b.style.setProperty("--s", (10 + Math.random() * 26).toFixed(0) + "px");
-    if (theme === "snowfall") b.style.setProperty("--s", (2 + Math.random() * 3.5).toFixed(1) + "px");
     if (theme === "sakura") b.style.setProperty("--s", (8 + Math.random() * 6).toFixed(1) + "px");
     b.style.setProperty("--d", (d0 + Math.random() * (d1 - d0)).toFixed(1) + "s");
     b.style.setProperty("--dl", (-Math.random() * d1).toFixed(1) + "s");
@@ -135,10 +138,15 @@ function fillThemeFx(theme) {
   }
 }
 function applyTheme() {
-  document.body.dataset.theme = RETIRED[autoTheme] || autoTheme || currentTheme();
+  const id = RETIRED[autoTheme] || autoTheme || currentTheme();
+  if (studioLook) SleekLooks.show(document.body, studioLook.id, studioLook);
+  else SleekLooks.show(document.body, id, customTheme(id));
   document.body.dataset.themeMotion = themeMotion();
   paintBrandMark(document.body.dataset.theme);
   fillThemeFx(document.body.dataset.theme);
+  coronaFollows = document.body.dataset.theme === "totality" && !matchMedia("(prefers-reduced-motion: reduce)").matches;
+  lastMeterView = ""; // draws every meter, and the corona, again on the next frame
+  if (coronaFollows) wakeMeters(); // there is no next frame while everything is quiet
   // Fonts and spacing change with the theme, so strips must be re-sized to their names.
   lastSizes = "";
   requestAnimationFrame(() => { sizeToNames(); fitStrips(); });
@@ -149,17 +157,25 @@ function renderThemes() {
   $("#themeMotion").value = themeMotion();
   renderThemePool();
   const grid = $("#themePicker");
-  if (!grid.childElementCount) {
-    for (const [id, name, about] of THEMES) {
+  const mine = customThemes(), sig = JSON.stringify(mine);
+  if (!grid.childElementCount || grid.dataset.mine !== sig) {
+    grid.dataset.mine = sig;
+    grid.textContent = "";
+    for (const [id, name, about] of allThemes()) {
       const b = document.createElement("button");
-      b.type = "button"; b.className = "theme-card"; b.dataset.theme = id; b.dataset.color = "amber";
+      const look = mine.find((l) => l.id === id);
+      b.type = "button"; b.className = "theme-card"; b.dataset.id = id; b.dataset.theme = look ? "custom" : id; b.dataset.color = "amber";
+      if (look) SleekLooks.dress(b, look);
       b.setAttribute("role", "radio");
       b.title = about;
       // A tiny desk in the theme's own colours: two modules with keys, meters and caps.
       const mod = (lit) => `<span class="tc-mod"><span class="tc-keys"><i class="${lit ? "on a" : ""}"></i><i class="${lit ? "" : "on b"}"></i></span>`
         + `<span class="tc-fader"><span class="tc-well"><b style="height:${lit ? 62 : 44}%"></b></span><span class="tc-slot"><span class="tc-cap" style="bottom:${lit ? 52 : 34}%"></span></span></span>`
         + `<span class="tc-mute${lit ? "" : " on"}"></span></span>`;
-      b.innerHTML = `<span class="tc-desk">${mod(true)}${mod(false)}</span><span class="tc-name">${name}</span><span class="tc-about">${about}</span>`;
+      b.innerHTML = `<span class="tc-desk">${mod(true)}${mod(false)}</span><span class="tc-name"></span><span class="tc-about"></span>`;
+      const title = b.querySelector(".tc-name");
+      title.textContent = name; title.toggleAttribute("data-no-i18n", !!look);
+      b.querySelector(".tc-about").textContent = about;
       b.addEventListener("click", () => {
         settings.theme = id;
         settings.oled = id === "oled"; // older versions read this
@@ -172,11 +188,12 @@ function renderThemes() {
   }
   const cur = currentTheme();
   const cards = [...grid.querySelectorAll(".theme-card")];
-  cards.forEach((b) => b.setAttribute("aria-checked", String(b.dataset.theme === cur)));
+  cards.forEach((b) => b.setAttribute("aria-checked", String(b.dataset.id === cur)));
   // Closed: show three (the one in use plus the first others); the button shows the rest.
   const keep = new Set([cur]);
-  for (const b of cards) if (keep.size < 3) keep.add(b.dataset.theme);
-  cards.forEach((b) => { b.hidden = !themesOpen && !keep.has(b.dataset.theme); });
+  for (const b of cards) if (keep.size < 3) keep.add(b.dataset.id);
+  cards.forEach((b) => { b.hidden = !themesOpen && !keep.has(b.dataset.id); });
+  $("#themeEdit").hidden = !mine.some((l) => l.id === cur);
   const more = $("#themeMore");
   more.setAttribute("aria-expanded", String(themesOpen));
   $("#themeMoreText").textContent = themesOpen ? "Show fewer themes" : `Show all ${cards.length} themes (${cards.length - 3} more)`;
@@ -185,7 +202,7 @@ function renderThemes() {
     more.addEventListener("click", () => { themesOpen = !themesOpen; renderThemes(); });
     // Any theme but the one in use (not limited to the ticked ones: this is for trying them).
     $("#themeSurprise").addEventListener("click", () => {
-      const now = currentTheme(), pool = THEMES.map((t) => t[0]).filter((id) => id !== now);
+      const now = currentTheme(), pool = allThemes().map((t) => t[0]).filter((id) => id !== now);
       settings.theme = pool[Math.floor(Math.random() * pool.length)];
       settings.oled = settings.theme === "oled"; // older versions read this
       applyTheme();
@@ -199,7 +216,7 @@ let themesOpen = false;
 /* ---------- once per start (mixer window only): retired themes and a random theme ---------- */
 // The ids a random start can pick: the ticked ones (two or more), otherwise every theme.
 const themePool = () => {
-  const all = THEMES.map((t) => t[0]);
+  const all = allThemes().map((t) => t[0]);
   if (settings.themeOnStart !== "picked") return all;
   const ticked = (settings.themePool || []).filter((id) => all.includes(id));
   return ticked.length >= 2 ? ticked : all;
@@ -225,13 +242,21 @@ function renderThemePool() {
   $("#themeOnStart").value = mode;
   $("#themePool").hidden = mode !== "picked";
   const list = $("#themePoolList");
-  if (!list.childElementCount) {
-    for (const [id, name] of THEMES) {
+  const sig = allThemes().map((t) => t[0] + t[1]).join("|");
+  if (list.dataset.sig !== sig) {
+    list.dataset.sig = sig;
+    list.textContent = "";
+    for (const [id, name] of allThemes()) {
       const l = document.createElement("label");
       l.className = "check";
-      l.innerHTML = `<input type="checkbox" value="${id}"><span>${name}</span>`;
+      l.innerHTML = `<input type="checkbox" value="${id}"><span></span>`;
+      l.lastChild.textContent = name;
+      l.lastChild.toggleAttribute("data-no-i18n", SleekLooks.okId(id));
       list.appendChild(l);
     }
+  }
+  if (!list.dataset.bound) {
+    list.dataset.bound = "1";
     list.addEventListener("change", () => {
       settings.themePool = [...list.querySelectorAll("input:checked")].map((i) => i.value);
       saveSettings();
@@ -239,7 +264,7 @@ function renderThemePool() {
     $("#themeOnStart").addEventListener("change", (e) => {
       settings.themeOnStart = e.target.value;
       // First time: start with every theme ticked, so unticking is all there is to do.
-      if (e.target.value === "picked" && !(settings.themePool || []).length) settings.themePool = THEMES.map((t) => t[0]);
+      if (e.target.value === "picked" && !(settings.themePool || []).length) settings.themePool = allThemes().map((t) => t[0]);
       renderThemePool();
       saveSettings();
     });
@@ -382,6 +407,7 @@ async function init() {
     // A shortcut or Stream Deck key turned ducking on or off, changed its amount or picked a theme.
     engine.onSettingsChanged((s) => {
       if (s && s.ducking) settings.ducking = s.ducking;
+      if (s && s.liveMix) { settings.liveMix = s.liveMix; syncLiveMix(); }
       if (s && s.theme && s.theme !== settings.theme) { settings.theme = s.theme; applyTheme(); if (settingsDlg.open) renderThemes(); }
       if (s && "panelDocked" in s) { settings.panelDocked = s.panelDocked; if (settingsDlg.open) syncChecks(); }
       if (settingsDlg.open) syncFadeDuck();
@@ -392,6 +418,8 @@ async function init() {
     engine.onSoundFx((fx) => { if (fx) { settings.soundFx = fx; paintAllFxTags(); refreshSoundFxFields(); } }).catch(() => {});
     // A shortcut, MIDI, Stream Deck key, the phone or a scene switched auto upmix or moved it.
     engine.onAutoUpmix((au) => { if (au) { settings.autoUpmix = au; paintBusModes(); repaintAutoUpmix?.(); } }).catch(() => {});
+    syncLiveMix();
+    engine.showStatus().then(onShow).catch(() => {});
     engine.onMixerView(onMixerView).catch(() => {});
     engine.onFileDrop(onFilesDropped).catch(() => {});
     engine.onMidiLearned(onMidiLearned).catch(() => {});

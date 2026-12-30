@@ -31,15 +31,31 @@
   .brb { width:100%; font-size:18px; font-weight:600; }
   .grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(120px,1fr)); gap:8px; }
   .grid button { overflow-wrap:anywhere; }
+  .grid .dressed:not([aria-pressed="true"]) { box-shadow:inset 0 -4px 0 var(--acc, transparent); }
+  .cue { display:flex; align-items:baseline; justify-content:space-between; gap:12px; margin:0 0 8px; } .cue b { font-size:22px; overflow-wrap:anywhere; } .cue span { font-variant-numeric:tabular-nums; color:var(--ink2); }
+  .cuenext { width:100%; min-height:64px; margin-bottom:8px; font-size:18px; font-weight:600; background:var(--amber); color:var(--on); border-color:var(--amber); }
+  .face { display:block; font-size:28px; line-height:1.25; }
+  .face.pic { width:52px; height:52px; margin:0 auto 6px; border-radius:10px; background:var(--line) center / cover; }
   .row { display:grid; grid-template-columns:1fr auto; gap:6px 12px; align-items:center; }
   .row > * { min-width:0; }
   .row .name { font-weight:600; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
   .row .db { color:var(--ink2); font-variant-numeric:tabular-nums; margin-left:8px; font-weight:400; }
-  .row input[type=range] { width:100%; height:36px; accent-color:var(--amber); }
   .row .wide { grid-column:1 / 3; }
   .row.muted .name { color:var(--ink2); text-decoration:line-through; }
   .meter { grid-column:1 / 3; height:6px; border-radius:3px; background:var(--line); overflow:hidden; }
-  .meter i { display:block; height:100%; width:100%; background:linear-gradient(90deg,var(--green) 70%,var(--amber) 88%,var(--red)); clip-path:inset(0 100% 0 0); transition:clip-path .12s linear; }
+  .meter i { display:block; height:100%; width:100%; background:linear-gradient(90deg,var(--green) 70%,var(--amber) 88%,var(--red)); clip-path:inset(0 calc(100% - var(--l, 0%)) 0 0); transition:clip-path .12s linear; }
+  /* A fader that only moves when it's dragged: a stray tap can't make anything jump. */
+  .fader { position:relative; height:44px; touch-action:pan-y; cursor:ew-resize; border-radius:12px; user-select:none; -webkit-user-select:none; --cap:30px; }
+  .fader::before { content:""; position:absolute; left:0; right:0; top:50%; height:8px; margin-top:-4px; border-radius:4px; background:linear-gradient(90deg, var(--acc, var(--amber)) calc(var(--cap) / 2 + (100% - var(--cap)) * var(--p, 0)), var(--line) 0); }
+  .fader::after { content:""; position:absolute; top:12px; bottom:12px; width:2px; margin-left:-1px; left:calc(var(--cap) / 2 + (100% - var(--cap)) * var(--zero, 2)); background:var(--ink2); opacity:.6; }
+  .fader b { position:absolute; z-index:1; top:7px; bottom:7px; width:var(--cap); left:calc((100% - var(--cap)) * var(--p, 0)); border-radius:var(--r-cap, 10px); background:#fff; box-shadow:0 2px 6px #0007, inset 0 0 0 1px #0002; }
+  .fader b::after { content:""; position:absolute; left:50%; top:8px; bottom:8px; width:3px; margin-left:-1.5px; border-radius:2px; background:var(--acc, var(--amber)); }
+  .fader:focus-visible { outline:2px solid var(--amber); outline-offset:2px; }
+  .muted .fader { filter:saturate(.2); opacity:.7; }
+  .mixes { display:flex; gap:6px; overflow-x:auto; margin:0 -16px 4px; padding:2px 16px 8px; scrollbar-width:none; }
+  .mixes button { flex:none; min-height:44px; padding:8px 14px; font-size:14px; max-width:180px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .look { margin-left:auto; min-height:40px; min-width:44px; padding:6px 10px; font-size:13px; font-weight:400; }
+  h1 .livedot:not([hidden]) + .look { margin-left:0; }
   .chips { grid-column:1 / 3; display:flex; flex-wrap:wrap; gap:6px; }
   .chips button { min-height:40px; min-width:44px; padding:6px 10px; font-size:14px; border-radius:10px; }
   .item { display:grid; grid-template-columns:auto 1fr; gap:2px 10px; padding:8px 0; border-top:1px solid var(--line); }
@@ -54,10 +70,38 @@
   nav button[aria-selected="true"] { background:var(--amber); color:var(--on); font-weight:600; }
   .msg { text-align:center; color:var(--ink2); padding:40px 8px; }
   .off { opacity:.5; pointer-events:none; }
+  /* A phone on its side: a real mixing desk, with the tabs down the left. */
+  @media (orientation: landscape) and (max-height: 560px) {
+    body { padding:6px 10px 6px calc(84px + env(safe-area-inset-left)); }
+    h1 { font-size:15px; margin:0 0 4px; min-height:40px; }
+    nav { right:auto; top:0; width:calc(76px + env(safe-area-inset-left)); flex-direction:column; justify-content:center; padding:6px 6px 6px calc(6px + env(safe-area-inset-left)); border-top:0; border-right:1px solid var(--line); }
+    nav button { flex:none; min-height:46px; }
+    .brb { position:absolute; top:6px; right:10px; width:150px; min-height:40px; padding:6px; font-size:14px; }
+    body:has(.has-brb) .look { margin-right:158px; }
+    #tab-mix.desk { height:calc(100dvh - 58px); display:flex; flex-direction:column; }
+    #tab-mix.desk[hidden] { display:none; }
+    .desk .mixes { margin:0; padding:0 0 6px; }
+    .desk .mixes button { min-height:36px; padding:4px 12px; }
+    .desk .board { flex:1; min-height:0; display:flex; gap:6px; overflow-x:auto; }
+    .desk .board h2 { writing-mode:vertical-rl; transform:rotate(180deg); margin:0; text-align:center; font-size:11px; }
+    .desk .row { flex:none; width:84px; margin:0; padding:7px; display:grid; grid-template-columns:8px 1fr; grid-template-rows:auto 1fr auto; gap:6px; align-items:stretch; }
+    .desk .row .name.wide { grid-column:1 / 3; text-align:center; font-size:13px; line-height:16px; }
+    .desk .row .name span { display:block; overflow:hidden; text-overflow:ellipsis; }
+    .desk .row .db { margin:0; font-size:12px; }
+    .desk .row .meter { grid-column:1; grid-row:2; height:auto; width:8px; border-radius:4px; position:relative; }
+    .desk .row .meter i { position:absolute; inset:0; background:linear-gradient(0deg,var(--green) 70%,var(--amber) 88%,var(--red)); clip-path:inset(calc(100% - var(--l, 0%)) 0 0 0); }
+    .desk .row > button { grid-column:1 / 3; grid-row:3; min-height:40px; padding:4px; font-size:13px; }
+    .desk .row .chips, .desk .row select { display:none; }
+    .desk .fader { grid-column:2; grid-row:2; height:auto; min-height:70px; --cap:26px; touch-action:pan-x; cursor:ns-resize; }
+    .desk .fader::before { left:50%; right:auto; top:0; bottom:0; width:8px; height:auto; margin:0 0 0 -4px; background:linear-gradient(0deg, var(--acc, var(--amber)) calc(var(--cap) / 2 + (100% - var(--cap)) * var(--p, 0)), var(--line) 0); }
+    .desk .fader::after { left:6px; right:6px; width:auto; height:2px; margin:0 0 -1px; top:auto; bottom:calc(var(--cap) / 2 + (100% - var(--cap)) * var(--zero, 2)); }
+    .desk .fader b { left:5px; right:5px; width:auto; top:auto; bottom:calc((100% - var(--cap)) * var(--p, 0)); height:var(--cap); }
+    .desk .fader b::after { left:8px; right:8px; top:50%; bottom:auto; width:auto; height:3px; margin:-1.5px 0 0; }
+  }
 </style>
 </head>
 <body>
-<h1>Sleekmeeter <small id="status" role="status">connecting…</small><span class="livedot" id="livedot" hidden>LIVE</span></h1>
+<h1>Sleekmeeter <small id="status" role="status">connecting…</small><span class="livedot" id="livedot" hidden>LIVE</span><button type="button" class="look" id="look"></button></h1>
 <div id="app" hidden>
   <button class="brb stop" id="brb" type="button" aria-pressed="false">Be right back</button>
   <section id="tab-mix" role="tabpanel" aria-label="Mixer"></section>
@@ -75,6 +119,7 @@
 </div>
 <p class="msg" id="msg" hidden></p>
 <script src="/i18n.js"></script>
+<script src="/theme-maker.js"></script>
 <script>
 (() => {
   "use strict";
@@ -143,6 +188,93 @@
     b.dataset.sure = setTimeout(() => { delete b.dataset.sure; b.classList.remove("ask"); b.textContent = b.dataset.was; }, 3000);
   };
 
+  /* ---------- colours: the mixer's theme, or this phone's own light or dark ---------- */
+  let ownColours = false, dressed = null;
+  try { ownColours = localStorage.getItem("look") === "phone"; } catch (e) {}
+  const EXTRA = { lemon: "#ffe46c", lime: "#b8e866", mint: "#9af3cd", teal: "#28c1b2", indigo: "#8e94ff", magenta: "#ed71f7", ruby: "#fa616c", copper: "#cb996f" };
+  const VARS = { "--bg": "--bg", "--card": "--mod-a", "--ink": "--ink", "--ink2": "--ink-2", "--amber": "--amber", "--on": "--on-ink", "--red": "--red", "--line": "--track", "--green": "--led-g" };
+  function dress(s) {
+    const L = window.SleekLooks, want = ownColours || !L ? "" : JSON.stringify([s.theme, s.look]);
+    if (want === dressed) return;
+    dressed = want;
+    const root = document.documentElement.style;
+    [...Object.keys(VARS), "color-scheme", "--r-cap", ...Object.keys(L ? L.tokens(L.DEFAULT) : {}).filter((k) => k.startsWith("--c-"))].forEach((k) => root.removeProperty(k));
+    let bar = "";
+    if (want) {
+      const look = L.clean(s.look) || L.bundled(s.theme), t = L.tokens(look);
+      for (const [k, from] of Object.entries(VARS)) root.setProperty(k, t[from].startsWith("var(") ? t["--amber"] : t[from]);
+      root.setProperty("color-scheme", t["color-scheme"]);
+      root.setProperty("--r-cap", ["round", "jelly", "pill"].includes(look.cap) ? "15px" : "7px");
+      for (const k in t) if (k.startsWith("--c-")) root.setProperty(k, t[k]);
+      bar = t["--bg"];
+    }
+    document.querySelector('meta[name="theme-color"]').content = bar || getComputedStyle(document.body).backgroundColor;
+    $("look").textContent = ownColours ? "Phone colours" : "Mixer colours";
+  }
+  $("look").addEventListener("click", () => {
+    ownColours = !ownColours;
+    try { localStorage.setItem("look", ownColours ? "phone" : "mixer"); } catch (e) {}
+    if (last) dress(last);
+  });
+  const colourOf = (c) => EXTRA[c.color] || (c.color ? `var(--c-${c.color}, var(--amber))` : "var(--amber)");
+
+  /* ---------- a fader ---------- */
+  const upright = matchMedia("(orientation: landscape) and (max-height: 560px)");
+  // Dragging moves it by as much as the finger moves; two quick taps put it on `zero`.
+  function fader({ label, min, max, step, zero, text, onInput, held }) {
+    const f = { value: min }, knob = el("b"), n = el("div", { className: "fader", tabIndex: 0 }, knob);
+    n.setAttribute("role", "slider"); n.setAttribute("aria-label", label); n.setAttribute("aria-valuemin", min); n.setAttribute("aria-valuemax", max);
+    if (zero !== undefined && zero < max) n.style.setProperty("--zero", (zero - min) / (max - min));
+    f.el = n;
+    f.set = (v) => {
+      f.value = v;
+      n.style.setProperty("--p", Math.max(0, Math.min(1, (v - min) / (max - min))));
+      n.setAttribute("aria-valuenow", v); n.setAttribute("aria-valuetext", text(v));
+    };
+    const to = (v) => {
+      v = Math.max(min, Math.min(max, Math.round(v / step) * step));
+      if (v === f.value) return;
+      if (zero !== undefined && (f.value < zero) !== (v < zero) && navigator.vibrate) navigator.vibrate(8);
+      f.set(v); onInput(v);
+    };
+    let from = null, tapped = 0;
+    n.addEventListener("pointerdown", (e) => {
+      if (e.button) return;
+      const up = upright.matches && !!n.closest(".desk"), r = n.getBoundingClientRect();
+      from = { id: e.pointerId, up, at: up ? e.clientY : e.clientX, value: f.value, span: Math.max(40, (up ? r.height : r.width) - 30), moved: false };
+      n.setPointerCapture(e.pointerId);
+      held();
+    });
+    n.addEventListener("pointermove", (e) => {
+      if (!from || e.pointerId !== from.id) return;
+      const by = from.up ? from.at - e.clientY : e.clientX - from.at;
+      if (!from.moved && Math.abs(by) < 5) return;
+      from.moved = true; held();
+      to(from.value + by / from.span * (max - min));
+    });
+    const end = (e) => {
+      if (!from || e.pointerId !== from.id) return;
+      if (!from.moved && e.type === "pointerup" && zero !== undefined) {
+        if (Date.now() - tapped < 350) { tapped = 0; to(zero); } else tapped = Date.now();
+      }
+      from = null;
+    };
+    n.addEventListener("pointerup", end); n.addEventListener("pointercancel", end);
+    n.addEventListener("keydown", (e) => {
+      const by = { ArrowUp: step * 2, ArrowRight: step * 2, ArrowDown: -step * 2, ArrowLeft: -step * 2, PageUp: step * 10, PageDown: -step * 10 }[e.key];
+      if (!by && e.key !== "Home" && e.key !== "End") return;
+      e.preventDefault(); held();
+      to(by ? f.value + by : e.key === "Home" ? min : max);
+    });
+    f.set(min);
+    return f;
+  }
+  // At most one request every 70 ms while a fader moves, and always the last value.
+  const gently = (send) => {
+    let waiting = null, latest;
+    return (v) => { latest = v; if (waiting) return; waiting = setTimeout(() => { waiting = null; send(latest).catch((e) => flash(e.message)); }, 70); };
+  };
+
   /* ---------- tabs ---------- */
   let tab = "mix";
   try { tab = localStorage.getItem("tab") || "mix"; } catch (e) {}
@@ -180,23 +312,28 @@
   }
   // "A1", "B2"… for each output an input can feed.
   const routesOf = (c) => [...(c.a || []).map((on, i) => ["A" + (i + 1), on]), ...(c.b || []).map((on, i) => ["B" + (i + 1), on])];
+  // Potato: which output's own mix the faders set. -1 is the main one.
+  let mixFor = -1;
+  try { mixFor = parseInt(localStorage.getItem("mixFor") || "-1", 10); } catch (e) {}
+  const OUTS = ["A1", "A2", "A3", "A4", "A5", "B1", "B2", "B3"];
+  const hasMixes = (s) => !s.guest && s.buses.length === 8 && s.strips.some((c) => Array.isArray(c.layers) && c.layers.length === 8);
+  const inMix = (c) => mixFor >= 0 && c.key.startsWith("Strip[");
+  const routed = (c, j) => !!(j < 5 ? (c.a || [])[j] : (c.b || [])[j - 5]);
+  const dB = (v) => (+v).toFixed(1) + " dB";
   function channel(c, modes) {
     const r = { hold: 0, muted: false, routes: new Map() };
     r.name = el("span"); r.db = el("span", { className: "db" });
     r.bar = el("i");
-    r.slider = el("input", { type: "range", min: -60, max: 12, step: 0.5 });
-    r.slider.setAttribute("aria-label", `Level, ${c.name}`);
-    r.mute = btn("Mute", () => { r.hold = Date.now() + 1200; r.muted = !r.muted; press(r.mute, r.muted); r.el.classList.toggle("muted", r.muted); act("mute", c.key); });
-    r.mute.setAttribute("aria-label", `Mute ${c.name}`);
-    let pending = null;
-    r.slider.addEventListener("input", () => {
-      r.hold = Date.now() + 1200;
-      r.db.textContent = (+r.slider.value).toFixed(1) + " dB";
-      if (pending) return;
-      pending = setTimeout(() => { pending = null; api("/api/gain", { key: c.key, db: +r.slider.value }).catch((e) => flash(e.message)); }, 70);
-    });
-    r.slider.addEventListener("dblclick", () => { r.slider.value = 0; r.slider.dispatchEvent(new Event("input")); });
-    r.el = el("div", { className: "card row" }, el("div", { className: "name wide" }, r.name, r.db), el("div", { className: "meter" }, r.bar), r.slider, r.mute);
+    const own = inMix(c), out = mixFor;
+    const send = gently((db) => (own ? api("/api/layer", { key: c.key, bus: out, db }) : api("/api/gain", { key: c.key, db })));
+    r.slider = fader({ label: `Level, ${c.name}`, min: -60, max: 12, step: 0.5, zero: 0, text: dB, held: () => { r.hold = Date.now() + 1200; }, onInput: (v) => { r.db.textContent = dB(v); send(v); } });
+    r.mute = own
+      ? btn("In mix", () => { r.hold = Date.now() + 1200; r.muted = !r.muted; press(r.mute, !r.muted); r.el.classList.toggle("muted", r.muted); act("route", `${c.key}.${OUTS[out]}`); })
+      : btn("Mute", () => { r.hold = Date.now() + 1200; r.muted = !r.muted; press(r.mute, r.muted); r.el.classList.toggle("muted", r.muted); act("mute", c.key); }, { className: "stop" });
+    r.mute.setAttribute("aria-label", own ? `${c.name} in this mix` : `Mute ${c.name}`);
+    r.el = el("div", { className: "card row" }, el("div", { className: "name wide" }, r.name, r.db), el("div", { className: "meter" }, r.bar), r.slider.el, r.mute);
+    r.el.style.setProperty("--acc", colourOf(c));
+    if (own) { rows.set(c.key, r); return r.el; }
     if (c.key.startsWith("Strip[")) {
       const chips = el("div", { className: "chips" });
       chips.setAttribute("role", "group"); chips.setAttribute("aria-label", `Where ${c.name} goes`);
@@ -220,10 +357,23 @@
   let builtMix = "";
   function buildMix(s) {
     const modes = !!(s.autoUpmix && s.autoUpmix.available);
-    const sig = JSON.stringify([s.strips.map((c) => [c.key, routesOf(c).length]), s.buses.map((c) => c.key), modes]);
+    if (!hasMixes(s) || !(mixFor < 8)) mixFor = -1;
+    const sig = JSON.stringify([s.strips.map((c) => [c.key, routesOf(c).length, c.color]), s.buses.map((c) => [c.key, c.color]), modes, hasMixes(s) && s.buses.map((c) => c.name), mixFor]);
     if (sig === builtMix) return;
     builtMix = sig; rows.clear();
-    $("tab-mix").replaceChildren(el("h2", { textContent: "Inputs" }), ...s.strips.map((c) => channel(c, modes)), el("h2", { textContent: "Outputs" }), ...s.buses.map((c) => channel(c, modes)));
+    const host = $("tab-mix"), was = host.querySelector(".mixes")?.scrollLeft || 0;
+    host.classList.add("desk");
+    const board = el("div", { className: "board" }, el("h2", { textContent: "Inputs" }), ...s.strips.map((c) => channel(c, modes)));
+    const outs = mixFor < 0 ? s.buses : [s.buses[mixFor]];
+    board.append(el("h2", { textContent: mixFor < 0 ? "Outputs" : "Output" }), ...outs.map((c) => channel(c, modes)));
+    host.replaceChildren(board);
+    if (!hasMixes(s)) return;
+    // The main mix, or how loud each input is in one output only.
+    const pickMix = (j) => { mixFor = j; try { localStorage.setItem("mixFor", j); } catch (e) {} buildMix(last); paintMix(last); };
+    const mixes = el("div", { className: "mixes" }, ...[-1, ...OUTS.keys()].map((j) => { const b = btn(j < 0 ? "Main mix" : s.buses[j].name, () => pickMix(j)); if (j >= 0) b.title = OUTS[j]; press(b, j === mixFor); return b; }));
+    mixes.setAttribute("role", "group"); mixes.setAttribute("aria-label", "Whose mix the faders set");
+    host.prepend(mixes);
+    mixes.scrollLeft = was;
   }
   function paintMix(s) {
     for (const c of [...s.strips, ...s.buses]) {
@@ -236,7 +386,13 @@
         r.mode.options[0].text = autoOn(s, c.key) && now ? "Auto upmix · " + now[1] : "Auto upmix";
         r.mode.value = autoOn(s, c.key) ? "@auto" : (now ? now[0] : "normal");
       }
-      r.slider.value = c.gain; r.db.textContent = (+c.gain).toFixed(1) + " dB";
+      if (inMix(c)) {
+        const v = +(c.layers || [])[mixFor] || 0;
+        r.slider.set(v); r.db.textContent = dB(v);
+        r.muted = !routed(c, mixFor); press(r.mute, !r.muted); r.el.classList.toggle("muted", r.muted || c.mute);
+        continue;
+      }
+      r.slider.set(c.gain); r.db.textContent = dB(c.gain);
       r.muted = c.mute; press(r.mute, c.mute); r.el.classList.toggle("muted", c.mute);
       if (r.solo) press(r.solo, c.solo);
       for (const [bus, on] of routesOf(c)) if (r.routes.has(bus)) press(r.routes.get(bus), on);
@@ -244,18 +400,48 @@
   }
   function paintLevels(l) {
     if (!l) return;
-    const set = (k, pair) => { const r = rows.get(k); if (r && pair) r.bar.style.clipPath = `inset(0 ${100 - Math.max(0, Math.min(100, (Math.max(pair[0], pair[1]) + 60) / 72 * 100))}% 0 0)`; };
+    const set = (k, pair) => { const r = rows.get(k); if (r && pair) r.bar.style.setProperty("--l", Math.max(0, Math.min(100, (Math.max(pair[0], pair[1]) + 60) / 72 * 100)).toFixed(1) + "%"); };
     (l.inputs || []).forEach((p, i) => set(`Strip[${i}]`, p));
     (l.outputs || []).forEach((p, i) => set(`Bus[${i}]`, p));
   }
 
   /* ---------- scenes, sounds, macros, output profiles ---------- */
+  // A sound button's colour, and its emoji or picture over the name.
+  const pics = new Map();
+  function dressSound(b, look) {
+    if (!look) return;
+    b.classList.add("dressed");
+    if (look.color) b.style.setProperty("--acc", colourOf(look));
+    if (!look.pic && !look.emoji) return;
+    const face = el("span", { className: look.pic ? "face pic" : "face", textContent: look.pic ? "" : look.emoji });
+    face.setAttribute("aria-hidden", "true");
+    b.prepend(face);
+    if (!look.pic) return;
+    if (!pics.has(look.pic)) pics.set(look.pic, fetch("/api/soundpic/" + look.pic, { headers: { "X-Key": key } }).then((r) => (r.ok ? r.blob() : Promise.reject())).then((x) => URL.createObjectURL(x)).catch(() => { pics.delete(look.pic); return ""; }));
+    pics.get(look.pic).then((url) => { if (url) face.style.backgroundImage = `url("${url}")`; else face.remove(); });
+  }
+  let showNow = null;
+  const clock = (n) => `${Math.floor(n / 60)}:${String(Math.floor(n % 60)).padStart(2, "0")}`;
+  function paintShow(s) {
+    if (!showNow || !s.show) return;
+    const { cues, at, secs } = s.show, on = Number.isInteger(at), cue = on ? cues[at] : null, next = cues[on ? at + 1 : 0], left = cue && cue.mins ? cue.mins * 60 - secs : null;
+    const time = !cue ? "" : left === null ? clock(secs) : left >= 0 ? `${clock(left)} left` : `${clock(-left)} over`;
+    showNow.text.replaceChildren(...(cue ? [el("b", { textContent: cue.name }), el("span", { textContent: time })] : [el("span", { textContent: "Not started" })]));
+    if (cue) showNow.text.firstChild.setAttribute("data-no-i18n", "");
+    showNow.next.textContent = !on ? `Start: ${next.name}` : next ? `Next: ${next.name}` : "End the show";
+    showNow.back.disabled = !on || at === 0; showNow.end.disabled = !on;
+  }
   let builtPlay = "", marks = [], song = null, sleep = null;
   function buildPlay(s) {
-    const sig = JSON.stringify([s.scenes, s.sounds, s.outputs, s.macros, !!s.media, !!s.sleep]);
+    const show = s.show && s.show.cues && s.show.cues.length ? s.show : null;
+    const sig = JSON.stringify([show && show.cues.map((c) => c.name), s.scenes, s.sounds, s.soundLooks, s.outputs, s.macros, !!s.media, !!s.sleep]);
     if (sig === builtPlay) return;
-    builtPlay = sig; marks = []; song = sleep = null;
+    builtPlay = sig; marks = []; song = sleep = showNow = null;
     const host = $("tab-play"); host.textContent = "";
+    if (show) {
+      showNow = { text: el("p", { className: "cue" }), next: btn("", () => act("cue", "next"), { className: "cuenext" }), back: btn("Back", () => act("cue", "prev")), end: btn("End", () => act("cue", "stop")) };
+      host.append(el("h2", { textContent: "Show" }), showNow.text, showNow.next, grid(showNow.back, showNow.end));
+    }
     if (s.media) {
       song = el("p", { className: "hint" });
       host.append(el("h2", { textContent: "Now playing" }), song, grid(btn("Play or pause", () => act("mediatoggle")), btn("Previous track", () => act("mediaprev")), btn("Next track", () => act("medianext"))));
@@ -268,6 +454,8 @@
     list("Macros", s.macros, (n) => act("macro", n), (st, n) => (st.macrosRunning || []).includes(n));
     // A sound that's playing stops when it's tapped again.
     list("Sounds", s.sounds, (n) => act((last.soundsPlaying || []).includes(n) ? "soundstopone" : "sound", n), (st, n) => (st.soundsPlaying || []).includes(n), btn("Stop all", () => act("soundstop"), { className: "stop" }));
+    const looks = s.soundLooks || {};
+    if ((s.sounds || []).length) [...host.lastChild.children].slice(0, s.sounds.length).forEach((b, i) => dressSound(b, looks[s.sounds[i]]));
     list("Output profiles", s.outputs, (n) => act("output", n), (st, n) => st.outputNow === n);
     if (s.sleep) {
       sleep = btn("Sleep timer", () => act("sleeptimer"));
@@ -278,6 +466,7 @@
   }
 
   function paintPlay(s) {
+    paintShow(s);
     if (song) {
       const now = s.media && s.media.song;
       song.textContent = !now ? "Nothing is playing" : now.artist ? `${now.title} · ${now.artist}` : now.title;
@@ -322,24 +511,19 @@
     }
     for (const a of list) {
       const r = appRows.get(a.exe); if (!r) continue;
-      r.slider.value = a.volume; r.db.textContent = Math.round(a.volume) + "%";
+      r.slider.set(a.volume); r.db.textContent = Math.round(a.volume) + "%";
       r.muted = a.mute; press(r.mute, a.mute); r.el.classList.toggle("muted", a.mute);
     }
   }
   function appRow(a) {
     const r = { muted: a.mute };
     r.db = el("span", { className: "db" });
-    r.slider = el("input", { type: "range", min: 0, max: 100, step: 1 });
-    r.slider.setAttribute("aria-label", `Volume, ${a.name || a.exe}`);
-    let pending = null;
-    r.slider.addEventListener("input", () => {
-      appHold = Date.now() + 1500; r.db.textContent = r.slider.value + "%";
-      if (!pending) pending = setTimeout(() => { pending = null; api("/api/appvolume", { exe: a.exe, volume: +r.slider.value }).catch((e) => flash(e.message)); }, 70);
-    });
+    const send = gently((volume) => api("/api/appvolume", { exe: a.exe, volume }));
+    r.slider = fader({ label: `Volume, ${a.name || a.exe}`, min: 0, max: 100, step: 1, zero: 100, text: (v) => Math.round(v) + "%", held: () => { appHold = Date.now() + 1500; }, onInput: (v) => { r.db.textContent = v + "%"; send(v); } });
     r.mute = btn("Mute", () => { appHold = Date.now() + 1500; r.muted = !r.muted; press(r.mute, r.muted); r.el.classList.toggle("muted", r.muted); api("/api/appvolume", { exe: a.exe, mute: r.muted }).catch((e) => flash(e.message)); });
     r.mute.setAttribute("aria-label", `Mute ${a.name || a.exe}`);
-    r.el = el("div", { className: "card row" }, el("div", { className: "name wide" }, el("span", { textContent: a.name || a.exe }), r.db), r.slider, r.mute);
-    appRows.set(a.exe, r);
+    r.el = el("div", { className: "card row" }, el("div", { className: "name wide" }, el("span", { textContent: a.name || a.exe }), r.db), r.slider.el, r.mute);
+    r.el.classList.add("app-row"); appRows.set(a.exe, r);
     return r.el;
   }
 
@@ -421,6 +605,7 @@
     press($("brb"), s.brb);
     $("brb").textContent = s.brb ? "Back live" : "Be right back";
     $("brb").hidden = !s.brbSet && !s.brb;
+    $("app").classList.toggle("has-brb", !$("brb").hidden);
     paintMix(s); paintPlay(s); paintEq(s); paintLive(s);
     marks.forEach(([b, isOn]) => press(b, isOn(s)));
     ["mix", "play", "eq"].forEach((t) => $("tab-" + t).classList.toggle("off", !s.connected));
@@ -431,7 +616,7 @@
   let failures = 0, started = false;
   async function refresh() {
     try {
-      const s = await api("/api/state"); last = s; failures = 0; show(""); speak(s.language || ""); keepNames(s);
+      const s = await api("/api/state"); last = s; failures = 0; show(""); speak(s.language || ""); keepNames(s); dress(s);
       if (s.guest) { paintGuest(s); return; }
       if (guest) { location.reload(); return; }
       buildMix(s); buildPlay(s); buildEq(s); paint(s);

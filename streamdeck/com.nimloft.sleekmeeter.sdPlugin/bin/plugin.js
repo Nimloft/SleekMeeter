@@ -141,6 +141,7 @@ const renderDial = (c) => {
   if (c.action === 'appvolume') return studio.renderAppDial(c, { status: appsStatus, app: appOf(dialExe(c)), front: appFront });
   if (c.action === 'mixdial') return renderMixDial(c);
   if (c.action === 'balancedial') return studio.renderBalanceDial(c, drawingState());
+  if (c.action === 'morphdial') return studio.renderMorphDial(c, { ...drawingState(), morph: morphOf() });
   if (c.action === 'outbalancedial') return studio.renderOutBalanceDial(c, { ...drawingState(), outBalance: outBalanceOf() });
   if (c.action === 'duckdial') return studio.renderDuckDial(c, drawingState());
   return studio.renderDial(c, drawingState());
@@ -576,6 +577,46 @@ function centreOutBalance(context) {
   act(context, 'outbalcentre');
 }
 
+/* ------------------------------------------------------------------ Scene morph */
+// Between two scenes: 0 is the first, 100 the second. Turns add up while one is being sent.
+let morphLocal = null, morphPending = 0, morphSending = false;
+const morphReady = () => !!(st && st.connected && st.morph && st.morph.a && st.morph.b);
+function morphOf() {
+  if (morphLocal && Date.now() < morphLocal.until) return morphLocal.v;
+  const p = st && st.morph && st.morph.position;
+  return Number.isFinite(p) ? p : 0;
+}
+async function sendMorph(context) {
+  if (morphSending || !morphPending) return;
+  morphSending = true;
+  const amount = morphPending;
+  morphPending = 0;
+  try {
+    await api('POST', '/api/morph', { amount });
+  } catch (e) {
+    morphLocal = null;
+    morphPending = 0;
+    showAlert(context);
+    if (e.status === 401) status = 'key';
+  }
+  morphSending = false;
+  if (morphPending) sendMorph(context); else setTimeout(poll, 120);
+}
+function moveMorph(context, delta) {
+  if (!morphReady()) { showAlert(context); return; }
+  const now = morphOf(), next = clamp(Math.round(now + delta), 0, 100);
+  if (next === now) return;
+  morphLocal = { v: next, until: Date.now() + 1500 };
+  morphPending += next - now;
+  renderAll();
+  sendMorph(context);
+}
+function glideMorph(context) {
+  if (!morphReady()) { showAlert(context); return; }
+  morphLocal = null;
+  act(context, 'morph', 'other');
+}
+
 /* ------------------------------------------------------------------ media and app dials */
 function mediaCommand(context, what, source) {
   if (!media.command(what, source)) showAlert(context);
@@ -697,6 +738,8 @@ function onKeyDown(context, c) {
     case 'solo': return s.channel ? act(context, 'solo', s.channel) : showAlert(context);
     case 'obs': return pressObs(context, s);
     case 'brb': return act(context, 'brb');
+    // The show runner: the next cue, the one before, or the end.
+    case 'showcue': return st && st.show && st.show.cues.length ? act(context, 'cue', s.what || 'next') : showAlert(context);
     case 'micfx': return act(context, 'micfx', s.channel || '');
     case 'micengine': return act(context, 'micengine', s.channel || '');
     case 'volumelimit': return act(context, 'volumelimit', s.channel || 'Bus[0]');
@@ -771,7 +814,8 @@ function listsFor(context) {
     obsScenes: st && st.obs && Array.isArray(st.obs.scenes) ? st.obs.scenes : [],
     apps: apps.map((a) => ({ exe: a.exe, name: a.name })),
     appsStatus,
-    themes: studio.THEMES.map(([id, name]) => [id, name]),
+    themes: studio.allThemes(st).map(([id, name]) => [id, name]),
+    retiredThemes: studio.RETIRED_THEMES,
     busModes: studio.BUS_MODES,
     sound: st && st.sound ? st.sound : null,
   };
@@ -850,6 +894,7 @@ function onMessage(raw) {
       else if (c && c.action === 'appvolume') rotateApp(ctx, c, (m.payload && m.payload.ticks) || 0);
       else if (c && c.action === 'mixdial') rotateLayer(ctx, c, (m.payload && m.payload.ticks) || 0);
       else if (c && c.action === 'balancedial') moveBalance(ctx, ((m.payload && m.payload.ticks) || 0) * (Number((c.settings || {}).step) || 5));
+      else if (c && c.action === 'morphdial') moveMorph(ctx, ((m.payload && m.payload.ticks) || 0) * (Number((c.settings || {}).step) || 5));
       else if (c && c.action === 'outbalancedial') moveOutBalance(ctx, ((m.payload && m.payload.ticks) || 0) * (Number((c.settings || {}).step) || 5));
       break;
     }
@@ -858,6 +903,7 @@ function onMessage(raw) {
       if (c && c.action === 'appvolume') { if (((c.settings || {}).press || 'mute') === 'mute') toggleAppMute(ctx, c); break; }
       if (c && c.action === 'mixdial') { if (((c.settings || {}).press || 'match') === 'match') matchMain(ctx, c); break; }
       if (c && c.action === 'balancedial') { if (((c.settings || {}).press || 'centre') === 'centre') centreBalance(ctx); break; }
+      if (c && c.action === 'morphdial') { if (((c.settings || {}).press || 'glide') === 'glide') glideMorph(ctx); break; }
       if (c && c.action === 'outbalancedial') { if (((c.settings || {}).press || 'centre') === 'centre') centreOutBalance(ctx); break; }
       if (c && c.action === 'duckdial') { if (((c.settings || {}).press || 'toggle') === 'toggle') act(ctx, 'duck'); break; }
       if (c && ['channel', 'nowplaying'].includes(c.action)) { held.set(ctx, false); break; }
@@ -879,6 +925,7 @@ function onMessage(raw) {
       if (c && c.action === 'appvolume') { if (((c.settings || {}).tap || 'mute') === 'mute') toggleAppMute(ctx, c); break; }
       if (c && c.action === 'mixdial') { if (((c.settings || {}).tap || 'match') === 'match') matchMain(ctx, c); break; }
       if (c && c.action === 'balancedial') { if (((c.settings || {}).tap || 'centre') === 'centre') centreBalance(ctx); break; }
+      if (c && c.action === 'morphdial') { if (((c.settings || {}).tap || 'glide') === 'glide') glideMorph(ctx); break; }
       if (c && c.action === 'outbalancedial') { if (((c.settings || {}).tap || 'centre') === 'centre') centreOutBalance(ctx); break; }
       if (c && c.action === 'duckdial') { if (((c.settings || {}).tap || 'toggle') === 'toggle') act(ctx, 'duck'); break; }
       if (!c || !['channel', 'nowplaying', 'trackdial'].includes(c.action)) break;

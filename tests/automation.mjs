@@ -225,7 +225,7 @@ try {
   }
   await tap('mix', 'Solo'); assert.deepEqual(last(), { action: 'solo', target: 'Strip[0]' });
   await tap('mix', 'B1'); assert.deepEqual(last(), { action: 'route', target: 'Strip[0].B1' });
-  await run(`(() => { const s = document.querySelector('#tab-mix input[type=range]'); s.value = -12; s.dispatchEvent(new Event('input')); })()`); await sleep(200);
+  await run(`(() => { document.querySelector('[data-tab="mix"]').click(); const s = document.querySelector('#tab-mix .fader'), r = s.getBoundingClientRect(), at = (type, x) => s.dispatchEvent(new PointerEvent(type, { pointerId: 1, clientX: x, clientY: r.top + 20, bubbles: true })); s.setPointerCapture = () => {}; const from = +s.getAttribute('aria-valuenow'); at('pointerdown', 100); at('pointermove', 100 + (-12 - from) / 72 * (r.width - 30)); at('pointerup', 100); })()`); await sleep(200);
   assert.deepEqual(asked.at(-1), ['/api/gain', { key: 'Strip[0]', db: -12 }]);
   await tap('play', 'Start show'); assert.deepEqual(last(), { action: 'macro', target: 'Start show' });
   await tap('play', 'Horn'); assert.deepEqual(last(), { action: 'soundstopone', target: 'Horn' }, 'A sound that is playing stops');

@@ -59,25 +59,38 @@ fn channel_level(target: &str) -> Option<(&str, f32, Option<u64>)> {
 }
 
 /// A random theme other than `now`: from `themePool` if two or more valid ids are ticked, else all.
-fn random_theme(s: &serde_json::Value, now: &str) -> &'static str {
-    let ticked: Vec<&'static str> = s["themePool"]
+fn random_theme(s: &serde_json::Value, now: &str) -> String {
+    let all: Vec<String> = all_themes(s).into_iter().map(|(t, _)| t).collect();
+    let ticked: Vec<String> = s["themePool"]
         .as_array()
         .map(|a| {
-            THEMES
-                .iter()
-                .map(|(t, _)| *t)
+            all.iter()
                 .filter(|t| a.iter().any(|v| v.as_str() == Some(t)))
+                .cloned()
                 .collect()
         })
         .unwrap_or_default();
-    let pool: Vec<&'static str> = if ticked.len() >= 2 { ticked } else { THEMES.iter().map(|(t, _)| *t).collect() };
-    let left: Vec<&'static str> = pool.iter().copied().filter(|t| *t != now).collect();
+    let pool = if ticked.len() >= 2 { ticked } else { all };
+    let left: Vec<String> = pool.iter().filter(|t| *t != now).cloned().collect();
     let pick = if left.is_empty() { &pool } else { &left };
     let seed = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .map(|d| d.subsec_nanos() as u64 ^ d.as_secs().wrapping_mul(2_654_435_761))
         .unwrap_or(0);
-    pick[(seed % pick.len() as u64) as usize]
+    pick[(seed % pick.len() as u64) as usize].clone()
+}
+
+/// Every theme a command can pick, as (id, name): the bundled ones, then your own.
+pub fn all_themes(s: &serde_json::Value) -> Vec<(String, String)> {
+    let own = s["customThemes"].as_array().into_iter().flatten().filter_map(|l| {
+        let id = l["id"].as_str().filter(|id| id.starts_with("my-"))?;
+        Some((id.to_string(), l["name"].as_str().unwrap_or("My theme").to_string()))
+    });
+    THEMES
+        .iter()
+        .map(|(t, n)| (t.to_string(), n.to_string()))
+        .chain(own)
+        .collect()
 }
 
 /// The themes a command can pick, in the order of Settings → Appearance (20-start.js THEMES).
@@ -86,7 +99,7 @@ pub const THEMES: &[(&str, &str)] = &[
     ("oled", "OLED black"),
     ("holo", "Holo"),
     ("abyss", "Abyss"),
-    ("snowfall", "Snowfall"),
+    ("totality", "Totality"),
     ("glass", "Glass"),
     ("lacquer", "Lacquer"),
     ("neon", "Neon"),
@@ -204,6 +217,8 @@ pub fn perform(app: &AppHandle, kind: &str, target: &str) -> Result<(), String> 
             };
             crate::output_balance::change(app, None, amount, relative)?;
         }
+        // Glide between the two scenes chosen for the scene morph.
+        "morph" => crate::morph::perform(app, target)?,
         "window" => crate::toggle_main(app),
         "output" if !target.is_empty() => outputs::switch_with_osd(app, target, "shortcut")?,
         "outputnext" => outputs::cycle(app)?,
@@ -295,6 +310,13 @@ pub fn perform(app: &AppHandle, kind: &str, target: &str) -> Result<(), String> 
             });
         }
         // Music off stream, now, until OBS next starts or stops.
+        // The show: "next", "prev", "stop" or a cue's name (showrunner.rs).
+        "cue" => {
+            crate::showrunner::go(app, target)?;
+        }
+        "livemix" => {
+            crate::livemix::toggle(app)?;
+        }
         "musicguard" => {
             watch::toggle_guard(app)?;
         }
@@ -374,19 +396,25 @@ pub fn perform(app: &AppHandle, kind: &str, target: &str) -> Result<(), String> 
                 let st = app.state::<Settings>();
                 let mut s = st.0.locked();
                 let now = settings::theme(&s);
+                let all = all_themes(&s);
                 let id = if target == "random" {
                     random_theme(&s, &now)
                 } else if target.is_empty() {
-                    let i = THEMES
+                    let i = all
                         .iter()
                         .position(|(t, _)| *t == now)
-                        .map_or(0, |i| (i + 1) % THEMES.len());
-                    THEMES[i].0
+                        .map_or(0, |i| (i + 1) % all.len());
+                    all[i].0.clone()
                 } else {
-                    THEMES
-                        .iter()
+                    // A key or macro set to a theme retired since gets the one that took its place.
+                    let target = if target.starts_with("my-") {
+                        target.to_string()
+                    } else {
+                        settings::theme(&json!({ "theme": target }))
+                    };
+                    all.iter()
                         .find(|(t, _)| *t == target)
-                        .map(|(t, _)| *t)
+                        .map(|(t, _)| t.clone())
                         .ok_or_else(|| format!("Unknown theme {target:?}"))?
                 };
                 s["theme"] = json!(id);
@@ -395,11 +423,15 @@ pub fn perform(app: &AppHandle, kind: &str, target: &str) -> Result<(), String> 
             };
             let _ = app.emit("settings-changed", s.clone());
             let now = settings::theme(&s);
-            let name = THEMES
-                .iter()
+            let name = all_themes(&s)
+                .into_iter()
                 .find(|(t, _)| *t == now)
-                .map_or("", |(_, n)| *n);
-            show_osd_text(app, "Theme", name, true, "settings");
+                .map_or(String::new(), |(_, n)| n);
+            if now.starts_with("my-") {
+                show_osd_own_text(app, "Theme", &name, true, "settings", false, true);
+            } else {
+                show_osd_text(app, "Theme", &name, true, "settings");
+            }
         }
         "restart" => {
             need_api()?.set_float("Command.Restart", 1.0)?;

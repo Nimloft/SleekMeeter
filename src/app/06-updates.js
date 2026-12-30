@@ -84,11 +84,15 @@ $("#updateSkip").addEventListener("click", () => {
 /* ---------- Stream Deck plugin offer ---------- */
 const streamDeckDlg = $("#streamDeckDlg");
 let streamDeck = null;
+// Before 0.24.1 the plugin had another ID: Stream Deck sees the new one as a different plugin.
+const streamDeckOldId = (v) => { const [a, b, c] = String(v || "").split(".").map(Number); return a === 0 && (b < 24 || (b === 24 && !c)); };
 const streamDeckCopy = {
   install: { go: "Install plugin", title: "Add Sleekmeeter to your Stream Deck",
     text: () => "The Stream Deck app is on this PC. The Sleekmeeter plugin controls your mixer from its keys and dials. The Stream Deck app will open to finish installing." },
   update: { go: "Update plugin", title: "Update the Stream Deck plugin",
-    text: (s) => `This Sleekmeeter includes plugin ${s.bundledVersion}. You have ${s.installedVersion}. The Stream Deck app will open to finish updating, and your keys and dials stay as they are.` },
+    text: (s) => streamDeckOldId(s.installedVersion)
+      ? `This Sleekmeeter includes plugin ${s.bundledVersion}. You have ${s.installedVersion}, which Stream Deck sees as a different plugin, so you need to place your Sleekmeeter keys and dials again. Note down their settings first. The Stream Deck app will open to finish updating.`
+      : `This Sleekmeeter includes plugin ${s.bundledVersion}. You have ${s.installedVersion}. The Stream Deck app will open to finish updating, and your keys and dials stay as they are.` },
   getApp: { go: "Open Elgato's download page", title: "Your Stream Deck needs its app",
     text: () => "A Stream Deck has been connected to this PC, but Elgato's Stream Deck app isn't installed. Install the app first, then Sleekmeeter can add its plugin." },
 };

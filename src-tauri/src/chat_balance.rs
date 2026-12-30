@@ -72,6 +72,13 @@ fn remember(app: &AppHandle, live: &Option<Balance>) {
     app.state::<SettingsDirty>().0.store(true, Ordering::SeqCst);
 }
 
+/// The inputs it's holding down right now ("Strip[3]"); none at the centre.
+pub fn holding(app: &AppHandle) -> Vec<String> {
+    let mut live = LIVE.locked();
+    load(app, &mut live);
+    live.as_ref().map(|b| vec![b.selection.game.clone(), b.selection.chat.clone()]).unwrap_or_default()
+}
+
 pub fn status(app: &AppHandle) -> Value {
     let mut live = LIVE.locked();
     load(app, &mut live);

@@ -24,6 +24,13 @@ The mixer window's code, split by area. `index.html` loads the parts in number o
 | `17-channels.js` | What feeds each output, why a channel is silent, picking several channels, the right-click menu |
 | `18-mixes.js` | Mix tabs, mixer views, mix history, comparing two mixes, the header's buttons |
 | `19-guides.js` | Balance my mix, the card about a new app, the in-game mixer's settings |
+| `19a-themes.js` | The theme studio and your own themes (made by `../theme-maker.js`) |
+| `19b-overlay.js` | The OBS overlay designer (drawn by `../overlay-view.js`) |
+| `19c-map.js` | The signal map |
+| `19d-scenes.js` | Listening to a scene first, a fade per scene, scene morph |
+| `19e-soundboard.js` | Recording a sound, sounds from a replay, looks of the sound buttons |
+| `19f-show.js` | The show runner |
+| `19g-recap.js` | Your year in sound |
 | `20-start.js` | Themes, the title bar, and `init()`, which starts the app |
 
 ## Rules that keep this working

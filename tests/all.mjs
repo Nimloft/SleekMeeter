@@ -19,10 +19,11 @@ const plain = (line) => ({ name: line, args: line.split(' ') });
 const jobs = [
   ...[...['plain', 'hidden'].flatMap((setup) => [1, 2, 3, 4].map((n) => [setup, `${n}/4`])), ['panel']]
     .map((a) => ({ name: `ui-state.mjs ${a.join(' ')}`, args: ['tests/ui-state.mjs', ...a], env: { STATE_PORT: String(port++) } })),
-  ...split('ui-contrast.mjs', themes, 1, 'CONTRAST_PORT'),
+  // "own-neon" is a theme of your own (the theme studio) made from Neon's colours.
+  ...split('ui-contrast.mjs', [...themes, 'own-neon', 'own-block', 'own-sakura'], 1, 'CONTRAST_PORT'),
   ...split('ui-languages.mjs', languages, 1, 'LANGUAGES_PORT'),
-  ...split('ui-themes.mjs', themes, 5, 'THEMES_PORT'),
-  ...['tests/ui-smoke.mjs', 'tests/sound-tools.mjs', 'tests/lock.mjs', 'tests/new-tools.mjs', 'tests/app-tools.mjs', 'tests/mixer-tools.mjs', 'tests/automation.mjs', 'tests/streamdeck-ui.mjs', 'tests/settings-tools.mjs', 'scripts/i18n-check.mjs --strict', 'streamdeck/tests/plugin.test.cjs', 'streamdeck/tests/studio.test.cjs',
+  ...split('ui-themes.mjs', [...themes, 'own-totality', 'own-terminal', 'own-bubblegum'], 5, 'THEMES_PORT'),
+  ...['tests/ui-smoke.mjs', 'tests/sound-tools.mjs', 'tests/lock.mjs', 'tests/new-tools.mjs', 'tests/app-tools.mjs', 'tests/mixer-tools.mjs', 'tests/automation.mjs', 'tests/theme-studio.mjs', 'tests/phone.mjs', 'tests/overlay.mjs', 'tests/signal-map.mjs', 'tests/scene-tools.mjs', 'tests/soundboard.mjs', 'tests/live-mix.mjs', 'tests/show.mjs', 'tests/recap.mjs', 'tests/ui-polish.mjs', 'tests/side-space.mjs', 'tests/streamdeck-ui.mjs', 'tests/settings-tools.mjs', 'scripts/i18n-check.mjs --strict', 'streamdeck/tests/plugin.test.cjs', 'streamdeck/tests/studio.test.cjs',
     'streamdeck/tests/media-worker.test.cjs', 'tests/migration-ui.test.cjs'].map(plain),
 ].filter((j) => !only.length || only.some((o) => j.name.includes(o)));
 

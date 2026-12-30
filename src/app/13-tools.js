@@ -895,10 +895,16 @@ async function checkObsAudio() {
     if (duplicates > 12) warnings.append(item(`${duplicates - 12} more source pairs share a capture device or overlapping mix.`));
     const roleOf = (s) => vmCapture(s) ? "Voicemeeter mix" : /discord|chat|comms/i.test(s.name) ? "Chat"
       : /game/i.test(s.name) ? "Game" : /mic/i.test(s.name) ? "Mic" : renderCapture(s) ? "Desktop" : "";
-    list.replaceChildren(...sources.map((s) => item([
-      s.name, roleOf(s), s.deviceName, s.tracks.length ? `Tracks ${s.tracks.join(", ")}` : "No tracks",
-      s.mute ? "Muted" : s.active === false ? "Inactive" : "",
-    ].filter(Boolean).join(" · "))));
+    // The name in bold, and below it what it is and where it goes.
+    list.replaceChildren(...sources.map((s) => {
+      const li = document.createElement("li"), name = Object.assign(document.createElement("b"), { textContent: s.name });
+      name.dataset.noI18n = "";
+      li.append(name, Object.assign(document.createElement("span"), { className: "detail", textContent: [
+        roleOf(s), s.deviceName, s.tracks.length ? `Tracks ${s.tracks.join(", ")}` : "No tracks",
+        s.mute ? "Muted" : s.active === false ? "Inactive" : "",
+      ].filter(Boolean).join(" · ") }));
+      return li;
+    }));
     if (!sources.length) list.append(item("OBS did not report any audio sources."));
   } catch (e) { status.textContent = String(e); }
   finally { obsAudioRefresh.disabled = false; }
@@ -941,12 +947,17 @@ function quickActions() {
     ["Mix history", "Tools", "undo changes back earlier compare a b", openMixHistory],
     ["Compare two mixes", "Tools", "a/b ab compare switch", () => (mixCompare ? flipCompare() : startCompare())],
     ["Mixer views", "Tools", "layout channels hide show order gaming streaming", openViews],
+    ["Your year in sound", "Tools", "recap wrapped statistics most used apps scenes sounds artists hours", openRecap],
+    ["Show runner", "Tools", "cues rundown stream plan intro break outro next timer", openShow],
     ["In-game mixer", "Tools", "overlay game hold shortcut wheel gamepad", () => tourSetting("#gameMixTry")],
     ["Game / Chat balance", "Tools", "chatmix discord headset", openBalance],
     ["Equalizer", "Tools", "eq parametric bands autoeq peace headphones bass treble preset", () => openEq()],
     ["Mic Chain", "Tools", "microphone tune-up wizard calibration room tone gate gain compressor denoiser", openChain],
     ["Apps · Volumes", "Tools", "windows application mixer per-app volume", () => openAppVolumes()],
     ["Apps · Audio Flow", "Tools", "route inspector guided audio test", () => openAppVolumes("flow")],
+    ["Signal map", "Tools", "cables connect patch bay routing apps inputs outputs", () => openSignalMap()],
+    ["Make a theme", "Tools", "theme studio colours design custom own look", () => openStudio()],
+    ["Design the OBS overlay", "Tools", "stream badge song album art talking designer", () => openOverlayDesigner()],
     ["Outputs", "Tools", "headphones speakers profiles", button("outputsBtn")],
     ["Scenes", "Tools", "mix setup presets", button("scenesBtn")],
     ["Settings", "Tools", "preferences options", () => { openSettings(); settingsSearch.focus(); }],

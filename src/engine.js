@@ -72,6 +72,10 @@
  *   vstPickFolder() -> path | null   a folder of plugins for vstScan to search too (settings.vstFolders)
  *   micFxToggle(target) -> on / micFxCompare(id, on) / micFxListen(id, on) -> on   switch, compare, hear a mic
  *   vstPresetSave(id, name) / vstPresetDelete(cid, name) -> presets / vstPresetApply(id, name)   plugin presets
+ *   recapGet() -> {on, year, years: {"2026": {secs, days, streak, apps, scenes, ...}}} / recapClear()   your year in sound (recap.rs)
+ *   showGo("next"|"prev"|"stop"|name|"#2") / showStatus() / onShow(cb) -> {cues: [{name, mins, auto}], at, secs, total}   the show runner
+ *   liveMixStatus() -> {on, channels: {"Strip[0]": {by, heard, moving}}}   what live balance adds, in dB
+ *   morphSet(a, b, position) / morphStatus() / onMorph(cb) -> {position, a?, b?}   glide between two scenes, 0 (all a) to 100 (all b)
  *   outputBalanceSet({a: "Bus[0]", b: "Bus[1]"}, position) / outputBalanceStatus() / onOutputBalance(cb) -> {position, levels?, selection?, edition?}   one slider between two outputs, -100 (only a) to 100 (only b)
  *   screens() -> [{name, label}]   for Settings → Volume overlay
  *   backupsList() -> [{file, label}] / backupRestore(file) / backupBefore(why)   Voicemeeter backups
@@ -86,6 +90,7 @@
  *   vbanGet() -> {available, enabled, instreams, outstreams} / vbanSet(key, value) / vbanSendText(ip, port, stream, text)
  *   discordStatus() / onDiscordStatus(cb) {on, connected, ready, message, user, channel, mute, deaf, selfSpeaking, speaking, members: [{id, name, volume, mute}]} / discordUser(id, volume 0–200|null, mute|null) / discordVoice("mute"|"deaf", value|null) / discordSignOut()
  *   hooksStatus() -> {mqtt: {connected, message}, webhook} / hooksTest()   webhooks and MQTT
+ *   themeSave(file) -> path | null / themeOpen() -> file | null               your own themes
  *   templateSave(template) -> path | null / templateOpen() -> template | null   setup templates
  *   langFiles() -> {code: {english: translated}}   translations in the lang folder
  *
@@ -128,7 +133,7 @@
     startWithWindows: false, startInTray: false, launchVoicemeeter: false, hideVoicemeeter: false, lockVoicemeeter: false, vmButton: true,
     osdOn: true, osdDiscord: false, overlay: true, alwaysOnTop: false, windowFixed: false, uiLocked: false, mini: false, hideSoloMono: true, streamerMode: true, lockArrangement: false,
     sceneRules: [], checkUpdates: false, betaUpdates: false, skippedVersion: "", streamDeckOffered: "", usagePing: null, oled: false,
-    fades: { on: true, muteMs: 250, sceneMs: 1200 },
+    fades: { on: true, muteMs: 250, sceneMs: 1200 }, sceneFades: {}, morph: { a: "", b: "", secs: 3, pinned: false },
     ducking: { on: false, trigger: "Strip[0]", also: [], targets: [], amount: 12, threshold: -40, attackMs: 150, releaseMs: 800, holdMs: 700, voiceAware: false, speechThreshold: 0.6 },
     autoUpmix: { on: false, source: "", bus: "", mode: "UpMix41" }, surroundMeters: false,
     autoRestart: true, btWarn: true, batteryWarn: true, btd700Gaming: false, btd700Battery: false, keepWindowsOutput: false, overlayScreen: "",
@@ -157,7 +162,7 @@
     mutedTalk: { on: false, target: "Strip[0]", threshold: -35, ptt: false },
     streamWatch: { on: false, silentSecs: 15, clip: true, onlyLive: true },
     goLive: { onLive: true },
-    musicGuard: { on: false, strip: "", when: "either" },
+    musicGuard: { on: false, strip: "", when: "either" }, liveMix: { on: false, limit: 6, roles: {} }, gameMixCards: true, show: { cues: [] }, recap: true,
     replay: { on: false, device: "", secs: 60, tracks: [] },
     loudness: { on: false, target: -14 },
     midi: { on: false, maps: [], feedback: false },
@@ -306,6 +311,13 @@
     replayListenStop() { return this.invoke("replay_listen_stop"); }
     replaySaveHeld(name, from, to) { return this.invoke("replay_save_held", { name, from, to }); }
     replayRelease() { return this.invoke("replay_release"); }
+    heldToSound(name, from, to) { return this.invoke("held_to_sound", { name, from, to }); }
+    soundRecordDevices() { return this.invoke("sound_record_devices"); }
+    soundRecord(device) { return this.invoke("sound_record", { device }); }
+    soundRecordStatus() { return this.invoke("sound_record_status"); }
+    soundRecordStop(keep) { return this.invoke("sound_record_stop", { keep }); }
+    soundPictureSave(data) { return this.invoke("sound_picture_save", { data }); }
+    soundPictures(ids) { return this.invoke("sound_pictures", { ids }); }
     headphonesFind(query) { return this.invoke("headphones_find", { query }); }
     headphonesEq(path) { return this.invoke("headphones_eq", { path }); }
     twitchStatus() { return this.invoke("twitch_status"); }
@@ -328,6 +340,16 @@
     onChatBalance(cb) { return this.listen("chat-balance", (e) => cb(e.payload)); }
     outputBalanceSet(selection, position) { return this.invoke("output_balance_set", { selection, position }); }
     outputBalanceStatus() { return this.invoke("output_balance_status"); }
+    morphSet(a, b, position) { return this.invoke("morph_set", { a, b, position }); }
+    morphStatus() { return this.invoke("morph_status"); }
+    liveMixStatus() { return this.invoke("live_mix_status"); }
+    recapGet() { return this.invoke("recap_get"); }
+    recapClear() { return this.invoke("recap_clear"); }
+    showGo(to) { return this.invoke("show_go", { to }); }
+    showStatus() { return this.invoke("show_status"); }
+    onShow(cb) { return this.listen("show-changed", (e) => cb(e.payload)); }
+    onShowError(cb) { return this.listen("show-error", (e) => cb(e.payload)); }
+    onMorph(cb) { return this.listen("scene-morph", (e) => cb(e.payload)); }
     onOutputBalance(cb) { return this.listen("output-balance", (e) => cb(e.payload)); }
     onObsStatus(cb) { return this.listen("obs-status", (e) => cb(e.payload)); }
     onThemeAuto(cb) { return this.listen("theme-auto", (e) => cb(e.payload)); }
@@ -418,6 +440,8 @@
     hooksTest() { return this.invoke("hooks_test"); }
     templateSave(template) { return this.invoke("template_save", { template }); }
     templateOpen() { return this.invoke("template_open"); }
+    themeSave(file) { return this.invoke("theme_save", { file }); }
+    themeOpen() { return this.invoke("theme_open"); }
     langFiles() { return this.invoke("lang_files"); }
     onFileDrop(cb) { return this.listen("tauri://drag-drop", (e) => cb((e.payload && e.payload.paths) || [])); }
   }
@@ -1017,6 +1041,57 @@
       return Math.abs(now[quiet] - b.levels[quiet]) <= .15 ? b : null;
     }
     async outputBalanceStatus() { return (await this.outBalNow()) || { position: 0 }; }
+    liveMixStatus() {
+      const l = this.settings.liveMix || {}, by = { voice: 0, game: -1.5, music: -2.5, other: 1 };
+      return Promise.resolve({ on: !!l.on, channels: l.on ? Object.fromEntries(Object.entries(l.roles || {}).filter(([, r]) => r in by).map(([k, r]) => [k, { by: by[r], heard: r !== "other", moving: r === "music" }])) : {} });
+    }
+    recapGet() {
+      const h = 3600, apps = [["spotify.exe", "Spotify", 412], ["cs2.exe", "Counter-Strike 2", 236], ["discord.exe", "Discord", 188], ["chrome.exe", "Google Chrome", 121], ["vlc.exe", "VLC media player", 34]].map(([exe, name, n]) => ({ exe, name, secs: n * h }));
+      const list = (...l) => l.map(([name, count]) => ({ name, count }));
+      return Promise.resolve({ on: this.settings.recap !== false, year: "2026", years: this._recapGone ? {} : { 2026: { secs: 688 * h, days: 214, streak: 31, busiest: { day: "2026-11-14", secs: 11 * h }, apps, appCount: 27,
+        scenes: list(["Gaming", 148], ["Streaming", 96], ["Late night", 41]), sceneCount: 285, sounds: list(["Airhorn", 312], ["Bruh", 208], ["Applause", 77]), soundCount: 597,
+        artists: list(["Daft Punk", 164], ["Hans Zimmer", 121], ["Lorn", 88], ["Bonobo", 61]), songs: 2140, live: 58 * h,
+        months: [40, 38, 52, 47, 44, 30, 28, 51, 66, 82, 118, 92].map((n) => n * h), hours: [38, 22, 9, 3, 1, 1, 2, 6, 11, 14, 17, 20, 24, 25, 27, 31, 36, 44, 58, 71, 82, 84, 74, 52].map((n) => n * h) } } });
+    }
+    recapClear() { this._recapGone = true; return Promise.resolve(); }
+    showStatus() {
+      const cues = (this.settings.show?.cues || []).map((c) => ({ name: c.name, mins: c.mins || 0, auto: !!c.auto })), s = this._show;
+      return Promise.resolve({ cues, at: s ? s.at : null, secs: s ? Math.floor((Date.now() - s.since) / 1000) : null, total: s ? Math.floor((Date.now() - s.began) / 1000) : null });
+    }
+    async showGo(to) {
+      const cues = this.settings.show?.cues || [], at = this._show ? this._show.at : null;
+      const next = to === "next" ? (at === null ? 0 : at + 1) : to === "prev" ? (at === null ? null : Math.max(0, at - 1)) : to === "stop" ? null : to[0] === "#" ? to.slice(1) - 1 : cues.findIndex((c) => c.name === to);
+      this._show = next === null || !cues[next] ? null : { at: next, since: Date.now(), began: this._show?.began || Date.now() };
+      const now = await this.showStatus();
+      this._onShow?.(now);
+      return now;
+    }
+    onShow(cb) { this._onShow = cb; return Promise.resolve(); }
+    onShowError() { return Promise.resolve(); }
+    // Like morph.rs, with straight dB between the two.
+    morphStatus() { const m = this.settings.morph || {}; return Promise.resolve({ position: this._morph || 0, a: m.a, b: m.b }); }
+    onMorph(cb) { this._onMorph = cb; return Promise.resolve(); }
+    morphSet(a, b, position) {
+      const [from, to] = [a, b].map((n) => this.sceneMixes.get(n)?.channels);
+      if (!from || !to) return Promise.reject(new Error("Load both scenes once first, so their levels are known"));
+      if (this._morphPair !== a + "|" + b) { this._morphPair = a + "|" + b; this._sceneUndo?.({ id: this.keepMix(this._scene || ""), scene: a + " ↔ " + b }); }
+      const t = position / 100;
+      for (const [list, prefix] of [["strips", "Strip"], ["buses", "Bus"]]) this.state[list].forEach((ch, i) => {
+        const x = from[`${prefix}[${i}]`], y = to[`${prefix}[${i}]`];
+        if (!x || !y) return;
+        const g = (c, o) => (c.mute && !o.mute ? -60 : c.gain);
+        ch.gain = t === 0 ? x.gain : t === 1 ? y.gain : Math.round((g(x, y) * (1 - t) + g(y, x) * t) * 10) / 10;
+        ch.mute = t === 0 ? x.mute : t === 1 ? y.mute : x.mute && y.mute;
+        const near = t < 0.5 ? x : y;
+        if (near.a) ch.a = [...near.a];
+        if (near.b) ch.b = [...near.b];
+      });
+      this._morph = position;
+      this.emit();
+      const r = { position, a, b };
+      this._onMorph?.(r);
+      return Promise.resolve(r);
+    }
     onOutputBalance(cb) { this.outBalListener = cb; return Promise.resolve(); }
     async outputBalanceSet(selection, position) {
       const live = await this.outBalNow(), names = [selection.a, selection.b].map((k) => `${k}.Gain`);
@@ -1116,6 +1191,17 @@
     micPresetClear() { this._micPreset = null; return Promise.resolve(); }
     selftestRun(input, output, secs) { return new Promise((r) => setTimeout(r, Math.min(secs, 2) * 1000)); }
     soundImport(paths) { return Promise.resolve(paths); }
+    heldToSound(name) { return Promise.resolve("C:\\Sleekmeeter\\sounds\\" + name + ".wav"); }
+    soundRecordDevices() { return Promise.resolve(["Microphone (Shure MV7)", "Voicemeeter Out B1 (VB-Audio Voicemeeter VAIO)"]); }
+    soundRecord() { this._recFrom = Date.now(); return Promise.resolve(); }
+    soundRecordStatus() { const secs = (Date.now() - this._recFrom) / 1000; return Promise.resolve({ secs, peak: 0.2 + 0.3 * Math.abs(Math.sin(secs * 5)), lost: false, full: secs >= 60 }); }
+    soundRecordStop(keep) {
+      const secs = (Date.now() - this._recFrom) / 1000;
+      if (!keep) return Promise.resolve(null);
+      return secs < 0.2 ? Promise.reject(new Error("That was too short to use")) : Promise.resolve({ secs, peaks: this.fakePeaks(300), tracks: [] });
+    }
+    soundPictureSave(data) { const id = String(data.length).padStart(16, "0"); (this._pics ||= {})[id] = data; return Promise.resolve(id); }
+    soundPictures(ids) { return Promise.resolve(Object.fromEntries(ids.filter((i) => this._pics?.[i]).map((i) => [i, this._pics[i]]))); }
     soundPickPack() { return Promise.resolve({ folder: "C:\\Sounds\\Cheers", count: 6 }); }
     soundPickFolder() { return Promise.resolve(["rimshot.wav", "wilhelm-scream.mp3", "oof.ogg", "bell_ding.flac", "applause.wav"].map((f) => "C:\\Sounds\\Memes\\" + f)); }
     // Preview sounds "play" for four seconds.
@@ -1722,6 +1808,8 @@
     hooksTest() { return Promise.resolve(); }
     templateSave() { return Promise.resolve("C:\Users\you\Documents\My setup.sleektemplate"); }
     templateOpen() { return Promise.resolve(null); }
+    themeSave(file) { this.savedTheme = file; return Promise.resolve("C:\\Users\\you\\Documents\\My theme.sleektheme"); }
+    themeOpen() { return Promise.resolve(this.savedTheme || null); }
     langFiles() { return Promise.resolve({}); }
     onOutputFallback() { return Promise.resolve(); }
     onSettingsChanged() { return Promise.resolve(); }

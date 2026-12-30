@@ -276,6 +276,15 @@ pub fn defaults() -> Value {
         "goLive": { "onLive": true },
         // Keep music off the stream: turn `strip`'s send to the stream output off while OBS
         // records ("recording"), streams ("live"), either ("either"), or only by key ("manual").
+        // Your year in sound (recap.rs), counted on this PC only.
+        "recap": true,
+        // The show runner: { name, mins, auto, note, steps } for each cue (showrunner.rs).
+        "show": { "cues": [] },
+        // The in-game mixer's scene, output and music cards.
+        "gameMixCards": true,
+        // Balance my mix, live (livemix.rs): at most `limit` dB from your own fader levels.
+        // `roles`: input ("Strip[0]") → "voice", "game", "other", "music" or "skip".
+        "liveMix": { "on": false, "limit": 6, "roles": {} },
         "musicGuard": { "on": false, "strip": "", "when": "either" },
         // Instant replay: keep the last `secs` seconds of `device` (a Voicemeeter output as
         // Windows lists it, "" = the stream output) ready to save as a WAV file. `tracks`: up to four
@@ -425,6 +434,17 @@ pub fn save(s: &Value) -> Result<(), String> {
     result
 }
 
+/// The data of one of your own themes (made in the theme studio) by its id, or null. What's in it
+/// is checked where it's used (theme-maker.js clean()).
+pub fn look(s: &Value, id: &str) -> Value {
+    s["customThemes"]
+        .as_array()
+        .filter(|_| id.starts_with("my-"))
+        .and_then(|all| all.iter().find(|l| l["id"] == id))
+        .cloned()
+        .unwrap_or(Value::Null)
+}
+
 /// The chosen theme. Before themes there was only "Pure black for OLED" (`oled`).
 pub fn theme(s: &Value) -> String {
     match s["theme"].as_str() {
@@ -446,6 +466,10 @@ pub fn theme(s: &Value) -> String {
         Some("halo") => "holo".into(),
         Some("hyrule") | Some("overclock") => "glitch".into(),
         Some("outrun") => "neon".into(),
+        // Retired in 0.25: Totality took Snowfall's place, as another night sky.
+        Some("snowfall") => "totality".into(),
+        // One of your own that has been deleted, or came with settings from another PC.
+        Some(t) if t.starts_with("my-") && look(s, t).is_null() => "graphite".into(),
         Some(t) if !t.is_empty() => t.to_string(),
         _ if flag(s, "oled") => "oled".into(),
         _ => "graphite".into(),
@@ -542,6 +566,7 @@ mod tests {
         assert_eq!(t("hyrule"), "glitch");
         assert_eq!(t("overclock"), "glitch");
         assert_eq!(t("outrun"), "neon");
+        assert_eq!(t("snowfall"), "totality");
         assert_eq!(t("sumi"), "graphite");
         assert_eq!(t("console"), "graphite");
         assert_eq!(theme(&serde_json::json!({})), "graphite");

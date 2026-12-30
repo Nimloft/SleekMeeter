@@ -27,6 +27,7 @@ linear-gradient(to right, var(--track) {1}%, var(--acc) {2}%, var(--acc) {3}%, v
 menu mute-menu
 noopener noreferrer
 Pan_x
+(prefers-reduced-motion: reduce)
 preferences options
 quick-result-{1}
 routes drawer-routes
@@ -74,6 +75,7 @@ Oct
 Sep
 
 # Log file lines (kept in English for bug reports)
+Couldn't remove the old assignment for {1}: {2}
 , slowest part {1} at {2} ms
 {1} INFO (the line before repeated {2} more times)\r
 {1}: {2} slow passes (over {3} ms) in the last {4} minutes{5}
@@ -231,3 +233,15 @@ View:{1}
 no in-game mixer window in the config
 BTD 700
 FX {1}
+
+# Names in the overlay designer's preview, and class names of the new windows
+Air horn
+Alex
+Robin
+Sam
+Night Drive
+The Midnight Band
+col top
+face pic
+recap-cols {1}
+swatch none

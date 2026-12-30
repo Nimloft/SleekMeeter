@@ -66,7 +66,7 @@
   },
   "com.nimloft.sleekmeeter.level": {
     "Name": "Pegelschritt",
-    "Tooltip": "Macht einen Kanal lauter oder leiser oder springt zu einem Pegel."
+    "Tooltip": "Macht einen Kanal lauter oder leiser oder springt zu einem Pegel: auf allen Ausgängen oder nur auf einem, etwa A3 (Voicemeeter Potato)."
   },
   "com.nimloft.sleekmeeter.scene": {
     "Name": "Szene laden",
@@ -218,6 +218,21 @@
         "Rotate": "Mehr vom einen oder anderen Ausgang",
         "Push": "Zurück zur Mitte",
         "Touch": "Zurück zur Mitte"
+      }
+    }
+  },
+  "com.nimloft.sleekmeeter.showcue": {
+    "Name": "Showablauf",
+    "Tooltip": "Bringt deine Show zum nächsten Punkt: Intro, Spiel, Pause, Outro. Geplant wird in Sleekmeeter."
+  },
+  "com.nimloft.sleekmeeter.morphdial": {
+    "Name": "Szenen-Morph-Regler",
+    "Tooltip": "Zwischen zwei Szenen gleiten: Drehen bewegt den ganzen Mix von einer zur anderen. Drücken oder Tippen gleitet von selbst hin.",
+    "Encoder": {
+      "TriggerDescription": {
+        "Rotate": "Mehr von der einen oder anderen Szene",
+        "Push": "Zur anderen Szene gleiten",
+        "Touch": "Zur anderen Szene gleiten"
       }
     }
   },
@@ -608,7 +623,7 @@
     "OLED black": "OLED-Schwarz",
     "Holo": "Holo",
     "Abyss": "Abyss",
-    "Snowfall": "Schneefall",
+    "Totality": "Totalität",
     "Glass": "Glass",
     "Lacquer": "Lack",
     "Neon": "Neon",
@@ -641,7 +656,7 @@
     "OLED BLACK": "OLED-SCHWARZ",
     "HOLO": "HOLO",
     "ABYSS": "ABYSS",
-    "SNOWFALL": "SCHNEEFALL",
+    "TOTALITY": "TOTALITÄT",
     "GLASS": "GLASS",
     "LACQUER": "LACK",
     "NEON": "NEON",
@@ -676,6 +691,21 @@
     "BANANA OR POTATO ONLY": "NUR BANANA ODER POTATO",
     "This Voicemeeter has one A output": "Hier gibt es nur einen A-Ausgang",
     "SET UP OUTPUT BALANCE": "BALANCE EINRICHTEN",
-    "Use Output balance in Sleekmeeter": "In der App: Ausgangsbalance"
+    "Use Output balance in Sleekmeeter": "In der App: Ausgangsbalance",
+    "Glide to the other scene": "Zur anderen Szene gleiten",
+    "Turn to glide between two scenes: levels move together, muted channels fade and sends switch halfway. Choose the two scenes first in Sleekmeeter: Scenes → Scene morph.": "Drehen gleitet zwischen zwei Szenen: Pegel bewegen sich zusammen, stumme Kanäle blenden, Sends schalten auf halbem Weg um. Wähle die zwei Szenen erst in Sleekmeeter: Szenen → Szenen-Morph.",
+    "Scene morph needs a newer app": "Braucht eine neuere App",
+    "SET UP SCENE MORPH": "SZENEN-MORPH EINRICHTEN",
+    "Choose two scenes in Sleekmeeter": "Wähle zwei Szenen in der App",
+    "SHOW": "SHOW",
+    "Plan it in app": "In der App planen",
+    "END SHOW": "SHOW BEENDEN",
+    "PREVIOUS CUE": "PUNKT ZURÜCK",
+    "Start": "Starten",
+    "Go to the next cue": "Zum nächsten Punkt",
+    "Go back a cue": "Einen Punkt zurück",
+    "End the show": "Show beenden",
+    "The key shows the cue that's on and the one that's next. It turns red when a cue runs over its time. Plan your show first in Sleekmeeter: Stream → Show runner.": "Die Taste zeigt den laufenden Punkt und den nächsten. Sie wird rot, wenn ein Punkt über seine Zeit läuft. Plane deine Show erst in Sleekmeeter: Stream → Showablauf.",
+    "# per click": "# pro Klick"
   }
 }

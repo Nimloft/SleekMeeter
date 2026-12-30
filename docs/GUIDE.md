@@ -7,7 +7,9 @@ Everything Sleekmeeter does and where to find it. For a quick overview, see the 
 - [Using the mixer](#using-the-mixer)
   - [Where every setting is](#where-every-setting-is)
   - [Themes](#themes)
+  - [Make your own theme](#make-your-own-theme)
   - [What feeds what, and why a channel is silent](#what-feeds-what-and-why-a-channel-is-silent)
+  - [Signal map](#signal-map)
   - [Rearranging channels](#rearranging-channels)
   - [Mixer views](#mixer-views)
   - [Keeping the window in place, and locking the mixer](#keeping-the-window-in-place-and-locking-the-mixer)
@@ -39,6 +41,7 @@ Everything Sleekmeeter does and where to find it. For a quick overview, see the 
   - [Stream mode: Be right back](#stream-mode-be-right-back)
   - [OBS Studio](#obs-studio)
   - [Going live](#going-live)
+  - [Show runner](#show-runner)
   - [Instant replay](#instant-replay)
   - [Mic level](#mic-level)
   - [Mic clean-up](#mic-clean-up)
@@ -57,10 +60,13 @@ Everything Sleekmeeter does and where to find it. For a quick overview, see the 
   - [Stream Deck](#stream-deck)
   - [MIDI controller](#midi-controller)
   - [Level history](#level-history)
+  - [Your year in sound](#your-year-in-sound)
   - [Tray volume panel](#tray-volume-panel)
   - [Shortcuts and the volume overlay](#shortcuts-and-the-volume-overlay)
   - [Macros](#macros)
   - [Renaming and updating scenes](#renaming-and-updating-scenes)
+  - [Trying a scene, and its own fade](#trying-a-scene-and-its-own-fade)
+  - [Scene morph](#scene-morph)
   - [Switching scenes automatically](#switching-scenes-automatically)
   - [Updates](#updates)
   - [Startup](#startup)
@@ -170,7 +176,7 @@ Choose from twenty-one themes in **Settings → Appearance & layout → Appearan
 
 **Theme on start** can give you a different theme each time Sleekmeeter starts. Choose **A random theme** to pick from all of them, or **A random one of those I tick** and untick the ones you don't want (with fewer than two ticked, it picks from all of them). It never picks the same theme twice in a row, and you can still pick one yourself at any time. **Surprise me**, beside **Show all 21 themes**, switches to a random theme right away, and the Stream Deck **Theme** key has a **Random theme** choice that does the same on each press.
 
-Halo was retired in 0.24 because it was too close to Holo, and Overclock and Outrun because they were too close to Glitch and Neon. If you were using one of them, Sleekmeeter moves you to the closest theme (Holo, Glitch or Neon) and says so once, with a button to choose another theme.
+Halo was retired in 0.24 because it was too close to Holo, and Overclock and Outrun because they were too close to Glitch and Neon. If you were using one of them, Sleekmeeter moves you to the closest theme (Holo, Glitch or Neon) and says so once, with a button to choose another theme. Totality took Snowfall’s place in 0.25, and moves you over in the same way. Shortcuts, macros and Stream Deck keys set to a retired theme switch to the one that took its place.
 
 <table>
 <tr>
@@ -180,7 +186,7 @@ Halo was retired in 0.24 because it was too close to Holo, and Overclock and Out
 </tr>
 <tr>
 <td align="center" valign="top"><img src="../site/img/themes/abyss.webp" alt="Abyss with dark glass channels lit by bioluminescent rims, plankton meters and glowing lure faders" width="260"><br><sub><b>Abyss</b></sub></td>
-<td align="center" valign="top"><img src="../site/img/themes/snowfall.webp" alt="Snowfall with snow on every channel, knitted bands, fairy lights and snowball faders" width="260"><br><sub><b>Snowfall</b></sub></td>
+<td align="center" valign="top"><img src="../site/img/themes/totality.webp" alt="Totality with black moon faders ringed by a glowing corona, over a sunset horizon" width="260"><br><sub><b>Totality</b></sub></td>
 <td align="center" valign="top"><img src="../site/img/themes/glass.webp" alt="Glass with clear panes, prism rims and spectrum meters over bright moving light" width="260"><br><sub><b>Glass</b></sub></td>
 </tr>
 <tr>
@@ -212,6 +218,12 @@ Halo was retired in 0.24 because it was too close to Holo, and Overclock and Out
 
 Meters show post-fader levels on the same scale as the fader, so you can see signal and fader position together. Everything stays in sync with Voicemeeter itself, MIDI controllers and other remote apps.
 
+### Make your own theme
+
+**Make your own theme…**, under the themes in **Settings → Appearance & layout → Appearance**, opens the theme studio beside the mixer, which shows every change as you make it. Start from any theme or press **Surprise me**, then pick five colours, a fader, a meter and its colours, a finish, a background pattern, lettering and how round the corners are. Text stays readable whatever you pick: a colour that's too close to what's behind it is moved a little.
+
+Your themes appear with the others, up to 40 of them, and mini mode, the tray panel, the volume overlay and the phone page follow them too. **Save as a file…** makes a small `.sleektheme` file you can give to someone, and **Open a theme file…** adds one.
+
 ### What feeds what, and why a channel is silent
 
 Every output shows the icons of the inputs sent to it. Muted ones are dimmed. Point at them for the names, or click them to light those inputs up in the mixer; click anywhere to stop.
@@ -221,6 +233,10 @@ When an input can't be heard, it says why: it's **not sent anywhere**, its **fad
 **Several channels at once:** hold **Ctrl** and click channels to pick them. Moving one of their faders moves them all by the same dB, and mute, solo and the send buttons act on all of them. **More…** in the bar at the top has more. **Esc** lets go of them.
 
 **Copy settings to** in a channel's right-click menu puts its level, sends and sound on another channel. It's one step to undo.
+
+### Signal map
+
+**⋯ → Signal map…** draws your whole setup: apps on the left, inputs in the middle, outputs on the right, with a cable for every connection. Cables light up with the sound going through them. Pull a cable from an app to an input, or from an input to an output, to connect them, and double-click a cable to unplug it. Without a mouse, press **Enter** on one end and then on the other.
 
 ### Rearranging channels
 
@@ -308,6 +324,8 @@ On Banana and Standard, **Mix** opens **Your mix and your stream** instead: ways
 
 Nothing changes until you press **Try these levels**. Then **Keep them** or **Put it back**. Channels that were silent stay as they are.
 
+**Keep it balanced while I play** goes on doing this by itself. It turns a loud game or a quiet friend down or up a little at a time, never further than the limit you choose (3, 6 or 9 dB). Move a fader yourself and that counts as how you like it. While it's on, a **Live balance** button above the inputs shows it's working. A shortcut, MIDI button or chat command can switch it on and off (**Live balance on or off**).
+
 ### Mix history, and comparing two mixes
 
 **⋯ → Mix history and compare…**, or a right-click on **Undo**, lists what you changed in this window since it opened, up to 100 steps. Click a line to go back to just after it, or a later one to go forward again.
@@ -319,6 +337,8 @@ Nothing changes until you press **Try these levels**. Then **Keep them** or **Pu
 Hold a shortcut and a small mixer shows over your game, with the channels you see in the mixer (up to 10). The last one is the game itself, or whichever app you're using: its own volume in Windows, once it has made sound. Set it up under **Settings → Controls & remote → In-game mixer**; **Add the shortcut** uses **Ctrl+Alt+G**.
 
 While you hold it, the mouse wheel changes the level, left and right click choose the channel and the middle button mutes. The arrow keys work too, and so do a gamepad's D-pad and **A**. Let go and it's gone. While it's showing, the game doesn't get the mouse wheel or clicks. It shows over games in borderless or windowed mode, not in exclusive fullscreen.
+
+After the channels come your scenes, your output profiles and the music that's playing. On a scene or output, the wheel picks another one and it switches when you let go. On music, the wheel skips and the middle button plays or pauses. Turn these cards off with **Scenes, output profiles and music under the channels**.
 
 ### Surround sound: every channel, and auto upmix
 
@@ -495,7 +515,7 @@ Which channels accept apps: Voicemeeter's own virtual inputs (VAIO, AUX and, on 
 
 In **Apps → Audio Flow → Audio route inspector**, choose an app to compare its saved route with its live Windows playback device, Voicemeeter input, and enabled outputs. The trace shows the exact endpoint name, so you can distinguish **CABLE-A Input** from **CABLE-A In 16ch**, even when both feed the same mixer input. It also flags mute, minimum levels, missing devices, and inputs without enabled routes.
 
-**Audio Flow** shows those paths together. Select an app, input, or output to highlight its connections. Dotted lines mark estimated or interrupted routes. **Apps → Saved assignments** accepts an executable name or a browsed `.exe`. The assignment takes effect when the app opens a Windows audio session.
+**Audio Flow** shows those paths together. Select an app, input, or output to highlight its connections. Dotted lines mark estimated or interrupted routes. **Apps → Saved assignments** accepts an executable name or a browsed `.exe`. The assignment takes effect when the app opens a Windows audio session. When several apps are assigned to playback devices this PC no longer has, for example after reinstalling a virtual cable, **Remove old entries** clears them all at once, with **Undo**.
 
 Open **Guided audio test** there to play distinct tones through your game and chat inputs, or send a tone through an input and hear the recording from your stream bus. Choose a physical playback device for stream and mic playback. The mic comparison captures the same four-second take before and after an active Sleekmeeter chain, matches the playback levels, and keeps the take in memory while the test is open.
 
@@ -526,11 +546,19 @@ In **Settings → Connected apps → OBS Studio**, connect Sleekmeeter to OBS (i
 - **After-stream report:** when your stream ends, a message says how it sounded and opens a report: how long it was, its loudness against your target, clipping, silence, how long you talked while muted and how far your voice was above the rest, with up to three things to change. **Stream → After-stream reports…** has the last 10. It needs the OBS link, and streams shorter than a minute are left out. Only these totals are kept, on your PC. Turn it off under **After-stream report**.
 - **Music off stream:** keeps your music out of the stream (and your VODs) while you still hear it. Play your music app into one channel (drag it there under **Apps**), choose that channel, and choose when: while you're live, while OBS records, either, or only when you press its key. Sleekmeeter switches that channel's button for the stream output off (with a fade on Potato) and back on afterwards. **Stream → Music off stream**, a shortcut, a Twitch command, a Stream Deck key or Sleekmeeter Remote switches it by hand until OBS next starts or stops. Turning the button back on yourself also ends it.
 
+### Show runner
+
+**Stream → Show runner…** is a list of cues for a stream: an intro, the game, a break, the end. Each cue has a name, a note to yourself, a length if you like, and steps such as loading a scene, playing a sound, switching OBS or muting your mic. **Start with an example** fills in a list to change.
+
+One button takes you to the next cue. While a show is on, a bar above the inputs has that button and the time left. The time turns red when a cue runs over, or tick **Then go on by itself** and the next one starts when the time is up. The phone page's **Scenes** tab and the **Show runner** key on the Stream Deck have the button too, and the action **Show: go to a cue** works from shortcuts, MIDI buttons and chat commands.
+
 ### Instant replay
 
 Turn on **Settings → Streaming → Instant replay** and Sleekmeeter keeps the last 15 to 120 seconds of your stream output in memory. Choose **Stream → Save a replay** (or use a shortcut, a Twitch command such as `!clip`, a Stream Deck key or Sleekmeeter Remote) and they're saved as a WAV file in **Music\Sleekmeeter replays**, for clipping a funny moment without OBS's replay buffer. Nothing is written to disk until you save, and nothing leaves your PC. It listens to the stream output through Windows (**Voicemeeter Out B2**); pick another of Voicemeeter's outputs under **Of**.
 
 **Listen back first:** right-click **Save a replay**, or choose **Listen back and trim…** in the message after saving. Drag the ends of the waveform to the part you want, press **Listen**, give it a name and save. **Take the last seconds again** starts over with what just played.
+
+**Make a sound button** in the same window turns the part you kept into a button on the soundboard.
 
 ### Mic level
 
@@ -618,6 +646,10 @@ In **Edit** mode every sound also gets a **Group** box and a **Key** button. Typ
 
 Sounds can also be played from a **shortcut** or a **Twitch chat command** (the action *Play a sound*), and **Stop one sound** stops just that one.
 
+**Record…** makes a new sound from your mic, or from one of Voicemeeter's outputs, up to a minute long. Trim it and give it a name afterwards. **From a replay…** does the same with what was just heard on your stream.
+
+**Give it a look…**, in a sound's **Sound…** window, sets the button's colour and puts an emoji, a few letters or a picture on it. You can paste a picture with **Ctrl+V**. The phone page shows the same looks.
+
 ### Music controls and the sleep timer
 
 **Music: play or pause**, **play**, **pause**, **next track** and **previous track** are actions for shortcuts, macros, MIDI and Sleekmeeter Remote, and most of them for chat commands. They control whatever Windows shows as playing, such as Spotify or a browser. For a break, make a macro with **Be right back** and **Music: pause**.
@@ -659,6 +691,8 @@ Under **Settings → Controls & remote → Sleekmeeter Remote** there is a secon
 
 **Show the song that's playing on the overlay** adds the title and artist from Spotify and other apps that tell Windows what they play. Browsers are left out unless you also tick **Also what a web browser plays**, because then your viewers see the titles of videos you watch too.
 
+**Design the overlay…**, beside the address, lets you arrange it yourself. Drag the parts where you want them on a preview and set the size of each: the muted and BRB badge, the mic meter, who's talking in Discord, the song with its album art, the last sound, channel levels and a clock. Its colours can match the mixer or be any theme. Changes show in OBS right away. Make the Browser source as big as your canvas, for example 1920 × 1080. Who's talking needs Discord connected in **Settings → Connected apps**.
+
 ### Chat commands and stream events
 
 Let chat, or just your mods, run things while you stream. In **Settings → Connected apps → Chat commands and stream events**, enter your channel name and add commands such as `!brb` (Be right back), `!scene` (load a scene) or `!sound` (play a sound). Leave the last box empty and the command uses what's typed after it, so `!sound airhorn` plays *airhorn* and `!scene Gaming` loads *Gaming*. Other actions include muting a channel, changing one app's volume, switching output profiles, ducking and recording.
@@ -683,6 +717,8 @@ The key stays on this PC and is left out of backups. Sleekmeeter reads the chat 
 **Sleekmeeter Remote** connects Sleekmeeter to other things on your own network: a phone or tablet and the Stream Deck plugin control it, and the OBS overlay shows its status. Turn it on under **Settings → Controls & remote → Sleekmeeter Remote**, and choose **Who can connect**: phones and tablets on this network, this PC only, or the network but only this PC while Windows calls the network Public. Connections from outside your own network are always refused.
 
 **On a phone or tablet:** scan the QR code with the camera of a device on the same Wi-Fi, or open the address it shows. To keep it as an app, choose **Add to Home Screen** in the browser's share or menu button. **Be right back** is always at the top, and the rest is in tabs: **Mixer** (faders, meters, mute, solo and where each input goes), **Scenes** (also macros, sounds and output profiles), **Apps** (each app's volume), **EQ** (on or off, A or B, and your presets) and **Stream** (the go-live check, OBS, **Music off stream**, **Save replay** and more, once they're set up). Ending the stream or a recording asks you to tap twice. The page speaks the same language as Sleekmeeter. The long code in the address is the password, so don't share it, and **Make a new key** signs out every phone and the Stream Deck plugin. It never leaves your home network and nothing is sent to the internet. The first time, Windows asks to allow Sleekmeeter on private networks.
+
+The page uses your mixer's theme, or plain dark if you prefer (**Phone colours**). Turn the phone sideways for upright faders. On Potato, **Whose mix the faders set** gives the faders to one output, so you can change what your headphones or your stream get from your phone.
 
 **Guest address:** tick **A second address for someone else, with only what I allow** and choose what they may do: play sounds from the soundboard, control the music, and set the level and mute of one channel. Their page shows only that, and Sleekmeeter refuses anything else from it. **Make a new guest key** shuts them out without signing out your own devices. The guest key isn't in the setups you export.
 
@@ -713,6 +749,10 @@ If a knob turns without end, choose one of the three **Endless knob** types for 
 Under it, the **Listening summary** shows, for each output, how long it played sound today and how long it was loud (above −10 dB on its meter, or the level you pick in **Count as loud above**), plus totals for the last 7 days. If an output has been loud for over an hour today, it suggests a break or a **Volume limit**. It counts while Sleekmeeter is open and Level history is on, is saved on this PC only, and has its own switch and **Clear summary** button.
 
 ![Level history: a line for each channel and a summary table](screenshots/history.png)
+
+### Your year in sound
+
+**⋯ → Your year in sound…** looks back at the year: how long you listened, the apps, scenes, sounds and artists that came up most, and the time of day you're at your loudest. The last card is a picture you can copy and share. Sleekmeeter counts while it's open. It's all kept on this PC only and never sent anywhere. Switch counting off, or delete what was counted, in the same window.
 
 ### Tray volume panel
 
@@ -746,6 +786,14 @@ Then give a shortcut, MIDI button, Stream Deck key, chat command or automatic ru
 Tick **Include app volumes, and which channel each app plays on** before saving to keep each app's Windows volume, mute and channel in the scene too. It works for a whole scene, and with **Save selected controls only**, where you can leave every channel unticked to save only the apps. Loading it changes only the apps in it. One that isn't open gets its channel when it starts, but keeps the volume it had. App volumes stay out of scenes you share.
 
 In **Scenes**, **Update** saves the mix as it is now over a scene (press it twice). A scene that only covers some channels or controls keeps covering the same ones. **Rename** also changes the name in your rules, shortcuts, MIDI buttons, Twitch commands and OBS settings. Stream Deck keys follow too (plugin 0.25). Keys on a page you don't have open keep working, and change their name when you open it.
+
+### Trying a scene, and its own fade
+
+**Listen first** on a scene loads it and lets you switch back and forth between it and what you had. Then **Keep it** or **Go back**. Beside it you can give the scene a fade of its own, from no fade to 20 seconds, instead of the one all scenes use.
+
+### Scene morph
+
+Under **Scenes → Scene morph**, choose two scenes and a slider glides between them: levels move together, muted channels fade, and sends switch halfway. **Glide →** moves it by itself over the time you choose. **Pin the slider above the inputs** keeps it in the mixer. A MIDI knob or fader, a shortcut or the **Scene morph dial** on the Stream Deck can move it too. Load each scene once first, so Sleekmeeter knows its levels.
 
 ### Switching scenes automatically
 

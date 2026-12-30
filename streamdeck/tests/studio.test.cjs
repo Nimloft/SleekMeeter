@@ -230,3 +230,8 @@ test('Keys follow what was renamed in Sleekmeeter, and leave a name that is stil
  for(const [a,s] of [['scene',{scene:'Late night'}],['scene',{scene:'@next'}],['scene',{scene:'Deleted'}],['sound',{sound:'Horn'}],['output',{}],['mute',{channel:'Strip[0]'}]])assert.equal(studio.followRenames(a,s,st),null);
  assert.equal(studio.followRenames('scene',{scene:'Gaming'},{scenes:[]}),null);
 });
+test('A Theme key set to a retired theme shows the theme Sleekmeeter now switches to',()=>{
+ const key=(theme,now)=>decodeURIComponent(studio.renderKey({action:'theme',settings:{theme}},{status:'ok',st:{theme:now},chan:()=>null,gainOf:()=>0,muteOf:()=>false,routeOf:()=>true,breath:()=>1}));
+ assert.equal(key('snowfall','totality'),key('totality','totality'));assert.match(key('snowfall','abyss'),/Totality/i);
+ for(const id of Object.values(studio.RETIRED_THEMES))assert.ok(studio.THEMES.some(t=>t[0]===id),id);
+});

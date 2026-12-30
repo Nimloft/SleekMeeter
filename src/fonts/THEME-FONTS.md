@@ -4,7 +4,7 @@ Bundled so the themes look the same offline. Latin subsets in WOFF2, from Google
 
 | Font | Used by | Licence |
 |---|---|---|
-| Inter | Liquid Glass, OLED black | SIL Open Font License 1.1 (`OFL.txt`) |
+| Inter | Liquid Glass, OLED black, Totality | SIL Open Font License 1.1 (`OFL.txt`) |
 | Space Grotesk | Block, Graphite, Holo | SIL OFL 1.1 |
 | Archivo Black | Block | SIL OFL 1.1 |
 | VT323 | Terminal, Glitch | SIL OFL 1.1 |
@@ -13,7 +13,7 @@ Bundled so the themes look the same offline. Latin subsets in WOFF2, from Google
 | IBM Plex Mono | Terminal, Glitch | SIL OFL 1.1 |
 | Press Start 2P | Arcade | SIL OFL 1.1 |
 | Silkscreen | Arcade | SIL OFL 1.1 |
-| Nunito | Nordic, Snowfall | SIL OFL 1.1 |
+| Nunito | Nordic | SIL OFL 1.1 |
 | Fredoka | Bubblegum, Bricks, Clay | SIL OFL 1.1 |
 | Saira Semi Condensed | Console, the default | SIL OFL 1.1 |
 

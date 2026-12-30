@@ -42,8 +42,9 @@ function mixCoachLevels(lv) {
   mixCoach.last = now;
   for (const ch of mixCoachInputs()) {
     const pair = (lv.inputs || [])[ch.i];
-    // Muted, or the fader all the way down: it isn't part of what you hear.
-    if (!pair || ch.data.mute || ch.data.gain <= MIN_DB) continue;
+    // Muted, or the fader all the way down: it isn't part of what you hear. While talk-over
+    // ducking holds it down, it plays lower than its fader says, so that isn't its level.
+    if (!pair || ch.data.mute || ch.data.ducked || ch.data.gain <= MIN_DB) continue;
     const level = Math.max(pair[0], pair[1]) - ch.data.gain;
     if (level < -50) continue; // silence, or only noise
     const h = mixCoach.heard.get(ch) || { power: 0, secs: 0 };
@@ -84,7 +85,7 @@ function paintMixCoach() {
         pick.setAttribute("aria-label", `What ${displayName(ch)} is`);
         for (const [v, [label]] of Object.entries(MIX_ROLES)) { const o = new Option(label, v); o.dataset.i18n = ""; pick.append(o); }
         pick.value = mixRole(ch);
-        pick.addEventListener("change", () => { settings.mixRoles = { ...(settings.mixRoles || {}), [ch.prefix]: pick.value }; saveSettings(); });
+        pick.addEventListener("change", () => { settings.mixRoles = { ...(settings.mixRoles || {}), [ch.prefix]: pick.value }; if (LM().on) LM().roles = liveMixRoles(); saveSettings(); });
         li.append(pick, Object.assign(document.createElement("span"), { className: "mc-heard" }));
         li.lastChild.dataset.key = ch.key;
         return li;
@@ -96,9 +97,10 @@ function paintMixCoach() {
   }
   for (const s of list.querySelectorAll(".mc-heard")) {
     const ch = chans.find((x) => x.key === s.dataset.key), heard = state === "listening" && (c.heard.get(ch)?.secs || 0) >= 2;
-    const text = heard ? "Heard" : state === "listening" ? "Waiting…" : "";
+    const live = state !== "listening" && liveMixNow?.on ? liveMixNow.channels[ch.prefix] : null;
+    const text = live ? (!live.heard ? "Waiting…" : Math.abs(live.by) < 0.1 ? "In balance" : `${live.by > 0 ? "+" : "−"}${Math.abs(live.by).toFixed(1)} dB`) : heard ? "Heard" : state === "listening" ? "Waiting…" : "";
     if (s.textContent !== text) s.textContent = text;
-    s.classList.toggle("on", heard);
+    s.classList.toggle("on", heard || !!live?.moving);
   }
 }
 let mixCoachTimer = 0;
@@ -139,8 +141,36 @@ function openMixCoach() {
   mixCoach = null;
   $("#mixCoachList").dataset.built = "";
   if (!mixCoachDlg.open) mixCoachDlg.showModal();
+  syncLiveMix();
   paintMixCoach();
+  pollLiveMix();
 }
+
+/* ---------- live balance (livemix.rs) ---------- */
+const LM = () => (settings.liveMix = Object.assign({}, DEFAULT_SETTINGS.liveMix, settings.liveMix));
+let liveMixNow = null, liveMixTimer = 0;
+const liveMixRoles = () => Object.fromEntries(mixCoachInputs().map((ch) => [ch.prefix, mixRole(ch)]));
+function syncLiveMix() {
+  const l = LM();
+  $("#liveMixOn").checked = !!l.on;
+  $("#liveMixOpts").hidden = !l.on;
+  $("#liveMixLimit").value = String([3, 6, 9].find((n) => l.limit <= n) || 9);
+  $("#liveMixPill").hidden = SIDE || !l.on;
+}
+async function pollLiveMix() {
+  clearTimeout(liveMixTimer);
+  if (!mixCoachDlg.open) return;
+  liveMixNow = LM().on ? await engine.liveMixStatus().catch(() => null) : null;
+  if (!mixCoachDlg.open) return;
+  paintMixCoach();
+  liveMixTimer = setTimeout(pollLiveMix, 600);
+}
+$("#liveMixOn").addEventListener("change", (e) => {
+  Object.assign(LM(), { on: e.target.checked, roles: liveMixRoles() });
+  saveSettings(); syncLiveMix(); setTimeout(pollLiveMix, 250);
+});
+$("#liveMixLimit").addEventListener("change", (e) => { LM().limit = +e.target.value; saveSettings(); });
+$("#liveMixPill").addEventListener("click", () => openMixCoach());
 $("#mixCoachStart").addEventListener("click", startMixCoach);
 $("#mixCoachAgain").addEventListener("click", startMixCoach);
 $("#mixCoachStop").addEventListener("click", finishMixCoach);
@@ -252,7 +282,9 @@ $("#gameMixAdd").addEventListener("click", () => {
   if (taken) $(".keys", row).click(); else $(".keys", row).focus();
 });
 $("#gameMixTry").addEventListener("click", () => engine.gameMixerTry().catch(fail));
+$("#gameMixCards").addEventListener("change", (e) => { settings.gameMixCards = e.target.checked; saveSettings(); });
 function paintGameMix() {
+  $("#gameMixCards").checked = settings.gameMixCards !== false;
   const h = (settings.hotkeys || []).find((x) => x.action === "gamemixer" && x.keys);
   $("#gameMixAdd").hidden = !!h;
   $("#gameMixKeys").textContent = h ? `Hold ${keysText(h.keys)} to show it.` : "";

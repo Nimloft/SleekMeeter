@@ -1,6 +1,6 @@
 {
   "Name": "Sleekmeeter",
-  "Version": "0.25.0.5",
+  "Version": "0.25.0.6",
   "Author": "Nimloft",
   "SupportURL": "https://discord.gg/9C76hdZ5qu",
   "Description": "Studio live controls for Sleekmeeter: channel and app volume dials, live meters, and Now Playing with Windows media-session artwork and timeline.",
@@ -275,7 +275,7 @@
       "Name": "Level step",
       "UUID": "com.nimloft.sleekmeeter.level",
       "Icon": "imgs/actions/level",
-      "Tooltip": "Turn a channel up or down, or jump to a level.",
+      "Tooltip": "Turn a channel up or down, or jump to a level: on every output, or only on one, such as A3 (Voicemeeter Potato).",
       "Controllers": [
         "Keypad"
       ],
@@ -471,6 +471,23 @@
       "States": [
         {
           "Image": "imgs/keys/record",
+          "ShowTitle": false
+        }
+      ]
+    },
+    {
+      "Name": "Show runner",
+      "UUID": "com.nimloft.sleekmeeter.showcue",
+      "Icon": "imgs/actions/scene",
+      "Tooltip": "Take your show to the next cue: intro, game, break, outro. Plan it in Sleekmeeter.",
+      "Controllers": [
+        "Keypad"
+      ],
+      "PropertyInspectorPath": "ui/pi.html",
+      "UserTitleEnabled": false,
+      "States": [
+        {
+          "Image": "imgs/keys/scene",
           "ShowTitle": false
         }
       ]
@@ -789,6 +806,32 @@
       "States": [
         {
           "Image": "imgs/keys/output",
+          "ShowTitle": false
+        }
+      ]
+    },
+    {
+      "Name": "Scene morph dial",
+      "UUID": "com.nimloft.sleekmeeter.morphdial",
+      "Icon": "imgs/actions/scene",
+      "Tooltip": "Glide between two scenes: turn to move the whole mix from one to the other. Press or tap to glide there by itself.",
+      "Controllers": [
+        "Encoder"
+      ],
+      "PropertyInspectorPath": "ui/pi.html",
+      "UserTitleEnabled": false,
+      "Encoder": {
+        "layout": "layouts/channel.json",
+        "Icon": "imgs/keys/scene",
+        "TriggerDescription": {
+          "Rotate": "More of one scene or the other",
+          "Push": "Glide to the other scene",
+          "Touch": "Glide to the other scene"
+        }
+      },
+      "States": [
+        {
+          "Image": "imgs/keys/scene",
           "ShowTitle": false
         }
       ]

@@ -200,6 +200,11 @@ function buildFields() {
     h += row("Dial press", `<select data-k="press">${opts([{ v: "centre", t: "Back to centre" }, { v: "none", t: "Do nothing" }], settings.press || "centre")}</select>`);
     h += row("Touch", `<select data-k="tap">${opts([{ v: "centre", t: "Tap to centre" }, { v: "none", t: "Do nothing" }], settings.tap || "centre")}</select>`);
     h += `<p class="hint">Turn left for more game and right for more chat, the way the Game / Chat slider in Sleekmeeter works. Choose your game and chat inputs first with the Game / Chat button above the inputs in Sleekmeeter.</p>`;
+  } else if (action === "morphdial") {
+    h += row("Dial step", `<select data-k="step">${opts([{ v: "2", t: "2 per click" }, { v: "5", t: "5 per click" }, { v: "10", t: "10 per click" }], String(settings.step || "5"))}</select>`);
+    h += row("Dial press", `<select data-k="press">${opts([{ v: "glide", t: "Glide to the other scene" }, { v: "none", t: "Do nothing" }], settings.press || "glide")}</select>`);
+    h += row("Touch", `<select data-k="tap">${opts([{ v: "glide", t: "Glide to the other scene" }, { v: "none", t: "Do nothing" }], settings.tap || "glide")}</select>`);
+    h += `<p class="hint">Turn to glide between two scenes: levels move together, muted channels fade and sends switch halfway. Choose the two scenes first in Sleekmeeter: Scenes → Scene morph.</p>`;
   } else if (action === "outbalancedial") {
     h += row("Dial step", `<select data-k="step">${opts([{ v: "2", t: "2 per click" }, { v: "5", t: "5 per click" }, { v: "10", t: "10 per click" }], String(settings.step || "5"))}</select>`);
     h += row("Dial press", `<select data-k="press">${opts([{ v: "centre", t: "Back to centre" }, { v: "none", t: "Do nothing" }], settings.press || "centre")}</select>`);
@@ -207,14 +212,17 @@ function buildFields() {
     h += `<p class="hint">Turn toward the output you want to hear more, for example your headphones or your speakers. The other one gets quieter. Choose the two outputs first in Sleekmeeter: ⋯ → Output balance. Voicemeeter Banana and Potato only.</p>`;
   } else if (action === "replay") {
     h += `<p class="hint">Saves the last seconds of your stream to Music\\Sleekmeeter replays. Turn it on first in Sleekmeeter: Settings → Streaming → Instant replay. The key shows a tick when the replay is saved.</p>`;
+  } else if (action === "showcue") {
+    h += row("When pressed", `<select data-k="what">${opts([{ v: "next", t: "Go to the next cue" }, { v: "prev", t: "Go back a cue" }, { v: "stop", t: "End the show" }], settings.what || "next")}</select>`);
+    h += `<p class="hint">The key shows the cue that's on and the one that's next. It turns red when a cue runs over its time. Plan your show first in Sleekmeeter: Stream → Show runner.</p>`;
   } else if (action === "musicguard") {
     h += `<p class="hint">Takes your music channel off the stream while you still hear it, and puts it back with the next press. Amber with a slash means it's off the stream. Set it up first in Sleekmeeter: Settings → Streaming → Going live → Music off stream.</p>`;
   } else if (action === "mute") {
     h += row("Channel", channelSelect());
   } else if (action === "level") {
     h += row("Channel", channelSelect());
-    h += row("What it does", `<select data-k="mode">${opts([{ v: "up", t: "Turn up" }, { v: "down", t: "Turn down" }, { v: "set", t: "Jump to a level" }], settings.mode || "up")}</select>`);
     h += row("Output", `<select data-k="bus">${opts([{ v: "main", t: "Main level (every output)" }, ...["A1", "A2", "A3", "A4", "A5", "B1", "B2", "B3"].map((x) => ({ v: x, t: `Only on ${x}` }))], settings.bus || "main")}</select>`);
+    h += row("What it does", `<select data-k="mode">${opts([{ v: "up", t: "Turn up" }, { v: "down", t: "Turn down" }, { v: "set", t: "Jump to a level" }], settings.mode || "up")}</select>`);
     h += row((settings.mode || "up") === "set" ? "Level (dB)" : "Amount (dB)", `<input type="number" data-k="amount" step="0.5" min="-60" max="12" value="${esc(settings.amount !== undefined ? settings.amount : 2)}">`);
     if ((settings.mode || "up") !== "set") h += row("Hold to repeat", `<input type="checkbox" data-k="repeat" aria-label="Hold to repeat" ${settings.repeat !== false ? "checked" : ""}>`);
     h += '<p class="hint">Pick an output to change this input\'s level on that output only (Voicemeeter Potato), for example game +2 dB in your headphones (A1) without changing your stream. Hold the key to keep stepping.</p>';
@@ -232,7 +240,7 @@ function buildFields() {
     h += `<p class="hint">How loud your stream is in LUFS against your target: green on target, amber too quiet, red too loud. Press to start the whole-stream reading again. Turn it on first in Sleekmeeter: Settings → Streaming → Going live → Stream loudness.</p>`;
   } else if (action === "theme") {
     const themes = (lists && lists.themes) || [];
-    h += row("Theme", `<select data-k="theme">${opts([{ v: "random", t: "Random theme" }, ...themes.map((t) => ({ v: t[0], t: t[1] }))], settings.theme || "", "Next theme")}</select>`);
+    h += row("Theme", `<select data-k="theme">${opts([{ v: "random", t: "Random theme" }, ...themes.map((t) => ({ v: t[0], t: t[1] }))], (lists && lists.retiredThemes && lists.retiredThemes[settings.theme]) || settings.theme || "", "Next theme")}</select>`);
     h += `<p class="hint">Switches Sleekmeeter to this theme, to the next one in the list, or to a random one (from those ticked for Theme on start, if any), each press.</p>`;
   } else if (action === "audiofix") {
     h += row("When pressed", `<select data-k="what">${opts([{ v: "fix", t: "Fix my audio" }, { v: "restart", t: "Restart the audio engine" }], settings.what || "fix")}</select>`);

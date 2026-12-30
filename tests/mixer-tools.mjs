@@ -138,6 +138,11 @@ try {
       planMix([{ role: 'game', level: -10, gain: -4 }, { role: 'music', level: -10, gain: 0 }]), planMix([])];
     const a = ${input(5)}, b = ${input(7)}, was = [a.gain, b.gain], steps = mixerUndo.length;
     openMixCoach(); startMixCoach();
+    // Held down by talk-over ducking: not its own level, so it isn't counted.
+    const lv = { inputs: { 5: [-20, -20], 7: [-20, -20] }, outputs: [] }, duck = b.data.ducked, mute = [a.data.mute, b.data.mute];
+    a.data.mute = b.data.mute = false; b.data.ducked = true; mixCoach.heard = new Map(); mixCoachLevels(lv);
+    const counted = [mixCoach.heard.has(a), mixCoach.heard.has(b)];
+    b.data.ducked = duck; [a.data.mute, b.data.mute] = mute;
     settings.mixRoles = { 'Strip[5]': 'voice', 'Strip[7]': 'music' };
     mixCoach.heard = new Map([[a, { power: 0.01 * 20, secs: 20 }], [b, { power: 0.01 * 20, secs: 20 }]]);
     finishMixCoach();
@@ -146,8 +151,8 @@ try {
     const tried = b.gain === Math.round((was[0] - 12) * 2) / 2, oneStep = mixerUndo.length === steps + 1;
     $('#mixCoachBack').click(); await sleep(900);
     mixCoachDlg.close();
-    return { sums, untouched, tried, oneStep, back: a.gain === was[0] && b.gain === was[1] };`);
-  assert.deepEqual(coach, { sums: [[0, -16, -12, null], [-4, -10, ], []].map((l) => l), untouched: true, tried: true, oneStep: true, back: true });
+    return { sums, counted, untouched, tried, oneStep, back: a.gain === was[0] && b.gain === was[1] };`);
+  assert.deepEqual(coach, { sums: [[0, -16, -12, null], [-4, -10, ], []].map((l) => l), counted: [true, false], untouched: true, tried: true, oneStep: true, back: true });
 
   // 6. The in-game mixer: its shortcut, and what its page draws.
   const shortcut = await step(`
@@ -294,8 +299,14 @@ try {
     channels.push({ kind: 'app', i: 0, name: 'A game with a long name', own: true, volume: 80, mute: false });
     document.body.style.width = '1024px'; showGameMix({ theme: 'glass', chosen: 3, channels });
     const on = [...document.querySelectorAll('.ch.on')];
-    return [document.querySelectorAll('.ch').length, on.length, on[0].querySelector('.value').textContent, document.getElementById('panel').offsetWidth <= 1012, document.getElementById('panel').offsetHeight <= 238];
+    return [document.querySelectorAll('.ch').length, on.length, on[0].querySelector('.value').textContent, document.getElementById('panel').offsetWidth <= 1012, document.getElementById('panel').offsetHeight <= 318];
   })()`), [11, 1, 'Muted', true, true]);
+  assert.deepEqual(await run(`(() => {
+    showGameMix({ theme: 'glass', chosen: 1, channels: [{ kind: 'strip', i: 0, name: 'Mic', gain: 0 }], cards: [{ kind: 'scene', text: 'Late night', at: 2, of: 5, picked: true }, { kind: 'music', text: 'Song', more: 'Band' }] });
+    const c = [...document.querySelectorAll('.card')];
+    return [c.length, c[0].className, c[0].innerText.replace(/\\s+/g, ' ').trim(), document.getElementById('hint').textContent, document.querySelectorAll('.ch.on').length, document.getElementById('panel').offsetHeight <= 318];
+  })()`), [2, 'card on picked', 'Late night Scene 2/5', 'Wheel: choose a scene · Let go: load it', 0, true], 'The in-game mixer: scene, output and music cards');
+  await run(`showGameMix({ theme: 'glass', chosen: 3, channels: [...Array(4)].map((_, i) => ({ kind: 'strip', i, name: 'Ch ' + i, gain: -6 })).concat({ kind: 'app', i: 0, name: 'A game', own: true, volume: 80, mute: false }) })`);
   assert.deepEqual(await run(`(() => { const app = [...document.querySelectorAll('.ch')].at(-1); return [app.querySelector('.value').textContent, app.classList.contains('first-out'), app.querySelector('.fill').style.transform]; })()`), ['80%', true, 'scaleY(0.8)']);
 
   assert.deepEqual(errors, [], 'No uncaught browser exceptions');

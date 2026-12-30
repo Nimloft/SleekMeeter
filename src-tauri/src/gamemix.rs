@@ -3,7 +3,8 @@
 //! The window never takes the focus and lets clicks through, so the game carries on underneath.
 //! While it's open the mouse wheel turns the chosen channel up and down, left and right click choose
 //! another and the middle button mutes; the game doesn't get those. The arrow keys and a gamepad's
-//! D-pad and A work too, and those the game does see. All of it is read here and the page
+//! D-pad and A work too, and those the game does see. Under the channels are the scene, the outputs
+//! and the music: the wheel picks another and it's switched when you let go (or middle click). All of it is read here and the page
 //! (gamemix.html) only draws. It can't show over a game in exclusive fullscreen: nothing can
 //! without changing the game.
 
@@ -18,13 +19,19 @@ use std::time::{Duration, Instant};
 use tauri::{AppHandle, Emitter, Manager, PhysicalPosition, PhysicalSize, WebviewWindow};
 
 pub const LABEL: &str = "gamemix";
-const SIZE: (f64, f64) = (1024.0, 250.0);
+const SIZE: (f64, f64) = (1024.0, 330.0);
 /// As many channels as fit, with the app in front beside them.
 const MOST: usize = 10;
 const STEP_DB: f32 = 2.0;
 /// The app in front: what it's called among the channels, and its step in percent.
 const APP: &str = "App";
 const STEP_APP: f32 = 5.0;
+/// The cards under the channels, among what can be chosen.
+const SCENE: &str = "Scene";
+const OUTPUT: &str = "Output";
+const MUSIC: &str = "Music";
+/// Skipping songs with the wheel: not a dozen at once.
+const SKIP: Duration = Duration::from_millis(450);
 /// A release that never arrives (the PC locked, a game took the keys) doesn't leave it up.
 const LONGEST: Duration = Duration::from_secs(60);
 
@@ -41,6 +48,21 @@ struct Front {
     volume: f32,
     mute: bool,
 }
+/// What the cards offer, and what was picked on them but not switched to yet.
+#[derive(Default)]
+struct Cards {
+    on: bool,
+    scenes: Vec<String>,
+    outputs: Vec<String>,
+    /// Title and artist.
+    song: Option<(String, String)>,
+    scene: Option<String>,
+    output: Option<String>,
+    skipped: Option<Instant>,
+}
+static CARDS: Mutex<Option<Cards>> = Mutex::new(None);
+/// The shortcut was let go of, rather than something else closing it.
+static LET_GO: AtomicBool = AtomicBool::new(false);
 /// With when it was last changed here: what Windows says is a moment behind that.
 static FRONT: Mutex<(Option<Front>, Option<Instant>)> = Mutex::new((None, None));
 
@@ -156,7 +178,13 @@ pub fn try_it(app: &AppHandle) {
     open(app, Duration::from_secs(8));
 }
 
-/// The shortcut came up, or the shortcuts changed.
+/// The shortcut came up: what was picked is switched to.
+pub fn release() {
+    LET_GO.store(true, Ordering::SeqCst);
+    close();
+}
+
+/// Put it away.
 pub fn close() {
     OPEN.store(false, Ordering::SeqCst);
 }
@@ -166,6 +194,7 @@ fn open(app: &AppHandle, longest: Duration) {
         return; // Windows repeats a held key
     }
     let turn = TURN.fetch_add(1, Ordering::SeqCst) + 1;
+    LET_GO.store(false, Ordering::SeqCst);
     let app = app.clone();
     std::thread::spawn(move || {
         let w = match window(&app) {
@@ -206,6 +235,11 @@ fn watch_front(turn: u64) {
                 front.0 = now;
             }
             drop(front);
+            let song = crate::media::song(false);
+            if let Some(c) = CARDS.locked().as_mut() {
+                let text = |k: &str| song[k].as_str().unwrap_or("").to_string();
+                c.song = song.is_object().then(|| (text("title"), text("artist")));
+            }
             std::thread::sleep(Duration::from_millis(400));
         }
     });
@@ -233,11 +267,93 @@ fn change_front(app: &AppHandle, wheel: i32, mutes: i32) {
     front.1 = Some(Instant::now());
 }
 
+/// The scenes and output profiles to choose from.
+fn cards(app: &AppHandle) -> Cards {
+    let state = app.state::<Settings>();
+    let s = state.0.locked();
+    if s["gameMixCards"] == false {
+        return Cards::default();
+    }
+    Cards {
+        on: true,
+        scenes: crate::scene_list().unwrap_or_default(),
+        outputs: crate::outputs::profiles(&s).iter().filter_map(|p| p["name"].as_str().map(String::from)).collect(),
+        ..Cards::default()
+    }
+}
+
+/// `by` further down the list from `now`, stopping at its ends.
+fn along(list: &[String], now: Option<&str>, by: i32) -> Option<String> {
+    let at = match now.and_then(|n| list.iter().position(|x| x == n)) {
+        Some(i) => i as i32 + by,
+        None => if by > 0 { by - 1 } else { list.len() as i32 + by },
+    };
+    list.get(at.clamp(0, list.len().max(1) as i32 - 1) as usize).cloned()
+}
+
+fn output_now(app: &AppHandle) -> Option<String> {
+    app.state::<Vm>().last.locked()["outputProfile"].as_str().map(String::from)
+}
+
+/// The wheel or the middle button on one of the cards.
+fn change_card(app: &AppHandle, key: &str, wheel: i32, mutes: i32) {
+    let mut held = CARDS.locked();
+    let Some(c) = held.as_mut() else { return };
+    // Rolling up goes up the list.
+    if wheel != 0 {
+        if key == MUSIC {
+            if c.skipped.is_none_or(|t| t.elapsed() > SKIP) {
+                c.skipped = Some(Instant::now());
+                control(if wheel > 0 { "previous" } else { "next" });
+            }
+        } else {
+            let (list, now, pick) = if key == SCENE { (&c.scenes, Some(fades::last_scene()), &mut c.scene) } else { (&c.outputs, output_now(app), &mut c.output) };
+            let next = along(list, pick.as_deref().or(now.as_deref()), -wheel);
+            *pick = next.filter(|n| Some(n) != now.as_ref());
+        }
+    }
+    if mutes % 2 == 0 {
+        return;
+    }
+    if key == MUSIC {
+        control("toggle");
+        return;
+    }
+    let pick = if key == SCENE { c.scene.take() } else { c.output.take() };
+    drop(held);
+    switch(app, key, pick);
+}
+
+fn control(what: &'static str) {
+    std::thread::spawn(move || {
+        if let Err(e) = crate::media::control(what) {
+            log_warn!("In-game mixer: {e}");
+        }
+    });
+}
+
+/// Load the scene or output profile that was picked, away from the thread that reads the mouse.
+fn switch(app: &AppHandle, key: &str, name: Option<String>) {
+    let Some(name) = name else { return };
+    let (app, scene) = (app.clone(), key == SCENE);
+    std::thread::spawn(move || {
+        let done = if scene {
+            crate::load_scene_auto(&app, &name, "the in-game mixer").inspect(|()| crate::show_osd_own_text(&app, "Scene", &name, true, "scene", false, true))
+        } else {
+            crate::outputs::switch_with_osd(&app, &name, "the in-game mixer")
+        };
+        if let Err(e) = done {
+            log_warn!("In-game mixer: {e}");
+        }
+    });
+}
+
 fn run(app: &AppHandle, w: &WebviewWindow, turn: u64, longest: Duration) {
     for n in [&WHEEL, &MOVES, &MUTES] {
         n.store(0, Ordering::Relaxed);
     }
     *FRONT.locked() = (None, None);
+    *CARDS.locked() = Some(cards(app));
     watch_front(turn);
     place(w);
     osd_memory(w, false);
@@ -269,6 +385,16 @@ fn run(app: &AppHandle, w: &WebviewWindow, turn: u64, longest: Duration) {
             window_shown_or_hidden();
         }
     }
+    // Opened again already: the picks are that one's now, and there are none yet.
+    if TURN.load(Ordering::SeqCst) != turn {
+        return;
+    }
+    let picked = CARDS.locked().take();
+    if let (Some(c), true) = (picked, LET_GO.load(Ordering::SeqCst)) {
+        // Outputs first, so a scene's levels go to the right ones.
+        switch(app, OUTPUT, c.output);
+        switch(app, SCENE, c.scene);
+    }
 }
 
 /// Do what the mouse, keys and gamepad asked for.
@@ -293,6 +419,9 @@ fn act(app: &AppHandle) {
     if key == APP {
         return change_front(app, wheel, mutes);
     }
+    if [SCENE, OUTPUT, MUSIC].contains(&key.as_str()) {
+        return change_card(app, &key, wheel, mutes);
+    }
     let done = if wheel != 0 {
         fades::nudge(app, &api, &key, wheel as f32 * STEP_DB).map(|_| ())
     } else {
@@ -310,17 +439,45 @@ fn act(app: &AppHandle) {
     }
 }
 
-/// What can be chosen, in order: the channels, then the app in front.
-fn names(list: &[(&'static str, usize)], front: bool) -> Vec<String> {
+/// What can be chosen, in order: the channels, the app in front, then the cards.
+fn names(list: &[(&'static str, usize)], front: bool, cards: &[&'static str]) -> Vec<String> {
     let app = front.then(|| APP.to_string());
-    list.iter().map(|(k, i)| prefix(k, *i)).chain(app).collect()
+    list.iter().map(|(k, i)| prefix(k, *i)).chain(app).chain(cards.iter().map(|c| c.to_string())).collect()
+}
+
+/// The cards there's something on.
+fn shown_cards(c: Option<&Cards>) -> Vec<&'static str> {
+    let Some(c) = c.filter(|c| c.on) else { return Vec::new() };
+    let mut out = Vec::new();
+    if !c.scenes.is_empty() {
+        out.push(SCENE);
+    }
+    if !c.outputs.is_empty() {
+        out.push(OUTPUT);
+    }
+    if c.song.is_some() {
+        out.push(MUSIC);
+    }
+    out
+}
+
+fn card(c: &Cards, key: &str, output: Option<String>) -> Value {
+    if key == MUSIC {
+        let (title, artist) = c.song.clone().unwrap_or_default();
+        return json!({ "kind": "music", "text": title, "more": artist });
+    }
+    let (kind, list, pick, now) = if key == SCENE { ("scene", &c.scenes, &c.scene, Some(fades::last_scene())) } else { ("output", &c.outputs, &c.output, output) };
+    let text = pick.clone().or(now).unwrap_or_default();
+    let at = list.iter().position(|n| *n == text).map(|i| i + 1);
+    json!({ "kind": kind, "text": if at.is_some() { text } else { String::new() }, "at": at, "of": list.len(), "picked": pick.is_some() })
 }
 
 fn prefixes(app: &AppHandle) -> Vec<String> {
     let snap = app.state::<Vm>().last.locked().clone();
     let state = app.state::<Settings>();
     let s = state.0.locked();
-    names(&channels(&s, &snap), FRONT.locked().0.is_some())
+    let cards = shown_cards(CARDS.locked().as_ref());
+    names(&channels(&s, &snap), FRONT.locked().0.is_some(), &cards)
 }
 
 /// Everything the page draws.
@@ -330,7 +487,9 @@ fn state(app: &AppHandle) -> Value {
     let s = store.0.locked();
     let list = channels(&s, &snap);
     let front = FRONT.locked().0.clone();
-    let names = names(&list, front.is_some());
+    let held = CARDS.locked();
+    let cards = shown_cards(held.as_ref());
+    let names = names(&list, front.is_some(), &cards);
     let chosen = chosen_after(&names, CHOSEN.locked().as_deref(), 0);
     let mut shown: Vec<Value> = list
         .iter()
@@ -346,8 +505,11 @@ fn state(app: &AppHandle) -> Value {
         shown.push(json!({ "kind": "app", "i": 0, "name": f.name, "own": true, "volume": f.volume.round(),
                            "mute": f.mute, "icon": "game", "color": "slate" }));
     }
-    json!({ "theme": settings::theme(&s), "language": s["language"].as_str().unwrap_or(""),
-            "channels": shown, "chosen": chosen })
+    let output = snap["outputProfile"].as_str().map(String::from);
+    let cards: Vec<Value> = held.iter().flat_map(|c| cards.iter().map(|k| card(c, k, output.clone()))).collect();
+    let theme = settings::theme(&s);
+    json!({ "look": settings::look(&s, &theme), "theme": theme, "language": s["language"].as_str().unwrap_or(""),
+            "channels": shown, "cards": cards, "chosen": chosen })
 }
 
 /// Bottom centre of the screen the game is on.
@@ -553,6 +715,32 @@ mod tests {
     }
 
     #[test]
+    fn a_card_picks_from_its_list_and_stops_at_the_ends() {
+        let list = ["Chat", "Game", "Movie"].map(String::from);
+        let from = |now, by| along(&list, now, by).unwrap();
+        assert_eq!(from(Some("Chat"), 1), "Game");
+        assert_eq!(from(Some("Chat"), -1), "Chat");
+        assert_eq!(from(Some("Game"), 5), "Movie");
+        // Nothing loaded yet, or a scene that's gone: down starts at the top, up at the bottom.
+        assert_eq!(from(None, 1), "Chat");
+        assert_eq!(from(Some("Old"), -1), "Movie");
+        assert_eq!(along(&[], None, 1), None);
+    }
+
+    #[test]
+    fn only_cards_with_something_on_them_show() {
+        let mut c = Cards { on: true, scenes: vec!["Game".into()], ..Cards::default() };
+        assert_eq!(shown_cards(Some(&c)), [SCENE]);
+        c.song = Some(("Song".into(), String::new()));
+        assert_eq!(shown_cards(Some(&c)), [SCENE, MUSIC]);
+        assert_eq!(names(&[("strip", 0)], true, &shown_cards(Some(&c))), ["Strip[0]", APP, SCENE, MUSIC]);
+        c.scene = Some("Game".into());
+        assert_eq!(card(&c, SCENE, None), json!({ "kind": "scene", "text": "Game", "at": 1, "of": 1, "picked": true }));
+        c.on = false;
+        assert!(shown_cards(Some(&c)).is_empty());
+    }
+
+    #[test]
     fn choosing_goes_round_and_survives_a_channel_that_went_away() {
         let list = ["Strip[0]", "Strip[3]", "Bus[0]"].map(String::from);
         assert_eq!(chosen_after(&list, None, 0), Some(0));
@@ -561,9 +749,9 @@ mod tests {
         assert_eq!(chosen_after(&list, Some("Strip[7]"), 0), Some(0));
         assert_eq!(chosen_after(&[], None, 1), None);
         // The app in front is last, and only there when it has sound.
-        let list = names(&[("strip", 0), ("bus", 0)], true);
+        let list = names(&[("strip", 0), ("bus", 0)], true, &[]);
         assert_eq!(list, ["Strip[0]", "Bus[0]", APP]);
         assert_eq!(chosen_after(&list, Some("Strip[0]"), -1), Some(2));
-        assert_eq!(chosen_after(&names(&[("strip", 0)], false), Some(APP), 0), Some(0));
+        assert_eq!(chosen_after(&names(&[("strip", 0)], false, &[]), Some(APP), 0), Some(0));
     }
 }

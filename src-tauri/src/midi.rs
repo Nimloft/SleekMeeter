@@ -106,7 +106,7 @@ pub fn pos_to_db(p: f32) -> f32 {
 }
 
 /// The other way round: where on a fader a level is, 0 to 1.
-fn db_to_pos(db: f32) -> f32 {
+pub fn db_to_pos(db: f32) -> f32 {
     let db = db.clamp(TAPER[0].0, 12.0);
     for w in TAPER.windows(2) {
         let ((d0, p0), (d1, p1)) = (w[0], w[1]);
@@ -168,8 +168,8 @@ fn maps(s: &Value) -> Vec<Map> {
 impl Map {
     fn key(&self) -> String {
         format!(
-            "{}|{}|{}|{}|{}",
-            self.dev, self.kind, self.ch, self.num, self.target
+            "{}|{}|{}|{}|{}|{}",
+            self.dev, self.kind, self.ch, self.num, self.action, self.target
         )
     }
 }
@@ -208,6 +208,9 @@ fn shown(app: &AppHandle, api: &crate::vm::Api, s: &Value, apps: &Apps, m: &Map)
             Some(db_to_pos(api.get_float(&format!("{t}.Gain"))?))
         }
         "appfader" if m.kind != "note" => apps.get(t).map(|(volume, _)| volume / 100.0),
+        "morphfader" if m.kind != "note" => {
+            crate::morph::status(app)["position"].as_f64().map(|p| p as f32 / 100.0)
+        }
         "appmute" | "appmuteon" => flag(apps.get(t).is_some_and(|a| a.1)),
         "appmuteoff" => flag(apps.get(t).is_some_and(|a| !a.1)),
         "mute" | "muteon" if channel => param("Mute"),
@@ -223,6 +226,7 @@ fn shown(app: &AppHandle, api: &crate::vm::Api, s: &Value, apps: &Apps, m: &Map)
         "record" => {
             flag(app.state::<Vm>().last.locked()["recorder"]["recording"] == true)
         }
+        "livemix" => flag(crate::livemix::status(app)["on"] == true),
         "musicguard" => flag(app.state::<Vm>().last.locked()["musicGuard"] == true),
         "scene" => flag(fades::last_scene() == t),
         "output" => flag(app.state::<Vm>().last.locked()["outputProfile"].as_str() == Some(t)),
@@ -330,7 +334,7 @@ fn feedback_loop(app: AppHandle) {
             if let (false, Some(api)) = (out.is_empty(), app.state::<Vm>().api.clone()) {
                 for m in &list {
                     let key = m.key();
-                    let wait = if matches!(m.action.as_str(), "fader" | "appfader") { 700 } else { 200 };
+                    let wait = if matches!(m.action.as_str(), "fader" | "appfader" | "morphfader") { 700 } else { 200 };
                     let touched = TOUCHED
                         .locked()
                         .as_ref()
@@ -376,11 +380,21 @@ pub struct Pickup {
     last_want: Option<f32>,
     /// The level Sleekmeeter set last; a different level means someone else moved it.
     last_set: Option<f32>,
+    set_at: Option<Instant>,
 }
 
 impl Pickup {
     pub fn set(&mut self, level: f32) {
         self.last_set = Some(level);
+        self.set_at = Some(Instant::now());
+    }
+
+    /// The level now, given what Voicemeeter says it is. It says so a moment late: until then
+    /// it's the one that was just set, or a quickly moved fader would seem to be moved by
+    /// someone else and let go.
+    fn level(&self, read: f32) -> f32 {
+        let fresh = self.set_at.is_some_and(|t| t.elapsed() < Duration::from_millis(400));
+        self.last_set.filter(|_| fresh).unwrap_or(read)
     }
 }
 
@@ -575,6 +589,20 @@ fn handle_loop(app: AppHandle, rx: Receiver<(usize, u32)>) {
                 crate::appctl::turn(&app, &m.target, by, true);
                 continue;
             }
+            if m.action == "morphfader" {
+                let (amount, relative) = match m.kind.as_str() {
+                    "note" => continue,
+                    "cc" if m.rel > 0 => match turn(m.rel, c.value).clamp(-12, 12) {
+                        0 => continue,
+                        n => (n as f32 * 2.0, true),
+                    },
+                    _ => (c.value * 100.0, false),
+                };
+                if let Err(e) = crate::morph::change(&app, None, amount, relative) {
+                    log_warn!("MIDI: {e}");
+                }
+                continue;
+            }
             if m.action == "fader" {
                 if !(m.target.starts_with("Strip[") || m.target.starts_with("Bus[")) {
                     continue;
@@ -602,11 +630,11 @@ fn handle_loop(app: AppHandle, rx: Receiver<(usize, u32)>) {
                     continue;
                 }
                 let want = pos_to_db(c.value);
-                let current = api.get_float(&gain).unwrap_or(0.0);
                 let p = pickups.entry(key).or_default();
+                let current = p.level(api.get_float(&gain).unwrap_or(0.0));
                 if pick_up(p, want, current) && (want - current).abs() >= 0.05 {
                     match fades::set_float(&app, &api, &gain, want) {
-                        Ok(()) => p.last_set = Some(want),
+                        Ok(()) => p.set(want),
                         Err(e) => log_warn!("MIDI: {e}"),
                     }
                 }
@@ -817,6 +845,32 @@ mod tests {
         assert!(pick_up(&mut p, -4.0, -5.0));
         // Someone moves the level elsewhere: the fader waits again.
         assert!(!pick_up(&mut p, -3.0, -20.0));
+    }
+
+    #[test]
+    fn a_quickly_moved_fader_isnt_let_go() {
+        let mut p = Pickup::default();
+        assert!(pick_up(&mut p, -20.0, -20.0));
+        // Voicemeeter still says -20 while the fader is well on its way.
+        for want in [-16.0, -11.0, -5.0, 0.0] {
+            let current = p.level(-20.0);
+            assert!(pick_up(&mut p, want, current), "{want}");
+            p.set(want);
+        }
+        // Later on, what Voicemeeter says counts again.
+        p.set_at = Instant::now().checked_sub(Duration::from_secs(1));
+        let current = p.level(-20.0);
+        assert!(!pick_up(&mut p, 0.5, current));
+    }
+
+    #[test]
+    fn two_actions_on_one_button_are_kept_apart() {
+        let s = json!({ "midi": { "maps": [
+            { "kind": "cc", "ch": 0, "num": 40, "action": "brb", "target": "" },
+            { "kind": "cc", "ch": 0, "num": 40, "action": "record", "target": "" }
+        ] } });
+        let m = maps(&s);
+        assert_ne!(m[0].key(), m[1].key());
     }
 
     #[test]

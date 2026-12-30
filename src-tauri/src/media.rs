@@ -52,13 +52,82 @@ fn is_browser(app: &str) -> bool {
     .any(|b| a.contains(b))
 }
 
-/// `{ title, artist }`, or null when nothing plays. Asks Windows at most once a second.
+/// The picture of the song that's playing, as the player gave it to Windows.
+struct Art {
+    song: String,
+    since: Option<Instant>,
+    bytes: Vec<u8>,
+    id: u64,
+}
+
+static ART: Mutex<Art> = Mutex::new(Art { song: String::new(), since: None, bytes: Vec::new(), id: 0 });
+/// When something last asked for a song with its picture: nobody looking means nothing is read.
+static ART_WANTED: Mutex<Option<Instant>> = Mutex::new(None);
+/// Players often change the title first and the picture a moment later, so it's read again until then.
+const ART_SETTLES: Duration = Duration::from_secs(5);
+const MAX_ART: u32 = 4 * 1024 * 1024;
+
+pub fn want_art() {
+    *ART_WANTED.locked() = Some(Instant::now());
+}
+
+/// (type, bytes) of the picture, or None. Only real pictures are passed on.
+pub fn art() -> Option<(&'static str, Vec<u8>)> {
+    let bytes = ART.locked().bytes.clone();
+    picture_kind(&bytes).map(|kind| (kind, bytes))
+}
+
+fn picture_kind(b: &[u8]) -> Option<&'static str> {
+    match b {
+        [0xff, 0xd8, 0xff, ..] => Some("image/jpeg"),
+        [0x89, b'P', b'N', b'G', ..] => Some("image/png"),
+        [b'B', b'M', ..] => Some("image/bmp"),
+        [b'G', b'I', b'F', b'8', ..] => Some("image/gif"),
+        [b'R', b'I', b'F', b'F', _, _, _, _, b'W', b'E', b'B', b'P', ..] => Some("image/webp"),
+        _ => None,
+    }
+}
+
+/// Should the picture for this song be read now?
+fn art_due(song: &str) -> bool {
+    if !ART_WANTED.locked().is_some_and(|t| t.elapsed() < STALE) {
+        return false;
+    }
+    let mut a = ART.locked();
+    if a.song != song {
+        a.song = song.to_string();
+        a.since = Some(Instant::now());
+        a.bytes.clear();
+        a.id = 0;
+        return true;
+    }
+    a.since.is_none_or(|t| t.elapsed() < ART_SETTLES)
+}
+
+fn keep_art(song: &str, bytes: Vec<u8>) {
+    use std::hash::{Hash, Hasher};
+    let mut a = ART.locked();
+    if a.song != song || picture_kind(&bytes).is_none() {
+        return;
+    }
+    let mut h = std::collections::hash_map::DefaultHasher::new();
+    bytes.hash(&mut h);
+    a.id = h.finish() | 1;
+    a.bytes = bytes;
+}
+
+/// `{ title, artist, art }`, or null when nothing plays. Asks Windows at most once a second.
+/// `art` changes with the song's picture (art()), "" without one.
 pub fn song(browsers: bool) -> Value {
     song_from(&SONGS[browsers as usize], move || {
         imp::playing(browsers)
             .map(|(title, artist)| {
+                let id = {
+                    let a = ART.locked();
+                    if a.song == format!("{title}\n{artist}") && a.id != 0 { format!("{:x}", a.id) } else { String::new() }
+                };
                 let cut = |s: String| s.trim().chars().take(120).collect::<String>();
-                json!({ "title": cut(title), "artist": cut(artist) })
+                json!({ "title": cut(title), "artist": cut(artist), "art": id })
             })
             .filter(|v| v["title"] != "")
             .unwrap_or(Value::Null)
@@ -131,6 +200,7 @@ mod imp {
     use super::{is_browser, to_start};
     use crate::LockExt;
     use std::sync::Mutex;
+    use windows::Storage::Streams::{DataReader, IRandomAccessStreamReference};
     use windows::Media::Control::{
         GlobalSystemMediaTransportControlsSessionManager as Manager,
         GlobalSystemMediaTransportControlsSessionPlaybackStatus as Status,
@@ -148,11 +218,28 @@ mod imp {
                     continue;
                 }
                 let p = s.TryGetMediaPropertiesAsync()?.get()?;
-                return Ok(Some((p.Title()?.to_string(), p.Artist()?.to_string())));
+                let (title, artist) = (p.Title()?.to_string(), p.Artist()?.to_string());
+                let song = format!("{title}\n{artist}");
+                if super::art_due(&song) {
+                    if let Ok(bytes) = p.Thumbnail().and_then(|t| read(&t)) {
+                        super::keep_art(&song, bytes);
+                    }
+                }
+                return Ok(Some((title, artist)));
             }
             Ok(None)
         };
         go().ok().flatten()
+    }
+
+    fn read(from: &IRandomAccessStreamReference) -> windows::core::Result<Vec<u8>> {
+        let stream = from.OpenReadAsync()?.get()?;
+        let size = stream.Size()?.min(super::MAX_ART as u64) as u32;
+        let reader = DataReader::CreateDataReader(&stream.GetInputStreamAt(0)?)?;
+        let got = reader.LoadAsync(size)?.get()?;
+        let mut bytes = vec![0; got as usize];
+        reader.ReadBytes(&mut bytes)?;
+        Ok(bytes)
     }
 
     pub fn control(what: &str, paused: &Mutex<Vec<String>>) -> Result<(), String> {
@@ -249,6 +336,19 @@ mod tests {
         let began = Instant::now();
         song_from(&SLOT, || unreachable!("asked twice"));
         assert!(began.elapsed() < Duration::from_millis(200));
+    }
+
+    #[test]
+    fn a_picture_belongs_to_its_song() {
+        want_art();
+        assert!(art_due("A\nB"));
+        keep_art("A\nB", vec![0xff, 0xd8, 0xff, 1]);
+        assert_eq!(art().unwrap().0, "image/jpeg");
+        // One that comes late for the last song is dropped, and so is what isn't a picture.
+        assert!(art_due("C\nD"));
+        keep_art("A\nB", vec![0xff, 0xd8, 0xff, 2]);
+        keep_art("C\nD", b"<html>".to_vec());
+        assert!(art().is_none());
     }
 
     #[test]

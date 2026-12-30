@@ -287,7 +287,7 @@ try {
 
   for (const theme of themes) {
     await load('index.html?chrome', MAIN);
-    await run(`settings.theme = ${JSON.stringify(theme)}; applyTheme(); new Promise(ok => setTimeout(ok, 50))`);
+    await run(`${theme.startsWith('own-') ? `settings.customThemes = [{ ...SleekLooks.bundled('${theme.slice(4)}'), id: 'my-test0001' }]; settings.theme = 'my-test0001'` : `settings.theme = ${JSON.stringify(theme)}`}; applyTheme(); new Promise(ok => setTimeout(ok, 50))`);
     // A pressed button in a window or the drawer must not look like an unpressed one.
     problems.push(...(await run(`(() => {
       const box = $('#appsDlg').appendChild(document.createElement('div')); $('#appsDlg').showModal();
@@ -323,7 +323,7 @@ try {
       await measure(theme, 'overlay ' + n, 'body');
     }
     await load('gamemix.html', `typeof showGameMix === 'function'`);
-    await run(`showGameMix({ theme: ${JSON.stringify(theme)}, ...{ chosen: 3, channels: Array.from({ length: 10 }, (_, i) => ({ kind: i < 7 ? 'strip' : 'bus', i, name: i % 2 ? 'Voice chat and calls' : 'Game', own: true, gain: i ? -6.5 : -60, mute: i === 4, color: ['slate', 'amber', 'coral', 'rose', 'violet', 'blue', 'cyan', 'green'][i % 8], icon: 'game' })).concat({ kind: 'app', i: 0, name: 'Elden Ring', own: true, volume: 80, color: 'slate', icon: 'game' }) } }), new Promise(ok => setTimeout(ok, 80))`);
+    await run(`showGameMix({ theme: ${JSON.stringify(theme)}, ...{ cards: [{ kind: 'scene', text: 'Late night stream', at: 2, of: 12, picked: true }, { kind: 'output', text: '', of: 2 }, { kind: 'music', text: 'A song with a rather long title in it', more: 'Someone' }], chosen: 3, channels: Array.from({ length: 10 }, (_, i) => ({ kind: i < 7 ? 'strip' : 'bus', i, name: i % 2 ? 'Voice chat and calls' : 'Game', own: true, gain: i ? -6.5 : -60, mute: i === 4, color: ['slate', 'amber', 'coral', 'rose', 'violet', 'blue', 'cyan', 'green'][i % 8], icon: 'game' })).concat({ kind: 'app', i: 0, name: 'Elden Ring', own: true, volume: 80, color: 'slate', icon: 'game' }) } }), new Promise(ok => setTimeout(ok, 80))`);
     await measure(theme, 'in-game mixer', 'body');
     await run(`localStorage.setItem('sleekmeeter-preview-settings', JSON.stringify(Object.assign(JSON.parse(localStorage.getItem('sleekmeeter-preview-settings')||'{}'), { theme: 'graphite' }))), 1`);
     if (report) {

@@ -312,7 +312,10 @@ function renderSounds() {
     tile.dataset.sound = s.name;
     const play = document.createElement("button");
     play.type = "button"; play.className = "sound-play";
-    play.textContent = (s.folder ? "🎲 " : "") + s.name;
+    if (s.color) tile.dataset.color = s.color;
+    const face = soundFace(s);
+    if (face) play.append(face);
+    play.append(Object.assign(document.createElement("span"), { className: "sound-label", textContent: (s.folder && !face ? "🎲 " : "") + s.name }));
     play.title = s.folder ? `A random sound from ${s.folder}` : s.path;
     const hk = soundHotkey(s);
     if (hk && hk.keys) { const k = document.createElement("small"); k.className = "sound-key"; k.textContent = hk.keys; play.appendChild(k); }
@@ -364,8 +367,8 @@ function renderSounds() {
         if (!h) { h = { keys: "", action: "sound", target: s.name }; settings.hotkeys = settings.hotkeys || []; settings.hotkeys.push(h); }
         recordKeys(key, h);
       });
-      const shape = Object.assign(document.createElement("button"), { type: "button", className: "keys", textContent: "Sound…", title: "Volume, trim, fades and looping" });
-      shape.setAttribute("aria-label", `Edit the sound of ${s.name}`);
+      const shape = Object.assign(document.createElement("button"), { type: "button", className: "keys", textContent: "Edit…", title: "Its colour and picture, volume, trim, fades and looping" });
+      shape.setAttribute("aria-label", `Edit ${s.name}`);
       shape.addEventListener("click", () => openSoundEditor(s));
       extra.append(tab, key, shape);
       tile.appendChild(extra);
@@ -411,6 +414,7 @@ async function openSoundEditor(s) {
   soundNow = s;
   const run = ++soundWaveRun;
   $("#soundEditName").textContent = s.name;
+  paintSoundLook();
   for (const r of soundEditRanges) r._sync();
   $("#soundLoop").checked = !!s.loop;
   $("#soundAgain").value = s.again || "";
@@ -518,15 +522,15 @@ soundsDlg.addEventListener("click", (e) => { if (e.target === soundsDlg) soundsD
 
 /* ---------- chat commands and stream events: Twitch and YouTube (twitch.rs, chat.rs) ---------- */
 const TW = () => (settings.twitch = Object.assign({}, DEFAULT_SETTINGS.twitch, settings.twitch));
-const TW_ACTIONS = [["brb", "Be right back on or off"], ["scene", "Load a scene"], ["sound", "Play a sound"], ["soundstopone", "Stop one sound"], ["soundstop", "Stop all sounds"],
-  ["macro", "Run a macro"], ["obsscene", "OBS: switch scene"], ["obsreplay", "OBS: replay buffer"], ["brbon", "Start Be right back"], ["brboff", "End Be right back"],
+const TW_ACTIONS = [["brb", "Be right back on or off"], ["scene", "Load a scene"], ["morph", "Scene morph: glide"], ["sound", "Play a sound"], ["soundstopone", "Stop one sound"], ["soundstop", "Stop all sounds"],
+  ["macro", "Run a macro"], ["cue", "Show: go to a cue"], ["obsscene", "OBS: switch scene"], ["obsreplay", "OBS: replay buffer"], ["brbon", "Start Be right back"], ["brboff", "End Be right back"],
   ["mute", "Mute or unmute"], ["muteon", "Mute"], ["muteoff", "Unmute"], ["level", "Set the level"], ["solo", "Solo on or off"], ...APP_ACTIONS, ["output", "Switch to an output profile"], ["outputnext", "Next output profile"],
   ["duck", "Talk-over ducking on or off"], ["record", "Start or stop recording"],
-  ["replay", "Save an instant replay"], ["musicguard", "Music off stream on or off"],
+  ["replay", "Save an instant replay"], ["musicguard", "Music off stream on or off"], ["livemix", "Live balance on or off"],
   ["mediatoggle", "Music: play or pause"], ["medianext", "Music: next track"], ["mediaprev", "Music: previous track"],
   ["micfx", "Mic clean-up on or off"], ["autoupmix", "Auto upmix on or off"], ["busmode", "Switch an output's bus mode"],
   ["eq", "Equalizer on or off"], ["eqpreset", "Load an EQ preset"], ["voicefx", "Voice effect on or off"], ["macrobutton", "Press a Macro Button"]];
-const TW_NO_TARGET = new Set(["brb", "brbon", "brboff", "soundstop", "outputnext", "duck", "record", "replay", "musicguard", "mediatoggle", "medianext", "mediaprev"]);
+const TW_NO_TARGET = new Set(["brb", "brbon", "brboff", "soundstop", "outputnext", "duck", "record", "replay", "musicguard", "livemix", "mediatoggle", "medianext", "mediaprev"]);
 const YT = () => (settings.youtube = Object.assign({}, DEFAULT_SETTINGS.youtube, settings.youtube));
 const chatOn = () => !!(TW().on || YT().on);
 let twitchState = null;
@@ -552,7 +556,7 @@ function twTarget(sel, cmd, typed = "What's typed after it") {
   sel.style.visibility = none ? "hidden" : "visible";
   if (none) { cmd.target = ""; return; }
   // Auto upmix and bus modes: always a fixed output (and mode), picked like a shortcut's.
-  if (["autoupmix", "busmode", "eq", "eqpreset", "voicefx", "macrobutton", "macro", "obsscene", "obsreplay", "soundstopone", "muteon", "muteoff", "solo", ...APP_KINDS_OF_ACTION].includes(cmd.action)) { fillTarget(sel, cmd); return; }
+  if (["morph", "cue", "autoupmix", "busmode", "eq", "eqpreset", "voicefx", "macrobutton", "macro", "obsscene", "obsreplay", "soundstopone", "muteon", "muteoff", "solo", ...APP_KINDS_OF_ACTION].includes(cmd.action)) { fillTarget(sel, cmd); return; }
   sel.setAttribute("aria-label", "On");
   if (typed && (cmd.action === "scene" || cmd.action === "sound")) sel.appendChild(new Option(typed, ""));
   const names = cmd.action === "mute" ? chans.map((ch) => [displayName(ch), ch.prefix])
@@ -1105,8 +1109,16 @@ function paintReplayNote() {
   const secs = replayWave.to - replayWave.from;
   $("#replayWaveNote").textContent = replayParts ? `Keeps ${fmtClip(secs)} of ${fmtClip(replayWave.secs)}, as the stream mix and ${replayParts} separate tracks` : `Keeps ${fmtClip(secs)} of ${fmtClip(replayWave.secs)}`;
 }
-async function holdReplay() {
-  const take = await engine.replayHold();
+let takeRecorded = false;
+async function holdReplay() { showTake(await engine.replayHold(), false); }
+// What's held to trim: the last seconds, or something just recorded for the soundboard.
+function showTake(take, recorded) {
+  takeRecorded = recorded;
+  $("#replayTitle").textContent = recorded ? "New sound" : "Instant replay";
+  $("#replaySaveHeld").hidden = $("#replayFolder2").hidden = recorded;
+  $("#replayToSound").classList.toggle("primary", recorded);
+  $("#replayAgain").textContent = recorded ? "Record it again" : "Take the last seconds again";
+  $("#replayName").placeholder = SleekI18n.t(recorded ? "My sound" : "The date and time");
   replayParts = (take.tracks || []).length;
   replayWave.set({ secs: take.secs, peaks: take.peaks });
   paintReplayNote();
@@ -1114,6 +1126,10 @@ async function holdReplay() {
 async function openReplay() {
   if (replayDlg.open) return;
   try { await holdReplay(); } catch (e) { return fail(e); }
+  openTake();
+}
+function openTake(take, recorded) {
+  if (take) showTake(take, recorded);
   $("#replayName").value = "";
   fillListenOn($("#replayOut"), (d) => d).catch(fail);
   replayDlg.showModal();
@@ -1126,7 +1142,8 @@ $("#replayListen").addEventListener("click", async () => {
   replayListening = false;
   $("#replayListen").textContent = "Listen";
 });
-$("#replayAgain").addEventListener("click", () => { engine.replayListenStop().catch(() => {}); holdReplay().catch(fail); });
+$("#replayAgain").addEventListener("click", () => {
+  if (takeRecorded) { replayDlg.close(); return openSoundRecorder(); } engine.replayListenStop().catch(() => {}); holdReplay().catch(fail); });
 $("#replaySaveHeld").addEventListener("click", async () => {
   try {
     const path = await engine.replaySaveHeld($("#replayName").value.trim(), replayWave.from, replayWave.to);
@@ -1134,7 +1151,7 @@ $("#replaySaveHeld").addEventListener("click", async () => {
     replayDlg.close();
   } catch (e) { fail(e); }
 });
-$("#replayName").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); $("#replaySaveHeld").click(); } });
+$("#replayName").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); $(takeRecorded ? "#replayToSound" : "#replaySaveHeld").click(); } });
 $("#replayFolder2").addEventListener("click", () => engine.replayOpenFolder().catch(fail));
 replayDlg.addEventListener("click", (e) => { if (e.target === replayDlg) replayDlg.close(); });
 replayDlg.addEventListener("close", () => engine.replayRelease().catch(() => {}));

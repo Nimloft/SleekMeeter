@@ -66,7 +66,7 @@
   },
   "com.nimloft.sleekmeeter.level": {
     "Name": "Pas de niveau",
-    "Tooltip": "Monte ou baisse un canal, ou va à un niveau."
+    "Tooltip": "Monte ou baisse un canal, ou va à un niveau : sur toutes les sorties ou sur une seule, par exemple A3 (Voicemeeter Potato)."
   },
   "com.nimloft.sleekmeeter.scene": {
     "Name": "Charger une scène",
@@ -218,6 +218,21 @@
         "Rotate": "Plus d’une sortie ou de l’autre",
         "Push": "Retour au centre",
         "Touch": "Retour au centre"
+      }
+    }
+  },
+  "com.nimloft.sleekmeeter.showcue": {
+    "Name": "Conducteur",
+    "Tooltip": "Fait passer votre émission à la séquence suivante : intro, jeu, pause, outro. Préparez-la dans Sleekmeeter."
+  },
+  "com.nimloft.sleekmeeter.morphdial": {
+    "Name": "Molette morphing de scènes",
+    "Tooltip": "Glissez entre deux scènes : tournez pour déplacer tout le mix de l'une à l'autre. Appuyez ou touchez pour y glisser tout seul.",
+    "Encoder": {
+      "TriggerDescription": {
+        "Rotate": "Plus d'une scène ou de l'autre",
+        "Push": "Glisser vers l'autre scène",
+        "Touch": "Glisser vers l'autre scène"
       }
     }
   },
@@ -608,7 +623,7 @@
     "OLED black": "Noir OLED",
     "Holo": "Holo",
     "Abyss": "Abyss",
-    "Snowfall": "Neige",
+    "Totality": "Totalité",
     "Glass": "Glass",
     "Lacquer": "Laque",
     "Neon": "Neon",
@@ -641,7 +656,7 @@
     "OLED BLACK": "NOIR OLED",
     "HOLO": "HOLO",
     "ABYSS": "ABYSS",
-    "SNOWFALL": "NEIGE",
+    "TOTALITY": "TOTALITÉ",
     "GLASS": "GLASS",
     "LACQUER": "LAQUE",
     "NEON": "NEON",
@@ -676,6 +691,21 @@
     "BANANA OR POTATO ONLY": "BANANA OU POTATO",
     "This Voicemeeter has one A output": "Une seule sortie A ici",
     "SET UP OUTPUT BALANCE": "RÉGLER LA BALANCE",
-    "Use Output balance in Sleekmeeter": "⋯ → Balance des sorties"
+    "Use Output balance in Sleekmeeter": "⋯ → Balance des sorties",
+    "Glide to the other scene": "Glisser vers l'autre scène",
+    "Turn to glide between two scenes: levels move together, muted channels fade and sends switch halfway. Choose the two scenes first in Sleekmeeter: Scenes → Scene morph.": "Tournez pour glisser entre deux scènes : les niveaux bougent ensemble, les canaux coupés passent en fondu et les envois basculent à mi-chemin. Choisissez d'abord les deux scènes dans Sleekmeeter : Scènes → Morphing de scènes.",
+    "Scene morph needs a newer app": "Demande une app plus récente",
+    "SET UP SCENE MORPH": "RÉGLER LE MORPHING",
+    "Choose two scenes in Sleekmeeter": "Choisissez deux scènes",
+    "SHOW": "ÉMISSION",
+    "Plan it in app": "À préparer",
+    "END SHOW": "TERMINER",
+    "PREVIOUS CUE": "SÉQ. PRÉCÉDENTE",
+    "Start": "Démarrer",
+    "Go to the next cue": "Passer à la séquence suivante",
+    "Go back a cue": "Revenir d'une séquence",
+    "End the show": "Terminer l'émission",
+    "The key shows the cue that's on and the one that's next. It turns red when a cue runs over its time. Plan your show first in Sleekmeeter: Stream → Show runner.": "La touche montre la séquence en cours et la suivante. Elle devient rouge quand une séquence dépasse son temps. Préparez d'abord votre émission dans Sleekmeeter : Stream → Conducteur.",
+    "# per click": "# par cran"
   }
 }

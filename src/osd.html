@@ -33,7 +33,7 @@
     body[data-theme="abyss"] { --mod-a: #0c2133f5; --mod-b: #040b14f7; --edge: #7fe9ff26; --line: #7fe9ff17; --ink: #e3f6ff; --muted: #6f8ea3; --well: #01060c; --red: #ff5f7e; --key: #0b1d2e; --glow: 1; --c-slate: #9db6c8; --c-amber: #ffcf6e; --c-coral: #ff8a6e; --c-rose: #ff7fc8; --c-violet: #a68bff; --c-blue: #5fa8ff; --c-cyan: #3ff2d6; --c-green: #8bff9e; }
     body[data-theme="nordic"] { --mod-a: #71807a; --mod-b: #4b5853; --edge: #ffffff2e; --line: #5d6a65; --ink: #f5f2ec; --muted: #cdd6d1; --well: #3c4743; --red: #e58a5e; --key: #5d6a65; --glow: .3; --c-slate: #a6b3ae; --c-amber: #e8b35c; --c-coral: #e58a5e; --c-rose: #e48aa0; --c-violet: #b3a1dc; --c-blue: #8fb1d9; --c-cyan: #8ccaca; --c-green: #a9cc9a; }
     body[data-theme="holo"] { --mod-a: #17161f; --mod-b: #111118; --edge: #ffffff12; --line: #ffffff14; --ink: #f4f2ff; --muted: #8f8ba8; --well: #08080d; --red: #ff5f93; --key: #ffffff0d; --glow: .4; --c-slate: #b3b8d6; --c-amber: #ffd27a; --c-coral: #ff9f8a; --c-rose: #ff8fcf; --c-violet: #b99bff; --c-blue: #8fb0ff; --c-cyan: #7df3ff; --c-green: #8dffc4; }
-    body[data-theme="snowfall"] { --mod-a: #1d2b4b; --mod-b: #16213b; --edge: #ffffff14; --line: #ffffff17; --ink: #f4f7ff; --muted: #93a3c4; --well: #0a1226; --red: #e0435a; --key: #ffffff10; --glow: .4; --c-slate: #9aa8c4; --c-amber: #f2c14e; --c-coral: #ff8a6e; --c-rose: #ff7a9a; --c-violet: #a98bff; --c-blue: #7cb4ff; --c-cyan: #6fd6e8; --c-green: #5cc98a; }
+    body[data-theme="totality"] { --mod-a: #0b0c1a; --mod-b: #150f1f; --edge: #ffffff14; --line: #ffffff17; --ink: #fbf4e8; --muted: #a398ad; --well: #05060d; --red: #ff5a5f; --key: #ffffff12; --glow: .6; --c-slate: #b9b4cc; --c-amber: #ffc470; --c-coral: #ff9468; --c-rose: #ff86a8; --c-violet: #b79bff; --c-blue: #8db4ff; --c-cyan: #7fdcea; --c-green: #93dc9c; }
     body[data-theme="sakura"] { --mod-a: #fffdfc; --mod-b: #fff6f5; --edge: #ffffff; --line: #ecd5db; --ink: #3a2430; --muted: #9a7c88; --well: #f3e1e5; --red: #c8323a; --key: #f8ebee; --glow: .2; --c-slate: #9a8a96; --c-amber: #e0a03a; --c-coral: #e8785a; --c-rose: #e8749a; --c-violet: #9a72c8; --c-blue: #6f8fd0; --c-cyan: #4fb0b8; --c-green: #74b06a; color-scheme: light; }
     body[data-theme="bricks"] { --mod-a: #ffffff; --mod-b: #f1f4f8; --edge: #ffffff; --line: #c9dbee; --ink: #1d2430; --muted: #4f6078; --well: #00000030; --red: #d61f26; --key: #ffffff; --glow: 0; --c-slate: #8a97a8; --c-amber: #f7b500; --c-coral: #ff5a36; --c-rose: #ff5fa2; --c-violet: #7b3fd1; --c-blue: #0a6cd6; --c-cyan: #00a3e0; --c-green: #1fa44a; color-scheme: light; }
     body[data-theme="clay"] { --mod-a: #fbf3e8; --mod-b: #f3e6d4; --edge: #ffffff; --line: #e2d2bc; --ink: #3a2a20; --muted: #806a5a; --well: #00000014; --red: #d8462e; --key: #f7ecdc; --glow: 0; --c-slate: #a39a91; --c-amber: #eab64a; --c-coral: #e2725b; --c-rose: #e88aa0; --c-violet: #a58ad6; --c-blue: #74a3dc; --c-cyan: #4fb0a8; --c-green: #86b86e; color-scheme: light; }
@@ -85,6 +85,10 @@
     .muted .fill { background: var(--muted); }
     .muted .value { color: var(--red); }
     body[data-theme="glass"] .card { border-radius: 22px; }
+    body[data-theme="custom"] :is(.card, .speaker-card) { border-radius: min(var(--my-r), 24px); font-family: var(--font); }
+    body[data-theme="custom"] .chip { border-radius: min(var(--my-r), 50%); }
+    body[data-theme="custom"][data-my-surface="pop"] .card { box-shadow: inset 0 0 0 2px var(--ink); }
+    body[data-theme="custom"][data-my-meter="smooth"] .bar { -webkit-mask: none; mask: none; }
     body[data-theme="nordic"] .card { border-radius: 18px; }
     body[data-theme="graphite"] .card { border-radius: 14px; box-shadow: inset 0 0 0 1px #ffffff0f, 0 10px 24px #000a; }
     body[data-theme="abyss"] .card { border-radius: 18px; background: radial-gradient(90% 60% at 0% 0%, color-mix(in srgb, var(--acc) 14%, transparent), transparent 70%), linear-gradient(180deg, #0c2133f5, #040b14f7); box-shadow: inset 0 1px 0 color-mix(in srgb, var(--acc) 55%, transparent), 0 0 0 1px #7fe9ff1a, 0 0 24px #3ff2d61f; }
@@ -118,11 +122,11 @@
     body[data-theme="holo"] :is(.name, .value) { font-family: "Space Grotesk", "Segoe UI", sans-serif; font-weight: 500; }
     body[data-theme="holo"] .bar { border-radius: 4px; -webkit-mask: none; mask: none; }
     body[data-theme="holo"] .card:not(.muted) .fill { background: linear-gradient(90deg, #7df3ff, #c79bff 55%, #ff8fcf); }
-    body[data-theme="snowfall"] .card { border-radius: 16px; box-shadow: inset 0 3px 0 #fff, inset 0 7px 0 var(--acc), 0 0 0 1px #ffffff14, 0 12px 24px #000a; }
-    body[data-theme="snowfall"] .chip { border-radius: 50%; color: color-mix(in srgb, var(--acc) 70%, #fff); background: color-mix(in srgb, var(--acc) 22%, #1d2b4b); }
-    body[data-theme="snowfall"] :is(.name, .value) { font-family: "Nunito", "Segoe UI", sans-serif; font-weight: 800; }
-    body[data-theme="snowfall"] .bar { border-radius: 999px; -webkit-mask: none; mask: none; }
-    body[data-theme="snowfall"] .card:not(.muted) .fill { background: linear-gradient(90deg, #5a8fe0, #9fd0ff 60%, #e8f4ff); }
+    body[data-theme="totality"] .card { border-radius: 18px; background: radial-gradient(90% 60% at 50% 110%, color-mix(in srgb, var(--acc) 26%, #ff8a4a33), transparent 75%), linear-gradient(180deg, #0b0c1a, #150f1f); box-shadow: inset 0 -1.5px 0 #ffcf8a, inset 0 0 0 1px #ffffff14, 0 12px 24px #000a; }
+    body[data-theme="totality"] .chip { border-radius: 50%; color: color-mix(in srgb, var(--acc) 60%, #fff); background: #05050b; box-shadow: 0 0 0 1px #fff4dc, 0 0 12px 3px color-mix(in srgb, var(--acc) 45%, #ffb76599); }
+    body[data-theme="totality"] .value { font-family: "Segoe UI Variable Display", "Segoe UI", sans-serif; font-weight: 400; }
+    body[data-theme="totality"] .bar { border-radius: 999px; -webkit-mask: none; mask: none; }
+    body[data-theme="totality"] .card:not(.muted) .fill { background: linear-gradient(90deg, #4b3a86, #a34f86 32%, #f0805c 62%, #ffc27a 85%, #fff6e0); }
     body[data-theme="sakura"] .card { border-radius: 10px; box-shadow: 0 0 0 1px #3a24301a, 0 10px 22px #b9536f40; }
     body[data-theme="sakura"] .chip { border-radius: 50%; color: color-mix(in srgb, var(--acc) 70%, #3a2430); background: color-mix(in srgb, var(--acc) 16%, #fff); }
     body[data-theme="sakura"] :is(.name, .value) { font-family: "Yu Mincho", Georgia, serif; font-weight: 600; }
@@ -197,6 +201,7 @@
   </div>
   <script src="icons.js"></script>
   <script src="i18n.js"></script>
+  <script src="theme-maker.js"></script>
   <script src="lang/de.js"></script>
   <script src="lang/fr.js"></script>
   <script src="lang/es.js"></script>

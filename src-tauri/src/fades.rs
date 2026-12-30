@@ -713,6 +713,11 @@ impl Drop for Arriving {
     }
 }
 
+/// A scene is on its way in.
+pub fn scene_arriving() -> bool {
+    ARRIVING.locked().0 > 0
+}
+
 /// Wait until no scene is on its way in any more, so what comes next isn't overwritten by it.
 /// Gives up when `stop` says so.
 pub fn scene_settled(stop: &AtomicBool) -> Result<(), String> {
@@ -732,14 +737,21 @@ pub fn load_scene(app: &AppHandle, xml: PathBuf, done: Option<Value>) -> Result<
         .map(|n| n.to_string_lossy().into_owned())
         .unwrap_or_default();
     let before = crate::sceneundo::Before::new(app, &name, &last_scene());
-    remember(&LAST_SCENE, &name, || load(app, xml, done, Some(before)))?;
+    let own = scene_fade(&app.state::<Settings>().0.locked(), &name);
+    remember(&LAST_SCENE, &name, || load(app, xml, done, Some(before), own))?;
+    crate::recap::scene(&name);
     crate::views::for_scene(app, &name);
     Ok(())
 }
 
+/// The fade a scene has of its own, in ms; 0 is none at all.
+fn scene_fade(s: &Value, name: &str) -> Option<u64> {
+    s["sceneFades"][name].as_u64().map(|ms| ms.min(30_000))
+}
+
 /// Load a setup kept by sceneundo.rs. `last` is the scene that counts as loaded again.
 pub fn load_kept(app: &AppHandle, xml: PathBuf, last: &str) -> Result<(), String> {
-    remember(&LAST_SCENE, last, || load(app, xml, None, None))
+    remember(&LAST_SCENE, last, || load(app, xml, None, None, None))
 }
 
 /// Load a scene; once it has loaded it counts as the one loaded last.
@@ -821,6 +833,7 @@ fn load(
     xml: PathBuf,
     done: Option<Value>,
     mut before: Option<crate::sceneundo::Before>,
+    own_fade: Option<u64>,
 ) -> Result<(), String> {
     crate::deviceeq::scene_loaded();
     let api = app
@@ -841,10 +854,32 @@ fn load(
             b.save_partial(app, &scene);
         }
         crate::backups::before(app, "loading a partial scene");
-        apply_partial(app, &api, &scene)?;
-        if let Some(e) = done {
-            let _ = app.emit("scene-auto", e);
-        }
+        // Parts load at once, unless this scene was given a fade.
+        let lines = own_fade.filter(|ms| *ms > 0).map(|ms| (ms, partial_fade(&api, &scene, ms)));
+        let Some((ms, lines)) = lines.filter(|(_, l)| !l.is_empty()) else {
+            apply_partial(app, &api, &scene)?;
+            if let Some(e) = done {
+                let _ = app.emit("scene-auto", e);
+            }
+            return Ok(());
+        };
+        let (app, arriving) = (app.clone(), Arriving::begin());
+        std::thread::spawn(move || {
+            let _loading = crate::sceneundo::LOADING.locked();
+            app.state::<Vm>().smooth.locked().forget(Instant::now(), Duration::from_millis(ms + 300));
+            if let Err(e) = api.script(&lines) {
+                log_warn!("Scene fade rejected: {e}");
+            }
+            std::thread::sleep(Duration::from_millis(ms + 60));
+            if let Err(e) = apply_partial(&app, &api, &scene) {
+                log_error!("Loading a partial scene failed: {e}");
+                arriving.failed(&e);
+                return;
+            }
+            if let Some(e) = done {
+                let _ = app.emit("scene-auto", e);
+            }
+        });
         return Ok(());
     }
     // Each mic's clean-up on or off and its strength, if the scene saved them (main.rs).
@@ -860,7 +895,11 @@ fn load(
             crate::sceneapps::apply(app, apps);
         }
     }
-    let f = current_fades(app);
+    let mut f = current_fades(app);
+    if let Some(ms) = own_fade {
+        f.on = ms > 0;
+        f.scene_ms = ms.max(20);
+    }
     let levels: Option<Map<String, Value>> = std::fs::read_to_string(levels_path(&xml))
         .ok()
         .and_then(|t| serde_json::from_str::<Value>(&t).ok())
@@ -884,8 +923,7 @@ fn load(
             // Bus modes once Voicemeeter has the scene in, as with the levels below.
             std::thread::sleep(Duration::from_millis(500));
             if let Some(saved) = saved {
-                crate::share::scene_devices(&api, &saved);
-                restore_modes(&api, &saved);
+                after_load(&api, &saved, false);
             }
             // An older scene without a levels file: record its levels so it fades next time.
             if !levels_path(&xml).exists() {
@@ -907,21 +945,7 @@ fn load(
             .lock()
             .unwrap()
             .forget(Instant::now(), Duration::from_millis(ms + 1500));
-        let mut lines = Vec::new();
-        for (key, lv) in levels.iter() {
-            if api.get_float(&format!("{key}.Gain")).is_none()
-                || api.get_bool(&format!("{key}.Mute"))
-            {
-                continue; // not in this edition, or muted now: nothing to hear
-            }
-            let target = if lv["mute"].as_bool().unwrap_or(false) {
-                FLOOR
-            } else {
-                lv["gain"].as_f64().unwrap_or(0.0) as f32
-            };
-            lines.push(fade_line(key, target, ms));
-        }
-        if let Err(e) = api.script(&lines) {
+        if let Err(e) = api.script(&fade_to(&api, &levels, ms)) {
             log_warn!("Scene fade rejected: {e}");
         }
         std::thread::sleep(Duration::from_millis(ms + 60));
@@ -936,28 +960,73 @@ fn load(
         }
         // A scene saved while ducking holds the ducked level: bring those back up.
         std::thread::sleep(Duration::from_millis(500));
-        let layered = restore_layers(&api, &levels);
-        crate::share::scene_devices(&api, &levels);
-        restore_modes(&api, &levels);
-        let mut fix = Vec::new();
-        for (key, lv) in levels.iter() {
-            if layered.contains(key) {
-                continue; // its layers already hold the scene's levels
-            }
-            let want = lv["gain"].as_f64().unwrap_or(0.0) as f32;
-            if let Some(now) = api.get_float(&format!("{key}.Gain")) {
-                if (now - want).abs() > 0.2 {
-                    fix.push(fade_line(key, want, 250));
-                }
-            }
-        }
-        if !fix.is_empty() {
-            let _ = api.script(&fix);
+        if after_load(&api, &levels, true) {
             std::thread::sleep(Duration::from_millis(300));
         }
         drop(arriving);
     });
     Ok(())
+}
+
+/// The fades to where a scene has each channel, for what can be heard now.
+fn fade_to(api: &Api, levels: &Map<String, Value>, ms: u64) -> Vec<String> {
+    let mut lines = Vec::new();
+    for (key, lv) in levels {
+        if api.get_float(&format!("{key}.Gain")).is_none() || api.get_bool(&format!("{key}.Mute")) {
+            continue; // not in this edition, or muted now: nothing to hear
+        }
+        if lv["mute"] == true {
+            lines.push(fade_line(key, FLOOR, ms));
+        } else if let Some(gain) = lv["gain"].as_f64() {
+            lines.push(fade_line(key, gain as f32, ms));
+        }
+    }
+    lines
+}
+
+/// The same for a scene with only some parts: just the levels and mutes it covers.
+fn partial_fade(api: &Api, scene: &Value, ms: u64) -> Vec<String> {
+    let covered: Map<String, Value> = crate::morph::covered(scene);
+    // Without its level saved, a channel that ends up muted couldn't get its level back.
+    let levels = covered.into_iter().filter(|(_, v)| !v["gain"].is_null()).collect();
+    fade_to(api, &levels, ms)
+}
+
+/// What Voicemeeter's scene file leaves out or has wrong, once it's in: each input's level on
+/// each output, devices, bus modes, and levels saved while ducking held them down. Returns
+/// whether any level had to be put right.
+fn after_load(api: &Api, levels: &Map<String, Value>, fade: bool) -> bool {
+    let layered = restore_layers(api, levels);
+    crate::share::scene_devices(api, levels);
+    restore_modes(api, levels);
+    let fix = level_lines(levels, &layered, fade, |key| api.get_float(&format!("{key}.Gain")));
+    if let Err(e) = api.script(&fix) {
+        log_warn!("Scene levels not put right: {e}");
+    }
+    !fix.is_empty()
+}
+
+/// The levels that aren't what the scene saved. `layered` are done already.
+fn level_lines(
+    levels: &Map<String, Value>,
+    layered: &[String],
+    fade: bool,
+    now: impl Fn(&str) -> Option<f32>,
+) -> Vec<String> {
+    levels
+        .iter()
+        .filter(|(key, _)| !layered.contains(key))
+        .filter_map(|(key, lv)| {
+            let want = lv["gain"].as_f64()? as f32;
+            ((now(key)? - want).abs() > 0.2).then(|| {
+                if fade {
+                    fade_line(key, want, 250)
+                } else {
+                    format!("{key}.Gain = {want:.2};")
+                }
+            })
+        })
+        .collect()
 }
 
 #[cfg(test)]
@@ -999,8 +1068,23 @@ mod arriving_tests {
 
 #[cfg(test)]
 mod mode_tests {
-    use super::mode_lines;
+    use super::{level_lines, mode_lines};
     use serde_json::json;
+
+    #[test]
+    fn levels_a_scene_got_wrong_are_put_right_with_and_without_fades() {
+        let saved = json!({
+            "Strip[0]": { "gain": -6.0 },
+            "Strip[1]": { "gain": -12.0 },
+            "Strip[2]": { "gain": -3.0 },
+            "Bus[0]": { "gain": null },
+            "Bus[7]": { "gain": -1.0 },
+        });
+        let now = |key: &str| (key != "Bus[7]").then_some(-12.0);
+        let lines = |fade| level_lines(saved.as_object().unwrap(), &["Strip[2]".to_string()], fade, now);
+        assert_eq!(lines(false), vec!["Strip[0].Gain = -6.00;"]);
+        assert_eq!(lines(true), vec!["Strip[0].FadeTo = (-6.0, 250);"]);
+    }
 
     #[test]
     fn only_outputs_in_another_mode_are_put_back() {

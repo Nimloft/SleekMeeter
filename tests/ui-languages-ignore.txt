@@ -32,3 +32,6 @@ like a Voicemeeter macro with|pop it out onto a second screen|works with Windows
 Band \d|Build .*|(\d+ kHz · )?\d+ ch
 Twitch
 YouTube
+
+# The sound, song and month in the previews, and lengths
+Air ?horn|November|\d+ min|\d+ px

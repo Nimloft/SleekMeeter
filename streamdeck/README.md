@@ -62,6 +62,7 @@ When Sleekmeeter installs the new plugin, it deletes the old `com.minimalhandle.
 | **Now Playing + tracks** | Dial | Album art, title and track time. Turn to change track, press or tap to play or pause. |
 | **Game / Chat dial** | Dial | Turn left for more game, right for more chat, like the Game / Chat slider in Sleekmeeter. Press or tap to centre. |
 | **Output balance dial** | Dial | Voicemeeter Banana and Potato: balance two outputs, such as headphones on A1 and speakers on A2. Turn toward the one you want louder and the other gets quieter. Press or tap to centre. Choose the two outputs in Sleekmeeter first: **⋯ → Output balance**. |
+| **Scene morph dial** | Dial | Turn to glide between two scenes. Press or tap to glide there by itself. Choose the two scenes first in Sleekmeeter: Scenes → Scene morph. |
 | **Output mix (Potato)** | Dial | Voicemeeter Potato only (on Standard and Banana, use **Channel level**): one input's level on one output (its gain layer), for example less game on your stream (B3) than in your headphones. Press or tap to match the input's main level. |
 | **App volume** | Dial | Pick an app such as Discord or a game. Turn to change its volume, press or tap to mute it. Needs the latest Sleekmeeter. |
 | **Now Playing key** | Key | Album art, title and a progress rail on any Stream Deck. Press to play or pause, or set it to next or previous track. |
@@ -80,6 +81,7 @@ When Sleekmeeter installs the new plugin, it deletes the old `com.minimalhandle.
 | **Talk-over ducking** | Key | Turn ducking on or off, and shows its state. |
 | **Save replay** | Key | Saves the last seconds of your stream (Instant replay), with a tick when it's saved. |
 | **Music off stream** | Key | Keeps your music channel off the stream while you still hear it; press again to put it back. |
+| **Show runner** | Key | Takes your show to the next cue, back a cue, or ends it. Shows the cue that's on and the next one, and turns red when a cue runs over. Plan the show first in Sleekmeeter: Stream → Show runner. |
 | **Game / Chat** | Key | One step toward the game or the chat, or back to the centre, and shows where it is. |
 | **Faders set** | Key | Voicemeeter Potato: press to make the input faders set one output's mix; press again for all outputs. Lit while that output is picked. |
 | **Output profile** | Key | Switch to an output profile, or the next one. |

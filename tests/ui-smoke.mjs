@@ -398,6 +398,41 @@ try {
   await sleep(200);
   assert.equal(await run(`settings.appRoutes['game.exe'] === 'local-cable-b' && settings.appRoutes['voice.exe'] === 'local-cable-b'`), true);
   assert.doesNotMatch(await run(`document.querySelector('#appAssignList').textContent`), /Move assignments to new device/);
+  // Old entries: apps on devices Windows no longer has go in one click, and come back with Undo.
+  const old = await run(`(async () => {
+    const kept = JSON.stringify(settings.appRoutes), wait = (ms) => new Promise(ok => setTimeout(ok, ms));
+    const box = document.querySelector('#appAssignOld'), before = box.hidden;
+    settings.appRoutes['old-one.exe'] = 'gone-1'; settings.appRoutes['old-two.exe'] = 'gone-2'; settings.appRoutes['waiting.exe'] = '';
+    settings.appRouteInputs['old-two.exe'] = { id: 'gone-2', edition: layout.edition, strip: strips()[0].prefix };
+    paintAppAssignments();
+    const shown = !box.hidden, text = box.querySelector('.hint').textContent;
+    box.querySelector('button').click(); await wait(300);
+    const after = { ...settings.appRoutes }, waiting = after['waiting.exe']; delete after['waiting.exe'];
+    const cleaned = JSON.stringify(after) === kept && !settings.appRouteInputs['old-two.exe'], hidden = box.hidden;
+    const toastText = document.querySelector('#toast span').textContent;
+    [...document.querySelectorAll('#toast button')].find(b => b.textContent === 'Undo').click(); await wait(300);
+    const back = [settings.appRoutes['old-one.exe'], settings.appRoutes['old-two.exe'], settings.appRouteInputs['old-two.exe']?.id];
+    // One old entry's own Remove takes it out of the list too, in the app as in the preview.
+    window.__TAURI__ = {}; try { await saveAssignment('old-one.exe', null); } finally { delete window.__TAURI__; }
+    return { before, shown, text, waiting, cleaned, hidden, toastText, back, single: 'old-one.exe' in settings.appRoutes };
+  })()`);
+  assert.deepEqual(old, { before: true, shown: true, text: '2 apps are assigned to playback devices this PC no longer has.', waiting: '', cleaned: true, hidden: true,
+    toastText: 'Removed 2 old entries', back: ['gone-1', 'gone-2', 'gone-2'], single: false });
+  // Totality: the corona behind a fader cap grows with the channel's sound, and other themes leave it alone.
+  const corona = await run(`(() => {
+    const ch = chans.find(c => c.meterEls.some(v => v.corona)), el = ch.meterEls.find(v => v.corona).corona, kept = [settings.theme, ch.meter.drawn];
+    const at = (p) => { ch.meter.drawn = [0, p]; writeMeter(ch, 1, p, p, false); return [+el.style.transform.match(/scale\\((.+)\\)/)[1], +el.style.opacity]; };
+    settings.theme = 'totality'; applyTheme();
+    // Before any sound has moved it, it already looks as it does in silence.
+    const was = el.getAttribute('style'); el.removeAttribute('style');
+    const css = getComputedStyle(el), rest = [+css.transform.match(/matrix\\((.+?),/)[1], +css.opacity]; el.setAttribute('style', was || '');
+    const shown = getComputedStyle(el).display, quiet = at(0), loud = at(1);
+    settings.theme = 'graphite'; applyTheme();
+    const still = at(0), gone = getComputedStyle(el).display;
+    [settings.theme, ch.meter.drawn] = kept; applyTheme();
+    return { rest, shown, quiet, loud, still, gone };
+  })()`);
+  assert.deepEqual(corona, { rest: [0.68, 0.3], shown: 'block', quiet: [0.68, 0.3], loud: [1.08, 1], still: [1.08, 1], gone: 'none' });
   assert.deepEqual(errors, [], 'No uncaught browser exceptions');
   console.log('PASS: CPU selection, rider persistence, voice-aware control, partial scenes, app route labels and feedback, undo, route inspection, and device reassignment.');
 } finally {

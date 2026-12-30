@@ -669,6 +669,7 @@ pub fn play(app: &AppHandle, name: &str) -> Result<(), String> {
         return Err(format!("The file for {name:?} is missing: {path}"));
     }
     remember(name.trim());
+    crate::recap::sound(&own_name);
     #[cfg(windows)]
     {
         let volume = if matched { volume * gain_for(&path, &shape) } else { volume };

@@ -24,7 +24,7 @@ const server = createServer((req, res) => {
     // The simulator tells no other window that settings were saved: here it can.
     if (path.endsWith('engine.js')) { res.end(readFileSync(path, 'utf8').replace('onSettingsChanged() {', 'onSettingsChanged(cb) { (window.told ||= []).push(cb);')); return; }
     res.end(readFileSync(path));
-  } catch { res.writeHead(404).end(); }
+  } catch (e) { if (e.code !== 'ENOENT') console.error(`Couldn't serve ${path}: ${e.message}`); res.writeHead(404).end(); }
 });
 await new Promise(ok => server.listen(0, '127.0.0.1', ok));
 const port = server.address().port;
@@ -79,6 +79,8 @@ try {
       if (await run(`!window.beforeReload && typeof settings !== 'undefined' && typeof chans !== 'undefined' && chans.some(ch => ch.mixerEl && ch.data) && document.fonts.status === 'loaded'`).catch(() => false)) break;
       await sleep(50);
     }
+    // A script that didn't arrive or stopped halfway: say that, not what breaks later because of it.
+    assert(await run(`typeof chans !== 'undefined' && chans.length > 0`).catch(() => false), `The page didn't start: ${errors.join('; ') || 'no error'}`);
     await run(FINGERPRINT);
     await sleep(450);
   };

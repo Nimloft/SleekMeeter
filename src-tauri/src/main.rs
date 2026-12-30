@@ -60,6 +60,7 @@ mod layers;
 #[cfg(windows)]
 mod lebattery;
 mod listening;
+mod livemix;
 mod loudness;
 mod macros;
 mod media;
@@ -69,6 +70,7 @@ mod micfx;
 mod micpreset;
 mod midi;
 mod migration;
+mod morph;
 mod notes;
 mod nvhost;
 mod obs;
@@ -80,6 +82,7 @@ mod perf;
 mod pluginhost;
 mod policy;
 mod power;
+mod recap;
 mod recorder;
 mod recover;
 mod remote;
@@ -87,6 +90,7 @@ mod report;
 mod replay;
 mod routing;
 mod sceneundo;
+mod showrunner;
 mod sleeptimer;
 mod upmix;
 mod selftest;
@@ -95,6 +99,7 @@ mod share;
 mod sound;
 mod soundfx;
 mod speakerdelay;
+mod soundpics;
 mod sounds;
 mod spectrum;
 mod streamdeck;
@@ -1329,7 +1334,7 @@ fn run_shortcut(app: &AppHandle, action: &Value, pressed: bool) {
         if pressed {
             gamemix::press(app);
         } else {
-            gamemix::close();
+            gamemix::release();
         }
         return;
     }
@@ -1508,16 +1513,18 @@ fn render_osd(app: &AppHandle, state: &OsdState, fresh_notice: bool) {
         return;
     }
     place_osd(app, &window);
-    let (theme, language) = {
+    let (theme, look, language) = {
         let s = app.state::<Settings>();
         let s = s.0.locked();
-        (settings::theme(&s), s["language"].as_str().unwrap_or("").to_string())
+        let theme = settings::theme(&s);
+        let look = settings::look(&s, &theme);
+        (theme, look, s["language"].as_str().unwrap_or("").to_string())
     };
     let notice = state.notice.as_ref().map(|(_, payload)| payload);
     let _ = app.emit_to(
         "osd",
         "osd",
-        json!({ "theme": theme, "language": language, "notice": notice, "freshNotice": fresh_notice, "speakers": state.speakers }),
+        json!({ "theme": theme, "look": look, "language": language, "notice": notice, "freshNotice": fresh_notice, "speakers": state.speakers }),
     );
     if !visible {
         osd_memory(&window, false);
@@ -1790,6 +1797,7 @@ fn spawn_poller(app: AppHandle, api: Arc<Api>) {
                         vmguard::disconnected(&app, prev.take());
                         arm_pending = false;
                         fades::release(&app, None);
+                        livemix::forget();
                         publish(&app, offline_state(true));
                         laps.mark("Read and send mixer state");
                     }
@@ -1837,6 +1845,7 @@ fn spawn_poller(app: AppHandle, api: Arc<Api>) {
                     let layout = Layout::for_edition(edition);
                     laps.skip();
                     fades::tick(&app, &api, &layout);
+                    livemix::tick(&app, &api, &layout);
                     laps.mark("Fades and ducking");
                     upmix::tick(&app, &api, &layout, edition);
                     laps.mark("Auto upmix");
@@ -1937,7 +1946,8 @@ fn maybe_osd(app: &AppHandle, prev: &Value, next: &Value, settling: bool) {
     if focused {
         return;
     }
-    let changes = changed_channels(prev, next);
+    let mut changes = changed_channels(prev, next);
+    changes.retain(|(kind, i)| *kind != "strip" || prev["strips"][i]["mute"] != next["strips"][i]["mute"] || !livemix::moved(*i));
     if !(1..=2).contains(&changes.len()) {
         return;
     }
@@ -3176,6 +3186,19 @@ fn listening_get() -> Value {
     listening::get()
 }
 
+/// Your year in sound (recap.rs).
+#[tauri::command]
+async fn recap_get(app: AppHandle) -> Result<Value, String> {
+    tauri::async_runtime::spawn_blocking(move || recap::get(&app))
+        .await
+        .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn recap_clear() {
+    recap::clear();
+}
+
 #[tauri::command]
 fn listening_clear() {
     listening::clear();
@@ -3333,6 +3356,36 @@ fn chat_balance_status(app: AppHandle) -> Value {
     chat_balance::status(&app)
 }
 
+/// Move the scene morph (morph.rs): 0 is scene `a`, 100 scene `b`.
+#[tauri::command]
+async fn morph_set(app: AppHandle, a: String, b: String, position: f32) -> Result<Value, String> {
+    tauri::async_runtime::spawn_blocking(move || morph::change(&app, Some([a, b]), position, false))
+        .await
+        .map_err(|e| e.to_string())?
+}
+
+/// The show runner (showrunner.rs): move the show on, and where it is.
+#[tauri::command]
+fn show_go(app: AppHandle, to: String) -> Result<Value, String> {
+    showrunner::go(&app, &to)
+}
+
+#[tauri::command]
+fn show_status(app: AppHandle) -> Value {
+    showrunner::status(&app)
+}
+
+/// What live balance is doing (livemix.rs).
+#[tauri::command]
+fn live_mix_status(app: AppHandle) -> Value {
+    livemix::status(&app)
+}
+
+#[tauri::command]
+fn morph_status(app: AppHandle) -> Value {
+    morph::status(&app)
+}
+
 /// Move the slider between two outputs (output_balance.rs): -100 is all `a`, 100 all `b`.
 #[tauri::command]
 async fn output_balance_set(
@@ -3400,6 +3453,60 @@ async fn replay_save_held(
     tauri::async_runtime::spawn_blocking(move || replay::save_held(&app, &name, from, to))
         .await
         .map_err(|e| e.to_string())?
+}
+
+/// Save part of a held replay or recording as a sound for the soundboard.
+#[tauri::command]
+async fn held_to_sound(name: String, from: f64, to: f64) -> Result<String, String> {
+    tauri::async_runtime::spawn_blocking(move || replay::held_to_sound(&name, from, to))
+        .await
+        .map_err(|e| e.to_string())?
+}
+
+/// Record a sound for the soundboard (replay.rs): which devices, start, how it's going, and stop.
+#[tauri::command]
+async fn sound_record_devices() -> Result<Vec<String>, String> {
+    tauri::async_runtime::spawn_blocking(replay::microphones)
+        .await
+        .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+async fn sound_record(device: String) -> Result<(), String> {
+    tauri::async_runtime::spawn_blocking(move || replay::record(&device))
+        .await
+        .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+fn sound_record_status() -> Value {
+    replay::record_status()
+}
+
+/// `keep`: set it aside to trim; otherwise it's thrown away.
+#[tauri::command]
+async fn sound_record_stop(keep: bool) -> Result<Value, String> {
+    if !keep {
+        replay::record_stop();
+        return Ok(Value::Null);
+    }
+    tauri::async_runtime::spawn_blocking(replay::record_hold)
+        .await
+        .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+async fn sound_picture_save(data: String) -> Result<String, String> {
+    tauri::async_runtime::spawn_blocking(move || soundpics::save(&data))
+        .await
+        .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+async fn sound_pictures(ids: Vec<String>) -> Result<Value, String> {
+    tauri::async_runtime::spawn_blocking(move || soundpics::read(&ids))
+        .await
+        .map_err(|e| e.to_string())
 }
 
 #[tauri::command]
@@ -3832,6 +3939,7 @@ async fn settings_import(app: AppHandle) -> Result<Option<String>, String> {
         for k in [
             "window",
             "panelPos",
+            "panelSize",
             "mixWin",
             "mixWinOpen",
             "seenVersion",
@@ -4616,6 +4724,49 @@ async fn template_open() -> Result<Option<Value>, String> {
     .map_err(|e| e.to_string())?
 }
 
+/// One of your own themes as a file for a friend.
+#[tauri::command]
+async fn theme_save(file: Value) -> Result<Option<String>, String> {
+    let safe: String = file["theme"]["name"]
+        .as_str()
+        .unwrap_or("My theme")
+        .chars()
+        .map(|c| if c.is_alphanumeric() || matches!(c, ' ' | '-' | '_') { c } else { '_' })
+        .collect();
+    tauri::async_runtime::spawn_blocking(move || {
+        let Some(path) = files::theme_dialog(true, &format!("{safe}.sleektheme")) else {
+            return Ok(None);
+        };
+        let text = serde_json::to_string_pretty(&file).map_err(|e| e.to_string())?;
+        std::fs::write(&path, text).map_err(|e| format!("Couldn't save the theme: {e}"))?;
+        log_info!("Saved a theme to {path}");
+        Ok(Some(path))
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+async fn theme_open() -> Result<Option<Value>, String> {
+    tauri::async_runtime::spawn_blocking(|| {
+        let Some(path) = files::theme_dialog(false, "") else {
+            return Ok(None);
+        };
+        const NOT_ONE: &str = "That isn't a Sleekmeeter theme";
+        if std::fs::metadata(&path).map_err(|e| e.to_string())?.len() > 64 * 1024 {
+            return Err(NOT_ONE.into());
+        }
+        let text = std::fs::read_to_string(&path).map_err(|e| format!("Couldn't read it: {e}"))?;
+        let v: Value = serde_json::from_str(&text).map_err(|_| NOT_ONE.to_string())?;
+        if v["kind"] != "sleekmeeter-theme" || !v["theme"].is_object() {
+            return Err(NOT_ONE.into());
+        }
+        Ok(Some(v))
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
 /// Translations people added: lang\<code>.json next to the settings, {"English": "translated"}.
 #[tauri::command]
 fn lang_files() -> Value {
@@ -4781,6 +4932,13 @@ fn main() {
             replay_listen_stop,
             replay_save_held,
             replay_release,
+            held_to_sound,
+            sound_record_devices,
+            sound_record,
+            sound_record_status,
+            sound_record_stop,
+            sound_picture_save,
+            sound_pictures,
             headphones_find,
             headphones_eq,
             sound_stop_one,
@@ -4875,6 +5033,8 @@ fn main() {
             history_clear,
             listening_get,
             listening_clear,
+            recap_get,
+            recap_clear,
             ui_ready,
             osd_ready,
             window_fit,
@@ -4889,6 +5049,11 @@ fn main() {
             chat_balance_status,
             output_balance_set,
             output_balance_status,
+            morph_set,
+            morph_status,
+            live_mix_status,
+            show_go,
+            show_status,
             health_check,
             crackle_check,
             windows_devices,
@@ -4960,6 +5125,8 @@ fn main() {
             hooks_test,
             template_save,
             template_open,
+            theme_save,
+            theme_open,
             lang_files
         ])
         .setup(move |app| {
@@ -5107,6 +5274,8 @@ fn main() {
                 twitch::spawn(handle.clone());
                 chat::spawn(handle.clone());
                 autolevel::spawn(handle.clone());
+                showrunner::spawn(handle.clone());
+                recap::spawn(handle.clone());
                 bgmute::spawn(handle.clone());
                 remote::spawn(handle.clone());
                 replay::spawn(handle.clone());
@@ -5213,11 +5382,13 @@ fn main() {
         }
         if let RunEvent::Exit = event {
             listening::flush();
+            recap::flush();
             log_info!("Sleekmeeter quitting");
             let _ = mic_tune::finish(_handle, false, true);
             selftest::live_stop(None);
             // Ducked or fading channels go straight back to their own level.
             fades::release(_handle, api.as_deref());
+            livemix::release(_handle, api.as_deref());
             autolevel::release(_handle);
             bgmute::release(_handle);
             sleeptimer::release(_handle);

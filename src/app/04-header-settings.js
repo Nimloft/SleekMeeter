@@ -130,6 +130,8 @@ function menuAction(a) {
   if (a === "mixhistory") openMixHistory();
   if (a === "mixcoach") openMixCoach();
   if (a === "views") openViews();
+  if (a === "map") openSignalMap();
+  if (a === "recap") openRecap();
   if (a === "voice") openVoice();
   if (a === "balance") openBalance();
   if (a === "outbalance") openOutBal();
@@ -634,13 +636,13 @@ const FRONT_APP = "@front";
 const ACTIONS = [["mute", "Mute or unmute"], ["ptt", "Push to talk (hold)"], ["ptm", "Push to mute (hold)"], ["gamemixer", "In-game mixer (hold)"],
   ["muteon", "Mute"], ["muteoff", "Unmute"], ["solo", "Solo on or off"],
   ["volup", "Turn up"], ["voldown", "Turn down"], ["level", "Set the level"], ...APP_ACTIONS,
-  ["routeon", "Send to an output"], ["routeoff", "Stop sending to an output"], ["macro", "Run a macro"],
+  ["routeon", "Send to an output"], ["routeoff", "Stop sending to an output"], ["macro", "Run a macro"], ["cue", "Show: go to a cue"],
   ["output", "Switch to an output profile"], ["outputnext", "Next output profile"],
   ["window", "Show or hide Sleekmeeter"], ["duck", "Talk-over ducking on or off"], ["record", "Start or stop recording"],
   ["brb", "Be right back on or off"], ["brbon", "Start Be right back"], ["brboff", "End Be right back"],
-  ["scene", "Load a scene"], ["view", "Show a mixer view"], ["sound", "Play a sound"], ["soundstopone", "Stop one sound"], ["soundstop", "Stop all sounds"],
+  ["scene", "Load a scene"], ["morph", "Scene morph: glide"], ["view", "Show a mixer view"], ["sound", "Play a sound"], ["soundstopone", "Stop one sound"], ["soundstop", "Stop all sounds"],
   ["obsscene", "OBS: switch scene"], ["obsstream", "OBS: streaming"], ["obsrecord", "OBS: recording"], ["obsreplay", "OBS: replay buffer"],
-  ["replay", "Save an instant replay"], ["musicguard", "Music off stream on or off"],
+  ["replay", "Save an instant replay"], ["musicguard", "Music off stream on or off"], ["livemix", "Live balance on or off"],
   ["micfx", "Mic clean-up on or off"], ["micengine", "Noise removal: NVIDIA or CPU"], ["volumelimit", "Volume limit on or off"],
   ["autoupmix", "Auto upmix on or off"], ["busmode", "Switch an output's bus mode"], ["chatgame", "Game / Chat toward game"],
   ["chatchat", "Game / Chat toward chat"], ["chatcentre", "Game / Chat restore centre"],
@@ -658,9 +660,9 @@ const micTargets = () => {
 // Bus modes and auto upmix: Banana and Potato only (Standard has no bus modes).
 const offerAction = (v, now) => v === now || (v === "voicefx" ? layout.edition === 3 : layout.edition >= 2 || !["autoupmix", "busmode", "eq", "eqpreset", "eqab", "outbala", "outbalb", "outbalcentre"].includes(v));
 // Actions whose second box holds something other than one channel ("Bus[0]:My EQ", "12:toggle").
-const COMBINED = new Set(["view", "busmode", "eqpreset", "macrobutton", "routeon", "routeoff", "obsstream", "obsrecord", "obsreplay", "wait", "if", "sleeptimer", ...APP_KINDS_OF_ACTION]);
+const COMBINED = new Set(["morph", "cue", "view", "busmode", "eqpreset", "macrobutton", "routeon", "routeoff", "obsstream", "obsrecord", "obsreplay", "wait", "if", "sleeptimer", ...APP_KINDS_OF_ACTION]);
 // Actions that aren't about one channel.
-const NO_TARGET = new Set(["window", "gamemixer", "duck", "record", "outputnext", "brb", "brbon", "brboff", "soundstop", "replay", "musicguard", "chatgame", "chatchat", "chatcentre", "outbala", "outbalb", "outbalcentre", "discordmute", "discorddeaf", "endif", "mediatoggle", "mediaplay", "mediapause", "medianext", "mediaprev"]);
+const NO_TARGET = new Set(["morphfader", "window", "gamemixer", "duck", "record", "outputnext", "brb", "brbon", "brboff", "soundstop", "replay", "musicguard", "livemix", "chatgame", "chatchat", "chatcentre", "outbala", "outbalb", "outbalcentre", "discordmute", "discorddeaf", "endif", "mediatoggle", "mediaplay", "mediapause", "medianext", "mediaprev"]);
 // Actions whose second box is a list of names, not channels.
 const NAMED = { output: "Output profile", scene: "Scene", sound: "Sound", soundstopone: "Sound", vban: "VBAN command", macro: "Macro", obsscene: "OBS scene" };
 const NONE_YET = { output: "Save a profile first", scene: "Save a scene first", vban: "Save a VBAN command first", macro: "Make a macro first", obsscene: "Connect OBS first" };
@@ -717,6 +719,21 @@ function fillTarget(tgt, h) {
     else tgt.append(new Option("Start or stop", ""), new Option("Start", "start"), new Option("Stop", "stop"));
     if (![...tgt.options].some((o) => o.value === (h.target || ""))) h.target = tgt.options[0].value;
     tgt.value = h.target || "";
+    return;
+  }
+  if (h.action === "morph") {
+    tgt.setAttribute("aria-label", "Where to");
+    tgt.append(new Option("To the other scene", "other"), new Option("To the first scene", "0"), new Option("Halfway", "50"), new Option("To the second scene", "100"));
+    if (![...tgt.options].some((o) => o.value === h.target)) h.target = "other";
+    tgt.value = h.target;
+    return;
+  }
+  if (h.action === "cue") {
+    tgt.setAttribute("aria-label", "Cue");
+    tgt.append(new Option("The next cue", "next"), new Option("The one before", "prev"), new Option("End the show", "stop"));
+    for (const c of settings.show?.cues || []) { const o = new Option(c.name, c.name); o.dataset.noI18n = ""; tgt.append(o); }
+    keepTarget(tgt, h, h.target);
+    tgt.value = h.target ||= "next";
     return;
   }
   if (h.action === "view") {
@@ -873,6 +890,7 @@ const ACTION_NUMBERS = {
   appvolup: [["How much (%)", "%", 1, 100, 1, 10]], appvoldown: [["How much (%)", "%", 1, 100, 1, 10]],
   appvol: [["Volume (%)", "%", 0, 100, 1, 50]],
   wait: [["Wait (seconds)", "s", 0, 600, 0.1, 1]],
+  morph: [["Glide over (seconds)", "s", 0, 60, 0.5, 3, "Glide over"]],
 };
 // Everything after an action's name: what it's for (a channel, a scene, …) and its numbers.
 // "fill" fills the list; Twitch has its own.

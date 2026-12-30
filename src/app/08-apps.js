@@ -592,6 +592,48 @@ async function retryAppRoute(exe, id, input, target, notice = toast) {
   } catch (err) { if (stillCurrent()) notice(String(err), null, 7000); }
   finally { retryingAppRoutes.delete(exe); }
 }
+// A device Windows no longer has, often a virtual cable driver reinstalled with a new ID.
+const playbackDeviceGone = (id) => !!id && routeDevices.length > 0 && !routeDevices.some((d) => samePlaybackDevice(d.id, id));
+const oldAssignments = () => Object.entries(settings.appRoutes || {}).filter(([, id]) => playbackDeviceGone(id));
+function repaintAssignments() {
+  paintAppAssignments(); paintTray(); paintStripApps(); refreshAppRouteOptions(); scheduleRouteTrace();
+}
+async function removeOldAssignments() {
+  // Asked again first: a device plugged back in since the list was read isn't old.
+  const devices = await engine.appRouteDevices();
+  if (!devices?.length) return;
+  routeDevices = devices;
+  const sessions = await readAppSessions(true), removed = [];
+  for (const [exe, id] of oldAssignments()) {
+    if (appAssignmentChanges.has(exe)) continue;
+    appAssignmentChanges.add(exe);
+    try {
+      const pids = sessions.find((a) => a.exe === exe)?.pids || [];
+      if (pids.length) await engine.appRouteSet(pids, "");
+      removed.push([exe, id, settings.appRouteInputs?.[exe]]);
+      delete settings.appRoutes[exe];
+      delete settings.appRouteInputs?.[exe];
+    } catch (e) { engine.log("warn", `Couldn't remove the old assignment for ${exe}: ${e?.message || e}`).catch(() => {}); }
+    finally { appAssignmentChanges.delete(exe); }
+  }
+  invalidateAppSessions();
+  repaintAssignments();
+  if (!removed.length || !await saveNow()) return;
+  toast(removed.length === 1 ? "Removed 1 old entry" : `Removed ${removed.length} old entries`, { label: "Undo", run: async () => {
+    for (const [exe, id, input] of removed) {
+      if (exe in (settings.appRoutes ||= {})) continue; // assigned again since
+      settings.appRoutes[exe] = id;
+      if (input) (settings.appRouteInputs ||= {})[exe] = input;
+    }
+    repaintAssignments();
+    if (await saveNow()) toast("Old entries restored");
+  } });
+}
+$("#appAssignOld .btn").addEventListener("click", async (e) => {
+  const b = e.currentTarget;
+  b.disabled = true;
+  try { await removeOldAssignments(); } catch (err) { fail(err); } finally { b.disabled = false; }
+});
 function paintAppAssignments() {
   if (!appsDlg.open || appAssignments.hidden) return;
   const destinations = chans.filter((c) => deviceForChannel(c));
@@ -610,6 +652,10 @@ function paintAppAssignments() {
     select.value = previous;
     assignmentDestination = "";
   }
+  // One has its own Remove; from two on, a button for all of them.
+  const old = oldAssignments().length;
+  $("#appAssignOld").hidden = old < 2;
+  $("#appAssignOld .hint").textContent = `${old} apps are assigned to playback devices this PC no longer has.`;
   const changedInputs = new Set(routes.filter((r) => r.changed).map((r) => r.input));
   const notices = [...changedInputs].map((ch) => {
     const item = document.createElement("li");
@@ -627,9 +673,8 @@ function paintAppAssignments() {
     return item;
   });
   $("#appAssignList").replaceChildren(...notices, ...routes.map(({ exe, id, input, name, changed, elsewhere, confirmed }) => {
-    // A device Windows no longer has (often a virtual cable driver reinstalled with a new ID) and
-    // no input remembered for it: the app can't play anywhere until it's assigned again.
-    const gone = id && !input && routeDevices.length && !routeDevices.some((d) => samePlaybackDevice(d.id, id));
+    // No input remembered for it either: the app can't play anywhere until it's assigned again.
+    const gone = !input && playbackDeviceGone(id);
     const state = !id ? "Waiting to reset to Windows default"
       : gone ? "Its playback device no longer exists. Assign it to an input again"
       : changed ? `Assigned to previous device · ${playbackName(id)}`
@@ -669,7 +714,9 @@ async function applyAppAssignment(exe, id, input, onError = fail) {
       invalidateAppSessions();
     }
     if (id) routes[exe] = id;
-    else if (pids.length || !window.__TAURI__) delete routes[exe];
+    // Kept as "" for an app that isn't running, to undo its output in Windows once it plays.
+    // With that output gone there's nothing to undo.
+    else if (pids.length || !window.__TAURI__ || playbackDeviceGone(routes[exe])) delete routes[exe];
     else routes[exe] = "";
     if (input) inputs[exe] = input;
     else delete inputs[exe];

@@ -54,6 +54,9 @@ export async function open(view) {
       whatsNewDlg: () => document.getElementById('whatsNewBtn').click(), spectrumDlg: () => openSpectrum(), vbanDlg: () => openVban(), templatesDlg: () => openTemplates(),
       viewsDlg: () => { if (!settings.mixerViews?.length) saveView('Gaming'); openViews(); }, mixCoachDlg: () => { openMixCoach(); startMixCoach(); },
       mixHistoryDlg: async () => { setToggles([[chans[2], 'Mute', !chans[2].data.mute]]); await sleep(150); openMixHistory(); },
+      studioDlg: () => openStudio(), overlayDlg: () => openOverlayDesigner(), mapDlg: () => openSignalMap(), soundRecDlg: () => openSoundRecorder(),
+      recapDlg: async () => { await openRecap(); recapGo(1); },
+      showDlg: async () => { if (!showCues().length) $('#showStarter').click(); openShow(); await showGo('next'); document.querySelector('.cue .cue-head .btn').click(); },
       sleepDlg: () => openSleep(), reportDlg: () => openReports(), delayDlg: async () => { openDelay(); document.getElementById('delayGo').click(); await sleep(850); },
     }[arg];
     if (how) await within(how);

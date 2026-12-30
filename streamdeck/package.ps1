@@ -41,12 +41,12 @@ $manifestFile = Join-Path $pluginDirectory 'manifest.json'
 $raw = [IO.File]::ReadAllText($manifestFile)
 $manifest = $raw | ConvertFrom-Json
 # Stream Deck requires four numeric components, and never less than the lowest version
-# below. Raise its fourth part when the plugin changes again after a beta of the same app version (0.25.0-beta.1 had 0.25.0.0, beta.2 0.25.0.1, beta.3 0.25.0.2, beta.4 0.25.0.3).
+# below. Raise its fourth part when the plugin changes again after a beta of the same app version (0.25.0-beta.1 had 0.25.0.0, beta.2 0.25.0.1, beta.3 0.25.0.2, beta.4 0.25.0.3, beta.5 0.25.0.5).
 $appVersion = (Get-Content -Raw -LiteralPath (Join-Path (Split-Path $PSScriptRoot -Parent) 'package.json') | ConvertFrom-Json).version
 if ($appVersion -notmatch '^(\d+\.\d+\.\d+)(?:[-+].*)?$') { throw "Invalid app version: $appVersion" }
 $pluginVersion = "$($Matches[1]).0"
-if ([version]$pluginVersion -lt [version]'0.25.0.5') { $pluginVersion = '0.25.0.5' }
-if ($manifest.UUID -ne 'com.nimloft.sleekmeeter' -or $manifest.Actions.Count -ne 41) {
+if ([version]$pluginVersion -lt [version]'0.25.0.6') { $pluginVersion = '0.25.0.6' }
+if ($manifest.UUID -ne 'com.nimloft.sleekmeeter' -or $manifest.Actions.Count -ne 43) {
     throw 'Unexpected plugin identity or action count; refusing to package.'
 }
 # The settings panel's words, from de.json and the others.

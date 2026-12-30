@@ -18,10 +18,10 @@ function fixture(extra = {}) {
 test('every manifest action produces a live key or dial', () => {
   const manifest = JSON.parse(fs.readFileSync(path.join(plugin, 'manifest.json')));
   assert.equal(manifest.UUID, uuid);
-  assert.equal(manifest.Actions.length, 41);
+  assert.equal(manifest.Actions.length, 43);
   for (const action of manifest.Actions) {
     const c = { action: action.UUID.slice(uuid.length + 1), settings: { channel: 'Strip[0]', scene: 'Gaming', sound: 'Air horn', output: 'Headphones' } };
-    const svg = decode(c.action === 'nowplaying' ? studio.renderNowPlaying(c, fixture()) : c.action === 'trackdial' ? studio.renderTrackDial(c) : c.action === 'appvolume' ? studio.renderAppDial(c, { status: 'ok' }) : c.action === 'nowplayingkey' ? studio.renderNowPlayingKey(c) : c.action === 'balancedial' ? studio.renderBalanceDial(c, fixture()) : c.action === 'outbalancedial' ? studio.renderOutBalanceDial(c, fixture()) : c.action === 'duckdial' ? studio.renderDuckDial(c, fixture()) : ['channel', 'mixdial'].includes(c.action) ? studio.renderDial(c, fixture()) : studio.renderKey(c, fixture()));
+    const svg = decode(c.action === 'nowplaying' ? studio.renderNowPlaying(c, fixture()) : c.action === 'trackdial' ? studio.renderTrackDial(c) : c.action === 'appvolume' ? studio.renderAppDial(c, { status: 'ok' }) : c.action === 'nowplayingkey' ? studio.renderNowPlayingKey(c) : c.action === 'balancedial' ? studio.renderBalanceDial(c, fixture()) : c.action === 'outbalancedial' ? studio.renderOutBalanceDial(c, fixture()) : c.action === 'morphdial' ? studio.renderMorphDial(c, fixture()) : c.action === 'duckdial' ? studio.renderDuckDial(c, fixture()) : ['channel', 'mixdial'].includes(c.action) ? studio.renderDial(c, fixture()) : studio.renderKey(c, fixture()));
     assert.match(svg, /<svg /, action.Name);
     assert.match(svg, action.Controllers.includes('Encoder') ? /width="200" height="100"/ : /width="144" height="144"/);
     assert.doesNotMatch(svg, /NaN|undefined/);
@@ -256,6 +256,12 @@ test('replay, music off stream and Game / Chat keys show their setup and live st
   assert.match(draw('replay', {}), /Update Sleekmeeter/);
   assert.match(draw('replay', { replay: false }), /Turn on in app/);
   assert.match(draw('replay', { replay: true }), /SAVE REPLAY/);
+  assert.match(draw('showcue', {}), /Update Sleekmeeter/);
+  assert.match(draw('showcue', { show: { cues: [], at: null } }), /Plan it in app/);
+  const show = (at, secs) => ({ show: { cues: [{ name: 'Intro', mins: 5 }, { name: 'Outro' }], at, secs } });
+  assert.match(draw('showcue', show(null, null)), /Start/);
+  assert.match(draw('showcue', show(0, 10)), /→ Outro/);
+  assert.match(draw('showcue', show(1, 10)), /END SHOW/);
   assert.match(draw('musicguard', { musicGuardSet: false }), /Set up in app/);
   assert.match(draw('musicguard', { musicGuardSet: true, musicGuard: false }), /ON STREAM/);
   assert.match(draw('musicguard', { musicGuardSet: true, musicGuard: true }), /OFF STREAM/);
@@ -296,6 +302,9 @@ test('replay, music off stream and Game / Chat send the right requests', async (
   assert.ok(events.some(e => e.event === 'showOk' && e.context === 'r'), 'a saved replay shows a tick');
   await p.onKeyDown('g', { action: 'musicguard', settings: {} });
   assert.deepEqual(calls.at(-1).body, { action: 'musicguard', target: '' });
+  p.setState({ connected: true, strips: [], buses: [], replay: true, musicGuardSet: true, musicGuard: false, balance: 10, balanceSet: true, show: { cues: [{ name: 'Intro' }], at: null } });
+  await p.onKeyDown('s', { action: 'showcue', settings: {} });
+  assert.deepEqual(calls.at(-1).body, { action: 'cue', target: 'next' });
   await p.onKeyDown('b', { action: 'balance', settings: { mode: 'game', step: '20' } });
   assert.equal(calls.at(-1).url, 'http://127.0.0.1:8787/api/balance'); assert.deepEqual(calls.at(-1).body, { amount: -20 });
   assert.equal(p.balanceOf(), -10, 'the key shows the new position straight away');
@@ -357,6 +366,44 @@ test('the output balance dial shows both outputs, steps, stops at the ends and c
   send('dialDown');
   assert.deepEqual(posts().at(-1).body, { action: 'outbalcentre', target: '' });
   assert.equal(p.outBalanceOf(), 0);
+});
+
+test('the scene morph dial shows both scenes, stops at the ends and glides across', async () => {
+  const state = (morph) => ({ connected: true, strips: [], buses: [], morph });
+  const dial = (o, extra = {}) => decode(studio.renderMorphDial({ settings: {} }, fixture({ st: state(o), ...extra })));
+  const set = { position: 0, a: 'Chatting', b: 'Game <on>' };
+  assert.match(dial(undefined), /UPDATE SLEEKMEETER/);
+  assert.match(dial({ position: 0 }), /SET UP SCENE MORPH/);
+  assert.match(dial(set, { status: 'offline' }), /OFFLINE/);
+  assert.match(dial(set), /CHATTING[\s\S]*GAME &lt;ON&gt;[\s\S]*>Chatting</);
+  assert.match(dial({ ...set, position: 40 }), />40%</);
+  const calls = [];
+  const localRequire = createRequire(path.join(plugin, 'bin/plugin.js'));
+  const sandbox = {
+    require: name => name === './media-session' ? { MediaSession: class { start() {} stop() {} snapshot() { return { available: false }; } command() { return true; } } } : localRequire(name),
+    process: { argv: ['node', 'plugin.js'], exit() {} }, console: { error() {} }, URL, AbortController,
+    setTimeout: () => 1, clearTimeout() {}, setInterval: () => 1, clearInterval() {},
+    fetch: async (url, options) => { calls.push({ url, body: options.body && JSON.parse(options.body) }); return { ok: true, json: async () => ({}) }; },
+  };
+  vm.createContext(sandbox);
+  vm.runInContext(source + '\nthis.testPlugin = { onMessage, morphOf, setState(s) { st=s; status="ok"; }, setSocket(s) { ws=s; } };', sandbox);
+  const p = sandbox.testPlugin, send = (event, payload = {}) => p.onMessage(JSON.stringify({ event, context: 'md', payload }));
+  const posts = () => calls.filter(c => c.body);
+  p.setSocket({ open: true, send() {} });
+  p.setState(state({ position: 0 }));
+  p.onMessage(JSON.stringify({ event: 'willAppear', action: uuid + '.morphdial', context: 'md', payload: { controller: 'Encoder', settings: { step: '10' } } }));
+  p.setState(state({ position: 0 }));
+  send('dialRotate', { ticks: 1 });
+  assert.equal(posts().length, 0, 'nothing is sent before it is set up');
+  p.setState(state({ ...set, position: 80 }));
+  send('dialRotate', { ticks: 5 });
+  assert.match(posts().at(-1).url, /\/api\/morph$/);
+  assert.deepEqual(posts().at(-1).body, { amount: 20 }, 'stops at the second scene');
+  assert.equal(p.morphOf(), 100);
+  await new Promise(r => setTimeout(r, 20));
+  p.setState(state({ ...set, position: 100 }));
+  send('dialDown');
+  assert.deepEqual(posts().at(-1).body, { action: 'morph', target: 'other' });
 });
 
 test('new keys show Discord, go-live, loudness, theme and fix states', () => {

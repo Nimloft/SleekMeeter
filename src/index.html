@@ -129,46 +129,63 @@
         <svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><circle cx="4" cy="10" r="1.6" fill="currentColor"/><circle cx="10" cy="10" r="1.6" fill="currentColor"/><circle cx="16" cy="10" r="1.6" fill="currentColor"/></svg>
       </button>
       <div class="menu" id="moreMenu" role="menu" hidden>
-        <button role="menuitem" type="button" data-action="quick">Quick Actions… <kbd>Ctrl+K</kbd></button>
-        <div id="moreTucked" role="presentation"></div>
-        <hr role="separator">
-        <div class="menu-label" role="presentation">Microphone & mix</div>
-        <button role="menuitem" type="button" data-action="mixhistory">Mix history and compare…</button>
-        <button role="menuitem" type="button" data-action="mixcoach">Balance my mix…</button>
-        <button role="menuitem" type="button" data-action="eq">Equalizer…</button>
-        <button role="menuitem" type="button" data-action="voice">Voice and effects…</button>
-        <button role="menuitem" type="button" data-action="chain">Mic Chain…</button>
-        <button role="menuitem" type="button" data-action="coach">Mic coach…</button>
-        <button role="menuitem" type="button" data-action="hear">Hear yourself…</button>
-        <button role="menuitem" type="button" data-action="balance">Game / Chat balance…</button>
-        <button role="menuitem" type="button" data-action="outbalance" hidden>Output balance…</button>
-        <button role="menuitem" type="button" data-action="delay" hidden>Line up speakers…</button>
-        <button role="menuitem" type="button" data-action="sleep">Sleep timer…</button>
-        <hr role="separator">
-        <div class="menu-label" role="presentation">Set up</div>
-        <button role="menuitem" type="button" data-action="setup">Setup guide…</button>
-        <button role="menuitem" type="button" data-action="templates">Setup templates…</button>
-        <button role="menuitem" type="button" data-action="vban">VBAN network audio…</button>
-        <hr role="separator">
-        <div class="menu-label" role="presentation">Audio troubleshooting</div>
-        <button role="menuitem" type="button" data-action="crackle">Crackle doctor…</button>
-        <button role="menuitem" type="button" data-action="drivers">Driver check…</button>
-        <button role="menuitem" type="button" data-action="events">Audio Event History…</button>
-        <button role="menuitem" type="button" data-action="history">Level history</button>
-        <button role="menuitem" type="button" data-action="spectrum">Spectrum analyzer…</button>
-        <button role="menuitem" type="button" data-action="restart">Restart audio engine</button>
-        <hr role="separator">
-        <div class="menu-label" role="presentation">Mixer layout</div>
-        <button role="menuitem" type="button" data-action="views">Mixer views…</button>
-        <button role="menuitem" type="button" data-action="subs">Show / hide all device names</button>
-        <button role="menuitemcheckbox" aria-checked="false" type="button" data-action="simple">Focused mixer</button>
-        <button role="menuitem" type="button" data-action="resetorder">Reset channel order</button>
-        <button role="menuitemcheckbox" aria-checked="false" type="button" data-action="fixwindow">Keep the window in place</button>
-        <hr role="separator">
-        <div class="menu-label" role="presentation">Voicemeeter</div>
-        <button role="menuitem" type="button" data-action="show">Show Voicemeeter window</button>
-        <button role="menuitem" type="button" data-action="options">Voicemeeter options…</button>
-        <button role="menuitem" type="button" data-action="windevs">Windows sound devices…</button>
+        <div class="menu-cols" role="presentation">
+        <div class="menu-group" role="presentation">
+          <button role="menuitem" type="button" data-action="quick">Quick Actions… <kbd>Ctrl+K</kbd></button>
+          <div id="moreTucked" role="presentation"></div>
+        </div>
+        <div class="menu-group" role="group" aria-label="Mix">
+          <div class="menu-label" role="presentation">Mix</div>
+          <button role="menuitem" type="button" data-action="mixcoach">Balance my mix…</button>
+          <button role="menuitem" type="button" data-action="map">Signal map…</button>
+          <button role="menuitem" type="button" data-action="mixhistory">Mix history and compare…</button>
+          <button role="menuitem" type="button" data-action="balance">Game / Chat balance…</button>
+          <button role="menuitem" type="button" data-action="outbalance" hidden>Output balance…</button>
+          <button role="menuitem" type="button" data-action="delay" hidden>Line up speakers…</button>
+        </div>
+        <div class="menu-group" role="group" aria-label="Microphone">
+          <div class="menu-label" role="presentation">Microphone</div>
+          <button role="menuitem" type="button" data-action="chain">Mic Chain…</button>
+          <button role="menuitem" type="button" data-action="coach">Mic coach…</button>
+          <button role="menuitem" type="button" data-action="hear">Hear yourself…</button>
+          <button role="menuitem" type="button" data-action="voice">Voice and effects…</button>
+          <button role="menuitem" type="button" data-action="eq">Equalizer…</button>
+        </div>
+        <div class="menu-group" role="group" aria-label="Set up">
+          <div class="menu-label" role="presentation">Set up</div>
+          <button role="menuitem" type="button" data-action="setup">Setup guide…</button>
+          <button role="menuitem" type="button" data-action="templates">Setup templates…</button>
+          <button role="menuitem" type="button" data-action="vban">VBAN network audio…</button>
+          <button role="menuitem" type="button" data-action="windevs">Windows sound devices…</button>
+        </div>
+        <div class="menu-group" role="group" aria-label="Something wrong?">
+          <div class="menu-label" role="presentation">Something wrong?</div>
+          <button role="menuitem" type="button" data-action="crackle">Crackle doctor…</button>
+          <button role="menuitem" type="button" data-action="drivers">Driver check…</button>
+          <button role="menuitem" type="button" data-action="events">Audio Event History…</button>
+          <button role="menuitem" type="button" data-action="history">Level history</button>
+          <button role="menuitem" type="button" data-action="spectrum">Spectrum analyzer…</button>
+          <button role="menuitem" type="button" data-action="restart">Restart audio engine</button>
+        </div>
+        <div class="menu-group" role="group" aria-label="Mixer layout">
+          <div class="menu-label" role="presentation">Mixer layout</div>
+          <button role="menuitem" type="button" data-action="views">Mixer views…</button>
+          <button role="menuitem" type="button" data-action="subs">Show / hide all device names</button>
+          <button role="menuitemcheckbox" aria-checked="false" type="button" data-action="simple">Focused mixer</button>
+          <button role="menuitem" type="button" data-action="resetorder">Reset channel order</button>
+          <button role="menuitemcheckbox" aria-checked="false" type="button" data-action="fixwindow">Keep the window in place</button>
+        </div>
+        <div class="menu-group" role="group" aria-label="Voicemeeter">
+          <div class="menu-label" role="presentation">Voicemeeter</div>
+          <button role="menuitem" type="button" data-action="show">Show Voicemeeter window</button>
+          <button role="menuitem" type="button" data-action="options">Voicemeeter options…</button>
+        </div>
+        <div class="menu-group" role="group" aria-label="More">
+          <div class="menu-label" role="presentation">More</div>
+          <button role="menuitem" type="button" data-action="sleep">Sleep timer…</button>
+          <button role="menuitem" type="button" data-action="recap">Your year in sound…</button>
+        </div>
+        </div>
       </div>
     </div>
     </div>
@@ -187,6 +204,7 @@
       <div class="group-head">
         <h2 id="inputsTitle">Inputs</h2>
         <button class="btn" id="balanceMixer" type="button" hidden>Game / Chat</button>
+        <button class="btn live-pill" id="liveMixPill" type="button" title="Keeping your mix balanced. Click for its settings." hidden>Live balance</button>
         <div class="mix-for" id="mixForWrap" hidden>
           <div class="mix-tabs" id="mixTabs" role="group" aria-label="Whose mix the input faders set"></div>
           <label class="mix-pick" title="Potato: choose an output and the input faders set what that output gets, like Voicemeeter's own output select"><span>Faders set</span><select id="mixFor"></select></label>
@@ -196,6 +214,14 @@
       <div class="balance-scale balance-pin" id="balancePin" hidden>
         <span>Game</span><input id="balancePinnedValue" type="range" min="-100" max="100" value="0" aria-label="Pinned Game and Chat balance"><span>Chat</span>
         <button id="balancePinnedReset" type="button" class="btn">Centre</button>
+      </div>
+      <div class="show-pin" id="showPin" hidden>
+        <button type="button" class="show-pin-now" id="showPinOpen" title="Open the show runner"><b id="showPinName" data-no-i18n></b><span id="showPinTime"></span></button>
+        <button type="button" class="btn primary" id="showPinNext"></button>
+      </div>
+      <div class="balance-scale balance-pin" id="morphPin" hidden>
+        <span id="morphPinA" data-no-i18n></span><input id="morphPinValue" type="range" min="0" max="100" value="0" aria-label="Pinned scene morph"><span id="morphPinB" data-no-i18n></span>
+        <button id="morphPinGlide" type="button" class="btn">Glide →</button>
       </div>
       <div class="strips" id="inputs"></div>
     </section>
@@ -297,7 +323,7 @@
   <dialog class="dlg quick-dlg" id="quickDlg" aria-labelledby="quickTitle">
     <form method="dialog" class="dlg-head">
       <h2 id="quickTitle">Quick Actions</h2>
-      <button class="btn" value="close">Close</button>
+      <button class="btn icon" value="close" aria-label="Close"><svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"><path d="M5 5l10 10M15 5L5 15" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button>
     </form>
     <label for="quickSearch" class="sr-only">Search actions</label>
     <input id="quickSearch" class="tool-search" type="text" role="combobox" aria-controls="quickResults" aria-expanded="true" aria-autocomplete="list"
@@ -311,7 +337,7 @@
   <dialog class="dlg events-dlg" id="audioEventsDlg" aria-labelledby="audioEventsTitle">
     <form method="dialog" class="dlg-head">
       <h2 id="audioEventsTitle">Audio Event History</h2>
-      <button class="btn" value="close">Close</button>
+      <button class="btn icon" value="close" aria-label="Close"><svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"><path d="M5 5l10 10M15 5L5 15" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button>
     </form>
     <p class="hint">See recent device, routing and plugin changes. Select an event to open its controls.</p>
     <div class="cutout" id="cutOut">
@@ -338,7 +364,7 @@
   <dialog class="dlg mic-dlg" id="micTuneDlg" aria-labelledby="micTuneTitle">
     <form method="dialog" class="dlg-head">
       <h2 id="micTuneTitle">Mic tune-up</h2>
-      <button class="btn" value="close">Close</button>
+      <button class="btn icon" value="close" aria-label="Close"><svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"><path d="M5 5l10 10M15 5L5 15" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button>
     </form>
     <p class="hint">Measure the room, your speaking voice and a loud phrase. Sleekmeeter will suggest a fader level and a gate setting where the measurements support one.</p>
     <div class="field wide"><label for="micTuneInput">Microphone</label><select id="micTuneInput"></select></div>
@@ -362,6 +388,13 @@
     </div>
   </dialog>
 
+  <div class="trial-bar" id="sceneTrial" role="region" aria-label="Trying a scene" hidden>
+    <span class="trial-text"><small>Trying</small><b id="trialName" data-no-i18n></b></span>
+    <span class="trial-ab" role="group" aria-label="What you hear"><button class="tog" type="button" id="trialMine">My mix</button><button class="tog" type="button" id="trialScene" data-no-i18n></button></span>
+    <button class="btn primary" type="button" id="trialKeep">Keep it</button>
+    <button class="btn" type="button" id="trialBack">Go back</button>
+  </div>
+
   <dialog class="dlg scenes" id="scenesDlg" aria-labelledby="scenesTitle">
     <form method="dialog" class="dlg-head">
       <h2 id="scenesTitle">Scenes</h2>
@@ -376,7 +409,9 @@
       <ul id="sceneChanges" aria-live="polite"></ul>
       <div class="btn-row">
         <button class="btn primary" id="sceneApply" type="button" disabled>Apply scene</button>
+        <button class="btn" id="sceneTry" type="button" title="Loads it and lets you switch back and forth before you keep it">Listen first</button>
         <button class="btn" id="scenePreviewCancel" type="button">Cancel preview</button>
+        <select id="sceneFade" aria-label="Fade for this scene"></select>
       </div>
     </section>
     <label class="check"><input type="checkbox" id="sceneApps"><span>Include app volumes, and which channel each app plays on</span></label>
@@ -402,6 +437,20 @@
       <input id="sceneName" type="text" placeholder="Name this mix, e.g. Streaming" maxlength="48" autocomplete="off" required>
       <button class="btn primary" type="submit">Save current mix</button>
     </form>
+    <section class="rules morph" id="morphPanel" aria-labelledby="morphTitle">
+      <h3 id="morphTitle">Scene morph</h3>
+      <p class="hint">One slider that glides between two scenes: levels move together, muted channels fade and sends switch halfway. A MIDI knob, a shortcut or a Stream Deck dial can move it too.</p>
+      <p class="hint" id="morphEmpty" hidden>Save two scenes first.</p>
+      <div id="morphBody">
+        <div class="balance-scale morph-scale">
+          <select id="morphA" aria-label="First scene"></select><input type="range" id="morphValue" min="0" max="100" value="0" aria-label="Scene morph"><select id="morphB" aria-label="Second scene"></select>
+        </div>
+        <div class="btn-row"><button class="btn" id="morphGlide" type="button">Glide →</button>
+          <select id="morphSecs" aria-label="How long a glide takes"><option value="1">over 1 s</option><option value="3">over 3 s</option><option value="5">over 5 s</option><option value="10">over 10 s</option><option value="30">over 30 s</option></select>
+          <span class="hint" id="morphStatus" role="status" data-no-i18n></span></div>
+        <label class="check"><input type="checkbox" id="morphPinToggle"><span>Pin the slider above the inputs</span></label>
+      </div>
+    </section>
     <section class="rules" aria-labelledby="rulesTitle">
       <h3 id="rulesTitle">Switch automatically</h3>
       <p class="hint">When an app starts, a device connects, a time comes round or you join a call, load a scene, switch your outputs, change the look or run a macro. Your outputs and theme go back when it ends.</p>
@@ -452,6 +501,13 @@
     <p class="hint" id="mixCoachStatus" role="status"></p>
     <div class="mc-bar" id="mixCoachBar" hidden><i id="mixCoachFill"></i></div>
     <ul class="mc-list" id="mixCoachList"></ul>
+    <div class="mc-live">
+      <label class="check"><input type="checkbox" id="liveMixOn"><span>Keep it balanced while I play</span></label>
+      <div id="liveMixOpts" hidden>
+        <div class="field wide"><label for="liveMixLimit">Limit</label><select id="liveMixLimit"><option value="3">up to 3 dB (gentle)</option><option value="6">up to 6 dB</option><option value="9">up to 9 dB (strong)</option></select></div>
+      </div>
+      <p class="hint">Turns a loud game or quiet friend down or up a little at a time, never further than the limit. Move a fader yourself and that counts as how you like it.</p>
+    </div>
     <div class="btn-row">
       <button class="btn primary" id="mixCoachStart" type="button">Start listening</button>
       <button class="btn" id="mixCoachStop" type="button" hidden>Stop now</button>
@@ -518,7 +574,7 @@
   <dialog class="dlg health-dlg" id="mixMonitorDlg" aria-labelledby="mixMonitorTitle">
     <form method="dialog" class="dlg-head">
       <h2 id="mixMonitorTitle">Listen to a mix</h2>
-      <button class="btn" value="close">Close</button>
+      <button class="btn icon" value="close" aria-label="Close"><svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"><path d="M5 5l10 10M15 5L5 15" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button>
     </form>
     <p class="hint">Hear the virtual output live on your headphones. Playback uses a separate stream and leaves the mixer’s routes alone.</p>
     <div class="route-inspect-controls">
@@ -539,7 +595,7 @@
   <dialog class="dlg health-dlg" id="outBalDlg" aria-labelledby="outBalTitle">
     <form method="dialog" class="dlg-head">
       <h2 id="outBalTitle">Output balance</h2>
-      <button class="btn" value="close">Close</button>
+      <button class="btn icon" value="close" aria-label="Close"><svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"><path d="M5 5l10 10M15 5L5 15" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button>
     </form>
     <p class="hint">One slider between two outputs, such as your headphones and your speakers. It turns down the one you move away from and never makes anything louder.</p>
     <div class="route-inspect-controls">
@@ -559,7 +615,7 @@
   <dialog class="dlg health-dlg" id="balanceDlg" aria-labelledby="balanceTitle">
     <form method="dialog" class="dlg-head">
       <h2 id="balanceTitle">Game / Chat balance</h2>
-      <button class="btn" value="close">Close</button>
+      <button class="btn icon" value="close" aria-label="Close"><svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"><path d="M5 5l10 10M15 5L5 15" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button>
     </form>
     <p class="hint" id="balanceScope"></p>
     <div class="route-inspect-controls">
@@ -600,7 +656,7 @@
   <dialog class="dlg events-dlg" id="obsAudioDlg" aria-labelledby="obsAudioTitle">
     <form method="dialog" class="dlg-head">
       <h2 id="obsAudioTitle">OBS audio tracks</h2>
-      <button class="btn" value="close">Close</button>
+      <button class="btn icon" value="close" aria-label="Close"><svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"><path d="M5 5l10 10M15 5L5 15" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button>
     </form>
     <p class="hint" id="obsAudioStatus" role="status"></p>
     <ul class="health-list" id="obsAudioWarnings"></ul>
@@ -754,7 +810,7 @@
   <dialog class="dlg mic-dlg" id="coachDlg" aria-labelledby="coachTitle">
     <form method="dialog" class="dlg-head">
       <h2 id="coachTitle">Mic coach</h2>
-      <button class="btn" value="close">Close</button>
+      <button class="btn icon" value="close" aria-label="Close"><svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"><path d="M5 5l10 10M15 5L5 15" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button>
     </form>
     <p class="hint">Talk for half a minute the way you do on stream or in a call. The coach listens for popping p's, harsh s's, boom, clipping and room noise, and suggests fixes. Nothing is recorded.</p>
     <div class="field wide"><label for="coachInput">Microphone</label><select id="coachInput"></select></div>
@@ -985,7 +1041,7 @@
     <div class="sound-tabs" id="soundTabs" role="tablist" aria-label="Sound groups" hidden></div>
     <div class="sound-grid" id="soundGrid"></div>
     <p class="hint empty-note" id="soundsEmpty" hidden>No sounds yet. Add sound files, or a whole folder of them (wav, mp3, ogg or flac), and each one shows up here as a button.</p>
-    <div class="btn-row"><button class="btn primary" id="soundAdd" type="button" title="Pick one or more sound files">Add sounds…</button><button class="btn" id="soundAddFolder" type="button" title="Add every sound in a folder">Add a folder…</button><button class="btn" id="soundAddPack" type="button" title="One button that plays a random sound from a folder">Random pack…</button><button class="btn" id="soundStop" type="button">Stop all sounds</button><button class="btn" id="soundEdit" type="button" aria-pressed="false">Edit</button></div>
+    <div class="btn-row"><button class="btn primary" id="soundAdd" type="button" title="Pick one or more sound files">Add sounds…</button><button class="btn" id="soundRecord" type="button" title="Record a sound with your mic">Record…</button><button class="btn" id="soundFromReplay" type="button" title="Make a button of what was just heard on your stream">From a replay…</button><button class="btn" id="soundAddFolder" type="button" title="Add every sound in a folder">Add a folder…</button><button class="btn" id="soundAddPack" type="button" title="One button that plays a random sound from a folder">Random pack…</button><button class="btn" id="soundStop" type="button">Stop all sounds</button><button class="btn" id="soundEdit" type="button" aria-pressed="false">Edit</button></div>
     <datalist id="soundTabList"></datalist>
     <div class="field wide"><label for="soundDevice">Play to</label><select id="soundDevice"></select></div>
     <div class="field"><label for="soundVolume">Volume</label><input type="range" id="soundVolume" min="0" max="100" step="1"><output for="soundVolume"></output></div>
@@ -1003,12 +1059,70 @@
     <p class="wave-name" id="soundEditName" data-no-i18n></p>
     <div class="wave" id="soundWave"></div>
     <p class="hint" id="soundWaveNote" role="status"></p>
+    <div class="sound-look">
+      <div class="sound-tile" id="soundLook"></div>
+      <div class="sound-look-set">
+        <div class="swatches" id="soundColors" role="group" aria-label="Color"></div>
+        <div class="faces" id="soundFaces" role="group" aria-label="Emoji"></div>
+        <div class="btn-row"><input type="text" id="soundEmoji" maxlength="24" placeholder="Emoji or letters" aria-label="Emoji or letters" autocomplete="off"><button class="btn" id="soundPicture" type="button" title="Or paste one with Ctrl+V">Picture…</button><button class="btn" id="soundFaceNone" type="button">Remove</button><input type="file" id="soundPictureFile" accept="image/*" hidden></div>
+      </div>
+    </div>
     <div class="field wide"><label for="soundEditVolume">Volume</label><input type="range" id="soundEditVolume" min="0" max="200" step="5"><output for="soundEditVolume"></output></div>
     <div class="field wide"><label for="soundFadeIn">Fade in</label><input type="range" id="soundFadeIn" min="0" max="10" step="0.1"><output for="soundFadeIn"></output></div>
     <div class="field wide"><label for="soundFadeOut">Fade out</label><input type="range" id="soundFadeOut" min="0" max="10" step="0.1"><output for="soundFadeOut"></output></div>
     <div class="field wide"><label for="soundAgain">Pressed again</label><select id="soundAgain"><option value="">Plays it again on top</option><option value="stop">Stops it</option><option value="restart">Starts it over</option></select></div>
     <label class="check"><input type="checkbox" id="soundLoop"><span>Loop until I stop it</span></label>
     <div class="btn-row"><button class="btn primary" id="soundEditPlay" type="button">Play</button><button class="btn" id="soundEditStop" type="button">Stop</button><button class="btn" id="soundEditReset" type="button">Back to the whole sound</button></div>
+  </dialog>
+
+  <dialog class="dlg recap-dlg" id="recapDlg" aria-labelledby="recapTitle">
+    <form method="dialog" class="dlg-head">
+      <h2 id="recapTitle">Your year in sound</h2>
+      <span class="dlg-tools"><select id="recapYear" aria-label="Year" hidden></select></span>
+      <button class="btn icon" value="close" aria-label="Close">
+        <svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"><path d="M5 5l10 10M15 5L5 15" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+      </button>
+    </form>
+    <div class="recap-stage" id="recapStage" aria-live="polite"></div>
+    <div class="recap-nav" id="recapNav"><button type="button" class="btn" id="recapBack">Back</button><div class="recap-dots" id="recapDots"></div><button type="button" class="btn primary" id="recapNext">Next</button></div>
+    <label class="check"><input type="checkbox" id="recapOn"><span>Count my year: apps, scenes, sounds and artists. It's kept on this PC only and never sent anywhere.</span></label>
+    <div class="btn-row" id="recapClearRow"></div>
+  </dialog>
+
+  <dialog class="dlg show-dlg" id="showDlg" aria-labelledby="showTitle">
+    <form method="dialog" class="dlg-head">
+      <h2 id="showTitle">Show runner</h2>
+      <button class="btn icon" value="close" aria-label="Close">
+        <svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"><path d="M5 5l10 10M15 5L5 15" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+      </button>
+    </form>
+    <div class="show-stage" id="showStage">
+      <div class="show-what"><small id="showTotal"></small><b id="showNow" data-no-i18n></b><span id="showTime"></span></div>
+      <div class="show-buttons"><button class="btn" type="button" id="showBack">Back</button><button class="btn" type="button" id="showEnd" hidden>End</button><button class="btn primary" type="button" id="showNext"></button></div>
+      <p id="showNote" data-no-i18n hidden></p>
+    </div>
+    <div class="show-empty" id="showEmpty">
+      <p>Plan your stream as a list of cues: an intro, the game, a break, the end. Each one can load a scene, play a sound, switch OBS or mute your mic, and one button takes you to the next.</p>
+      <button class="btn primary" type="button" id="showStarter">Start with an example</button>
+    </div>
+    <ol class="show-cues" id="showCues"></ol>
+    <div class="btn-row"><button class="btn" type="button" id="showAdd">Add a cue</button></div>
+    <p class="hint">Give a shortcut, a MIDI button, a Stream Deck key or a chat command the action “Show: go to a cue” to run it without this window. While a show is on, a bar above the inputs has the Next button.</p>
+  </dialog>
+
+  <dialog class="dlg wave-dlg" id="soundRecDlg" aria-labelledby="soundRecTitle">
+    <form method="dialog" class="dlg-head">
+      <h2 id="soundRecTitle">Record a sound</h2>
+      <button class="btn icon" value="close" aria-label="Close">
+        <svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"><path d="M5 5l10 10M15 5L5 15" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+      </button>
+    </form>
+    <div class="sound-rec">
+      <button type="button" class="rec-round" id="soundRecGo" aria-pressed="false"><i></i><span id="soundRecLabel">Record</span></button>
+      <div class="sound-rec-side"><b id="soundRecTime">0.0 s</b><div class="srec-level"><i id="soundRecLevel"></i></div><p class="hint" id="soundRecNote" role="status"></p></div>
+    </div>
+    <div class="field wide"><label for="soundRecIn">Record from</label><select id="soundRecIn"></select></div>
+    <p class="hint">Pick your microphone, or a Voicemeeter Out to record what's in that mix. You can trim it and give it a name afterwards.</p>
   </dialog>
 
   <dialog class="dlg wave-dlg" id="replayDlg" aria-labelledby="replayTitle">
@@ -1023,7 +1137,7 @@
     <p class="hint" id="replayWaveNote" role="status"></p>
     <div class="field wide"><label for="replayName">Name</label><input type="text" id="replayName" maxlength="60" autocomplete="off" spellcheck="false" placeholder="The date and time"></div>
     <div class="field wide"><label for="replayOut">Listen on</label><select id="replayOut"></select></div>
-    <div class="btn-row"><button class="btn primary" id="replaySaveHeld" type="button">Save</button><button class="btn" id="replayListen" type="button">Listen</button><button class="btn" id="replayAgain" type="button">Take the last seconds again</button><button class="btn" id="replayFolder2" type="button">Open the folder</button></div>
+    <div class="btn-row"><button class="btn primary" id="replaySaveHeld" type="button">Save</button><button class="btn" id="replayToSound" type="button">Make a sound button</button><button class="btn" id="replayListen" type="button">Listen</button><button class="btn" id="replayAgain" type="button">Take the last seconds again</button><button class="btn" id="replayFolder2" type="button">Open the folder</button></div>
   </dialog>
 
   <dialog class="dlg obs-dlg" id="obsDlg" aria-labelledby="obsTitle">
@@ -1108,11 +1222,13 @@
         <select id="appAssignChannel" aria-label="Destination input" required></select>
         <button class="btn primary" type="submit">Save assignment</button>
       </form>
+      <div class="assign-old" id="appAssignOld" hidden><p class="hint"></p><button class="btn" type="button" title="Removes every app assigned to a playback device this PC no longer has">Remove old entries</button></div>
       <ul id="appAssignList"></ul>
     </section>
     <section id="appsFlow" role="tabpanel" aria-labelledby="appsFlowTab" tabindex="0" hidden>
     <div class="inspect-panel" id="audioFlow">
       <p class="hint">Select an app, input or output to highlight its path. Dotted paths indicate an estimated or interrupted route.</p>
+      <div class="btn-row"><button class="btn primary" type="button" data-open-map>Open the signal map…</button></div>
       <div id="audioFlowScroll">
         <div id="audioFlowGraph">
           <svg id="audioFlowPaths" aria-hidden="true"></svg>
@@ -1529,6 +1645,72 @@
     </div>
   </dialog>
 
+  <dialog class="dlg map-dlg" id="mapDlg" aria-labelledby="mapTitle">
+    <form method="dialog" class="dlg-head">
+      <h2 id="mapTitle">Signal map</h2>
+      <button class="btn icon" value="close" aria-label="Close">
+        <svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"><path d="M5 5l10 10M15 5L5 15" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+      </button>
+    </form>
+    <p class="hint">Pull a cable from an app to an input, or from an input to an output. Cables light up with the sound going through them. Double-click one to unplug it.</p>
+    <div class="map-scroll"><div class="map-board" id="mapBoard">
+      <svg id="mapCables" aria-hidden="true"></svg>
+      <div class="map-col"><h4>Apps</h4><div id="mapApps"></div><p class="hint" id="mapNoApps" hidden>No apps are playing sound right now.</p></div>
+      <div class="map-col"><h4>Inputs</h4><div id="mapInputs"></div></div>
+      <div class="map-col"><h4>Outputs</h4><div id="mapOutputs"></div></div>
+    </div></div>
+    <div class="toast" id="mapNotice" role="status" aria-live="polite"></div>
+    <div class="map-foot"><label class="check"><input type="checkbox" id="mapHidden"><span>Show hidden channels</span></label><p class="hint" id="mapStatus" role="status"></p><button class="btn" id="mapUnplug" type="button" hidden></button></div>
+  </dialog>
+
+  <dialog class="dlg overlay-dlg" id="overlayDlg" aria-labelledby="overlayTitle">
+    <form method="dialog" class="dlg-head">
+      <h2 id="overlayTitle">Design the OBS overlay</h2>
+      <button class="btn icon" value="close" aria-label="Close">
+        <svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"><path d="M5 5l10 10M15 5L5 15" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+      </button>
+    </form>
+    <div class="overlay-cols">
+      <div>
+        <div class="overlay-stage" id="overlayStage"></div>
+        <p class="hint">Drag the parts where you want them. Changes show in OBS right away. In OBS, make the Browser source as big as your canvas, for example 1920 × 1080.</p>
+        <div class="btn-row"><span class="hint">Quick layouts</span><span class="studio-picks" id="overlayLayouts"></span></div>
+      </div>
+      <div class="overlay-side">
+        <div class="field"><label for="overlayTheme">Colours</label><select id="overlayTheme"></select></div>
+        <h4>Parts and their size</h4>
+        <div id="overlayParts"></div>
+        <p class="hint" id="overlayDiscordNote" hidden>Who’s talking needs Discord connected in Settings → Connected apps.</p>
+        <label class="check"><input type="checkbox" id="overlayEveryone"><span>Show everyone in the call, not only who’s talking</span></label>
+        <label class="check"><input type="checkbox" id="overlayArt"><span>Album art beside the song</span></label>
+        <div class="field"><label for="overlaySecs">Sounds stay for</label><input type="range" id="overlaySecs" min="1" max="15" step="1"><output id="overlaySecsOut" for="overlaySecs"></output></div>
+      </div>
+    </div>
+    <div class="btn-row"><button class="btn primary" id="overlayCopy2" type="button">Copy the address for OBS</button><button class="btn" id="overlayPlain" type="button">Go back to the simple overlay</button></div>
+  </dialog>
+
+  <dialog class="dlg studio-dlg" id="studioDlg" aria-labelledby="studioTitle">
+    <form method="dialog" class="dlg-head">
+      <h2 id="studioTitle">Make a theme</h2>
+      <button class="btn icon" value="close" aria-label="Close">
+        <svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"><path d="M5 5l10 10M15 5L5 15" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+      </button>
+    </form>
+    <div class="studio-body">
+      <p class="hint">The mixer behind this window shows every change. Text stays readable whatever you pick: a colour that’s too close to what’s behind it is moved a little.</p>
+      <div class="field"><label for="studioName">Name</label><input type="text" id="studioName" maxlength="40" autocomplete="off" spellcheck="false"></div>
+      <div class="field"><label for="studioFrom">Start from</label><select id="studioFrom"><option value="">Choose a theme…</option></select></div>
+      <div class="btn-row"><button class="btn" id="studioSurprise" type="button">Surprise me</button></div>
+      <h4>Colours</h4>
+      <div class="studio-colours" id="studioColours"></div>
+      <div id="studioPicks"></div>
+      <h4>Shape</h4>
+      <div class="field"><label for="studioCorners">Rounded corners</label><input type="range" id="studioCorners" min="0" max="28" step="1"><output id="studioCornersOut" for="studioCorners"></output></div>
+      <label class="check"><input type="checkbox" id="studioGlow"><span>Lit keys glow</span></label>
+    </div>
+    <div class="studio-foot"><button class="btn primary" id="studioSave" type="button">Save</button><button class="btn" id="studioShare" type="button">Save as a file…</button><span class="grow"></span><button class="btn" id="studioDelete" type="button">Delete</button></div>
+  </dialog>
+
   <dialog class="dlg settings" id="settingsDlg" aria-labelledby="settingsTitle">
     <form method="dialog" class="dlg-head">
       <h2 id="settingsTitle">Settings</h2>
@@ -1552,6 +1734,7 @@
         <h3>Appearance</h3>
         <div class="theme-grid" id="themePicker" role="radiogroup" aria-label="Theme"></div>
         <div class="theme-more-row"><button type="button" class="theme-more" id="themeMore" aria-expanded="false" aria-controls="themePicker"><span id="themeMoreText"></span><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button><button type="button" class="theme-more theme-surprise" id="themeSurprise" title="Switch to a random theme"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M16 4h4v4M20 4l-6.5 6.5M4 20l6-6M16 20h4v-4M20 20L4 4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Surprise me</span></button></div>
+        <div class="theme-mine"><button class="btn" id="themeMake" type="button">Make your own theme…</button><button class="btn" id="themeEdit" type="button" hidden>Change this theme…</button><button class="btn" id="themeOpenFile" type="button">Open a theme file…</button></div>
         <div class="field wide"><label for="themeMotion">Theme motion</label><select id="themeMotion"><option value="off">Off</option><option value="subtle">Subtle</option><option value="full">Full</option></select></div>
         <p class="hint">Controls the motion in every theme: Off stops it, Subtle keeps the calm parts, Full adds the rest. Windows reduced motion takes priority.</p>
         <div class="field wide"><label for="themeOnStart">Theme on start</label><select id="themeOnStart"><option value="">The one I chose</option><option value="random">A random theme</option><option value="picked">A random one of those I tick</option></select></div>
@@ -2005,6 +2188,8 @@
         <h3>In-game mixer</h3>
         <p class="hint">Hold a shortcut and a small mixer shows over your game. The mouse wheel changes the level, left and right click choose the channel and the middle button mutes. The arrow keys and a gamepad's D-pad and A work too. Let go and it's gone.</p>
         <p class="hint">It shows over games in borderless or windowed mode, not in exclusive fullscreen.</p>
+        <label class="check"><input type="checkbox" id="gameMixCards"><span>Scenes, output profiles and music under the channels</span></label>
+        <p class="hint">On those, the wheel picks another scene or output and it switches when you let go. On music, the wheel skips and the middle button plays or pauses.</p>
         <p class="hint" id="gameMixKeys" hidden></p>
         <div class="btn-row"><button class="btn" id="gameMixAdd" type="button">Add the shortcut</button><button class="btn" id="gameMixTry" type="button">Show it for a few seconds</button></div>
       </section>
@@ -2058,6 +2243,7 @@
               <p class="hint obs-status" id="remoteStatusText" role="status"></p>
               <p class="hint">For OBS: add a Browser source and paste this address. It shows a MUTED or BRB badge, your mic meter and the name of the sound that just played, on a see-through background. Add <code>&amp;mic=1</code> if your mic is not the first channel.</p>
               <div class="remote-url" id="overlayUrl" hidden><a id="overlayUrlText" data-setup-page="overlay" target="_blank" rel="noopener noreferrer"></a><button class="btn" id="overlayCopy" type="button">Copy</button></div>
+              <div class="btn-row"><button class="btn" id="overlayDesign" type="button">Design the overlay…</button></div>
               <label class="check"><input type="checkbox" id="overlaySongOn"><span>Show the song that's playing on the overlay</span></label>
               <label class="check" id="overlaySongBrowsersRow" hidden><input type="checkbox" id="overlaySongBrowsers"><span>Also what a web browser plays. Your viewers see the titles of videos you watch</span></label>
               <div class="btn-row"><button class="btn" id="remoteNewKey" type="button">Make a new key</button></div>
@@ -2227,7 +2413,7 @@
   <dialog class="dlg health-dlg" id="micPresetDlg" aria-labelledby="micPresetTitle">
     <form method="dialog" class="dlg-head">
       <h2 id="micPresetTitle">Review mic-chain preset</h2>
-      <button class="btn" value="cancel">Cancel</button>
+      <button class="btn icon" value="cancel" aria-label="Close"><svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"><path d="M5 5l10 10M15 5L5 15" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button>
     </form>
     <p class="hint" id="micPresetDestination"></p>
     <p class="hint" id="micPresetEffects"></p>
@@ -2267,7 +2453,7 @@
         <div class="slot track">
           <div class="groove"></div>
           <div class="unity"></div>
-          <div class="travel"><div class="carrier"><div class="thumb"></div></div></div>
+          <div class="travel"><div class="carrier"><i class="corona"></i><div class="thumb"></div></div></div>
         </div>
         <span class="duck-tag" title="Turned down while you talk">Ducking</span>
       </div>
@@ -2304,7 +2490,7 @@
         <div class="slot track">
           <div class="groove"></div>
           <div class="unity"></div>
-          <div class="travel"><div class="carrier"><div class="thumb"></div></div></div>
+          <div class="travel"><div class="carrier"><i class="corona"></i><div class="thumb"></div></div></div>
         </div>
       </div>
       <button class="readout" type="button" title="Click to type a level"></button>
@@ -2334,6 +2520,8 @@
   <script src="icons.js"></script>
   <script src="engine.js"></script>
   <script src="i18n.js"></script>
+  <script src="theme-maker.js"></script>
+  <script src="overlay-view.js"></script>
   <script src="lang/de.js"></script>
   <script src="lang/fr.js"></script>
   <script src="lang/es.js"></script>
@@ -2358,6 +2546,13 @@
   <script src="app/17-channels.js"></script>
   <script src="app/18-mixes.js"></script>
   <script src="app/19-guides.js"></script>
+  <script src="app/19a-themes.js"></script>
+  <script src="app/19b-overlay.js"></script>
+  <script src="app/19c-map.js"></script>
+  <script src="app/19d-scenes.js"></script>
+  <script src="app/19e-soundboard.js"></script>
+  <script src="app/19f-show.js"></script>
+  <script src="app/19g-recap.js"></script>
   <script src="app/20-start.js"></script>
 </body>
 </html>

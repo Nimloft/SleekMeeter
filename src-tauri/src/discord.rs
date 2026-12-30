@@ -31,6 +31,18 @@ static OUTBOX: Mutex<Vec<Value>> = Mutex::new(Vec::new());
 static SPEAKING: AtomicBool = AtomicBool::new(false);
 static NONCE: AtomicU64 = AtomicU64::new(1);
 
+/// Everyone in the voice channel, for the OBS overlay: [{ name, on: talking now }].
+pub fn talkers() -> Value {
+    let s = status();
+    let talking = s["speaking"].as_array().cloned().unwrap_or_default();
+    s["members"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .map(|m| json!({ "name": m["name"], "on": talking.contains(&m["name"]) }))
+        .collect()
+}
+
 pub fn status() -> Value {
     STATUS
         .locked()

@@ -236,7 +236,7 @@ function sizeToNames() {
   // Every strip is the same width in every theme, whatever its name: long names are cut
   // short with "…" (hover for the full name). Only the mini rows' name column fits its names.
   const dense = document.body.classList.contains("dense");
-  const widths = chans.map(() => (dense ? 124 : 148));
+  const widths = chans.map(() => (dense ? 124 : 148) + spareWidth);
   const miniNameW = Math.round(Math.min(240, Math.max(84, ...chans
     .filter((ch) => !look(ch).hidden && (!PANEL || look(ch).panel))
     .map((ch) => textWidth(ch.miniNames[0].textContent, ch.miniNames[0]) + 2))));
@@ -248,6 +248,25 @@ function sizeToNames() {
   document.body.style.setProperty("--mini-name", miniNameW + "px");
   if (PANEL) requestAnimationFrame(fitPanel);
   else if (settings.mini) syncMiniWindow(true);
+}
+// A little room left over in the window goes to the channels, the same to each, instead of
+// staying empty at the sides. A much wider window still shows the mixer in the middle.
+let spareWidth = 0;
+function shareSpareWidth() {
+  if (SIDE || settings.mini || !chans.length || drawerCh) return;
+  const desk = $("#desk"), cs = getComputedStyle(desk), strips = chans.map((ch) => ch.mixerEl).filter((e) => e.offsetWidth);
+  const groups = [...desk.querySelectorAll(".group")].filter((g) => g.offsetWidth);
+  if (!strips.length) return;
+  const inside = desk.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight) - (groups.length - 1) * (parseFloat(cs.columnGap) || 0);
+  const used = groups.reduce((w, g) => w + g.offsetWidth, 0) - strips.length * spareWidth;
+  const next = Math.max(0, Math.min(24, Math.floor((inside - used) / strips.length)));
+  if (next === spareWidth) return;
+  spareWidth = next;
+  sizeToNames();
+}
+if (!SIDE) {
+  const room = new ResizeObserver(() => requestAnimationFrame(shareSpareWidth));
+  for (const id of ["#desk", "#inputs", "#outputs"]) room.observe($(id));
 }
 // Window width for mini mode and the panel: padding + chip + name column + fader + mute button.
 function miniWidth() {
@@ -610,7 +629,7 @@ function makeFader(el, ch) {
   ch.faders.push(el);
   ch.carriers.push({ el: $(".carrier", el), h: horizontal });
   const meters = [$(".meter.l", el), $(".meter.r", el)];
-  ch.meterEls.push({ lit: meters.map((m) => $(".lit", m)), led: meters.map((m) => $(".lit b", m)), pk: meters.map((m) => $(".pk", m)), glow: meters.map((m) => $(".glow", m)), h: horizontal, mini: !!el.closest(".mini-row") });
+  ch.meterEls.push({ lit: meters.map((m) => $(".lit", m)), led: meters.map((m) => $(".lit b", m)), pk: meters.map((m) => $(".pk", m)), glow: meters.map((m) => $(".glow", m)), corona: $(".corona", el), h: horizontal, mini: !!el.closest(".mini-row") });
 
   let start = 0, startPos = 0, span = 1;
   const posAt = (e, r) => horizontal ? (e.clientX - r.left) / span : (r.bottom - e.clientY) / span;
@@ -1278,6 +1297,7 @@ function applyState(st) {
   if (!st.connected || !st.strips) {
     if (balanceDlg.open) paintBalance();
     paintOutBal();
+    paintMorph();
     scheduleRouteTrace();
     if (outputsDlg.open) paintOutputDevices();
     return;
@@ -1329,6 +1349,7 @@ function applyState(st) {
   }
   if (!wasConnected && !SIDE) refreshBalanceStatus();
   if (!SIDE) followOutBal(!wasConnected);
+  if (!SIDE && !wasConnected) refreshMorph();
   applyRecorder(st.recorder);
   applyOutputs(st);
   applyBrb(st);
@@ -1534,6 +1555,7 @@ function applyLevels(lv) {
 // and starts again when new levels arrive.
 let lastT = performance.now(), running = false, lastLevels = 0;
 let lastMeterView = "";
+let coronaFollows = false; // the Totality theme, unless Windows asks for less motion (applyTheme)
 const writeMeter = (ch, c, p, pk, mini) => {
   const off = ((1 - p) * 100).toFixed(2);
   const opacity = pk > 0.01 ? "1" : "0";
@@ -1551,6 +1573,12 @@ const writeMeter = (ch, c, p, pk, mini) => {
     v.led[c].style.transform = v.h ? `translateX(${off}%)` : `translateY(-${off}%)`;
     v.pk[c].style.transform = v.h ? `translateX(${(pk * 100).toFixed(2)}%)` : `translateY(${((1 - pk) * 100).toFixed(2)}%)`;
     if (v.pk[c].style.opacity !== opacity) v.pk[c].style.opacity = opacity;
+    // Behind the fader cap, the louder side sets how far the corona reaches.
+    if (coronaFollows && v.corona) {
+      const loud = Math.max(...ch.meter.drawn);
+      v.corona.style.transform = `scale(${(0.68 + 0.4 * loud).toFixed(3)})`;
+      v.corona.style.opacity = (0.3 + 0.7 * Math.min(1, loud * 1.2)).toFixed(2);
+    }
   }
 };
 // One meter channel towards its target: instant rise, 26 dB/s fall, peak held 1.5 s then
