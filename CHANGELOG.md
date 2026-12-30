@@ -1,5 +1,37 @@
 # Changelog
 
+## 0.25.0-beta.6
+The biggest update yet: make your own themes, run a whole show from one button, glide between scenes, and look back on your year in sound. With Stream Deck plugin 0.25.0.6.
+
+- **Make your own theme:** mix colours, faders, meters, finishes and backgrounds in **Settings → Appearance & layout → Make your own theme…**, with the mixer showing every change. Save a theme as a file to share it.
+- **Show runner:** plan your stream as a list of cues, such as intro, game, break and outro. Each one can load a scene, play a sound, switch OBS or mute your mic, and one **Next** button runs it from the mixer, your phone, the Stream Deck, a shortcut or chat. Find it under **Stream → Show runner…**.
+- **Scene morph:** one slider, MIDI knob or Stream Deck dial glides between two scenes.
+- **Listen first:** hear a scene and switch back and forth before you keep it. Each scene can have its own fade time.
+- **Signal map:** **⋯ → Signal map…** shows apps, inputs and outputs with live cables between them. Drag a cable to connect two, double-click it to unplug.
+- **OBS overlay designer:** drag the parts where you want them on a live preview, and choose their size and colours. New parts: who's talking in Discord, album art, channel levels and a clock. The overlay you have now stays as it is until you change it.
+- **Phone page:** it uses your theme, has upright faders when you turn the phone sideways, and on Voicemeeter Potato sets a separate mix for each output.
+- **Soundboard:** record a sound from your mic, turn an instant replay into a button, and give buttons a colour, an emoji or a picture.
+- **Keep it balanced while I play:** **Balance my mix** can keep working while you play, a little at a time and never past the limit you set.
+- **In-game mixer:** switch scenes and output profiles and control your music without leaving the game.
+- **Your year in sound:** your most used apps, scenes, sounds and artists, with a picture to share. It's kept on this PC only, and you can switch it off or delete it.
+- **Tidier windows and menus:** the **⋯** menu is grouped and fits without scrolling, every window closes the same way, and buttons, text boxes and empty lists look the same everywhere.
+- **Remove old entries:** when several apps are assigned to playback devices your PC no longer has, for example after reinstalling a virtual cable, one button in **Apps → Saved assignments** removes them all. **Undo** brings them back.
+- **New theme: Totality,** after the total solar eclipse of 2 August 2027. Every fader is a black moon with a glowing corona that flares with the channel's sound, over a sunset horizon.
+- **Snowfall is retired,** and Totality takes its place. If you were using Snowfall, Sleekmeeter moves you to Totality and says so once. Shortcuts, macros and Stream Deck keys set to Snowfall switch to Totality.
+- **Stream Deck (plugin 0.25.0.6):** a new **Show runner** key and **Scene morph dial**, and the **Theme** key knows Totality. Install the new plugin from **Settings → Controls & remote → Stream Deck**. If you have a 0.25 plugin, your keys and dials stay as they are.
+- **Stream Deck, one output at a time:** the **Level step** key can turn an input up or down on a single output, such as your music only on A3 (Voicemeeter Potato). That choice was easy to miss, so **Output** now comes right after **Channel** in the key's settings, and the key's description mentions it.
+- Fixed: when updating a Stream Deck plugin older than 0.24.1, Sleekmeeter said your keys and dials would stay as they are. Stream Deck sees the newer plugin as a different one, so they have to be placed again. Sleekmeeter now says so before you update.
+- Fixed: **Remove** on a saved assignment whose playback device no longer exists left it in the list as **Waiting to reset to Windows default** until the app next played sound.
+- Fixed: some text was only half translated, such as **Apps on this channel…** and **Select with other channels** in a channel's right-click menu. 32 texts are now fully translated in every language.
+- Fixed: with smooth fades switched off, loading a scene in Voicemeeter Potato didn't put back each input's level per output. Levels saved while talk-over ducking was holding an input down came back too quiet.
+- Fixed: a MIDI fader moved quickly could let go of its channel halfway.
+- Fixed: when one MIDI button had two actions with the same target, only the first one ran.
+- Fixed: two push-to-mute shortcuts for the same channel, held at the same time, left it muted after both were let go.
+- Fixed: **Balance my mix** counted sound that talk-over ducking was holding down, and suggested turning it up too far.
+- Fixed: with only a few outputs showing, their panel was wider than the channels in it and left an empty space at the right. A little room left over in the window now goes to the channels, too.
+- Fixed: the **OBS audio tracks** window showed one word per line.
+- Restoring a backup now keeps the size of this PC's tray panel.
+
 ## 0.25.0-beta.5
 More control over single apps, headset batteries, taller faders, and fixes from a full check of the interface. With Stream Deck plugin 0.25.0.5.
 

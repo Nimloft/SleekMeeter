@@ -27,6 +27,8 @@ A modern face for Voicemeeter Standard, Banana and Potato. Voicemeeter keeps doi
 - **Voicemeeter's equalizer, in Sleekmeeter:** six bands you drag on a curve, presets, and corrections for thousands of headphones. **Match my voice** makes one for your mic.
 - **Macros and automatic rules:** run several actions in a row from a shortcut, your phone, the Stream Deck or chat, or when a game starts, a device connects or you go live.
 - **OBS, Twitch and YouTube:** switch scenes, go live and record from the mixer, let subs, raids and Super Chats play a sound, and get a report on how your stream sounded.
+- **Make it yours:** build your own theme and share it, and design your OBS overlay by dragging its parts into place.
+- **Run the whole show:** plan your stream as cues and go through them with one button, or glide between two scenes with a slider.
 - **The whole mixer on your phone:** scan a code to open it, and give a friend a guest address that only does what you allow.
 - **It has your back:** undo a whole scene, get your mix back by itself if Voicemeeter crashes, and hear about it when your mic drops out.
 - **Windows stays the way you set it:** pick Windows' default devices, and set the volume and sample rate of every device at once. Sleekmeeter can put them back when an update or another app changes them.
