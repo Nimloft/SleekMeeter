@@ -209,9 +209,10 @@ try {
   const saved = (o) => run(`localStorage.setItem('sleekmeeter-preview-settings', JSON.stringify(Object.assign(JSON.parse(localStorage.getItem('sleekmeeter-preview-settings') || '{}'), ${JSON.stringify(o)}))), 1`);
   const go = async (path, w, h, check) => {
     await send('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: 1, mobile: false });
+    await run(`window.beforeGo = true`);
     await send('Page.navigate', { url: `http://127.0.0.1:${port}/${path}` });
     await sleep(700);
-    for (let i = 0; i < 50 && !(await run(check).catch(() => false)); i++) await sleep(100);
+    for (let i = 0; i < 50 && !(await run(`!window.beforeGo && document.readyState === 'complete' && ${check}`).catch(() => false)); i++) await sleep(100);
     await run(`document.fonts.ready.then(() => true)`);
     await run(`document.head.append(Object.assign(document.createElement('style'), { textContent: '*,*::before,*::after{transition:none!important;animation:none!important}' })), 1`);
   };
