@@ -419,6 +419,9 @@ try {
   assert.deepEqual(old, { before: true, shown: true, text: '2 apps are assigned to playback devices this PC no longer has.', waiting: '', cleaned: true, hidden: true,
     toastText: 'Removed 2 old entries', back: ['gone-1', 'gone-2', 'gone-2'], single: false });
   // Totality: the corona behind a fader cap grows with the channel's sound, and other themes leave it alone.
+  // Windows can ask for less motion (GitHub's runners do), so the test chooses.
+  const motion = value => send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value }] });
+  await motion('no-preference');
   const corona = await run(`(() => {
     const ch = chans.find(c => c.meterEls.some(v => v.corona)), el = ch.meterEls.find(v => v.corona).corona, kept = [settings.theme, ch.meter.drawn];
     const at = (p) => { ch.meter.drawn = [0, p]; writeMeter(ch, 1, p, p, false); return [+el.style.transform.match(/scale\\((.+)\\)/)[1], +el.style.opacity]; };
@@ -433,6 +436,18 @@ try {
     return { rest, shown, quiet, loud, still, gone };
   })()`);
   assert.deepEqual(corona, { rest: [0.68, 0.3], shown: 'block', quiet: [0.68, 0.3], loud: [1.08, 1], still: [1.08, 1], gone: 'none' });
+  // With less motion it stays still, whatever the sound does.
+  await motion('reduce');
+  const calm = await run(`(() => {
+    const ch = chans.find(c => c.meterEls.some(v => v.corona)), el = ch.meterEls.find(v => v.corona).corona, kept = [settings.theme, ch.meter.drawn];
+    const at = (p) => { ch.meter.drawn = [0, p]; writeMeter(ch, 1, p, p, false); const css = getComputedStyle(el); return [+css.transform.match(/matrix\\((.+?),/)[1], +css.opacity]; };
+    settings.theme = 'totality'; applyTheme();
+    const seen = [at(0), at(1)];
+    [settings.theme, ch.meter.drawn] = kept; applyTheme();
+    return seen;
+  })()`);
+  assert.deepEqual(calm, [[0.9, 0.75], [0.9, 0.75]]);
+  await motion('');
   assert.deepEqual(errors, [], 'No uncaught browser exceptions');
   console.log('PASS: CPU selection, rider persistence, voice-aware control, partial scenes, app route labels and feedback, undo, route inspection, and device reassignment.');
 } finally {
