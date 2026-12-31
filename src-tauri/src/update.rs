@@ -716,6 +716,10 @@ mod tests {
         assert!(newer("v0.22.0-beta.2", "0.22.0-beta.1"));
         assert!(newer("0.22.0", "0.22.0-beta.1"));
         assert!(newer("0.22.1", "0.22.0"));
+        // 0.24.0 and the 0.25 test versions are all offered 1.0.0, and 1.0.0 isn't offered itself.
+        assert!(newer("v1.0.0", "0.24.0"));
+        assert!(newer("v1.0.0", "0.25.0-beta.6"));
+        assert!(!newer("v1.0.0", "1.0.0"));
         assert!(!newer("0.22.0-beta.1-dev", "0.22.0-beta.1"));
         assert!(!newer("0.21.3", "0.22.0-beta.1-dev"));
         assert!(!newer("0.22.0", "0.22.0"));

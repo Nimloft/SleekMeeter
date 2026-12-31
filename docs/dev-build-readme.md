@@ -13,7 +13,7 @@ published version when it becomes available.
 
 ## What to try
 
-This build is for 0.25.0-beta.6. The new features first, each worth a try on a real setup:
+This build is for 1.0.0. The new features first, each worth a try on a real setup:
 
 - **Theme studio:** **Settings → Appearance & layout → Make your own theme…**. Save one as a file and open it again.
 - **Phone page:** turn the phone sideways, change the theme on the PC, and on Potato pick another output's mix.
@@ -37,7 +37,7 @@ Also new in this version:
 3. **Remove old entries.** With two or more apps assigned to playback devices this PC no longer has, use the button in
    **Apps → Saved assignments**, then **Undo**.
 4. **Languages.** Right-click a channel in another language: every entry should be fully translated.
-5. **Stream Deck** (plugin 0.25.0.6): install the new plugin from **Settings → Controls & remote → Stream Deck** and set
+5. **Stream Deck** (plugin 1.0.0.0): install the new plugin from **Settings → Controls & remote → Stream Deck** and set
    a **Theme** key to Totality.
 
 From 0.25.0-beta.5, better app volumes:

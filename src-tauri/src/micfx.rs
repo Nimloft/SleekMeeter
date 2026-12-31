@@ -1873,6 +1873,16 @@ fn stop_listening(app: &AppHandle) {
 /// Voicemeeter waiting on a client that no longer exists).
 static INSERT_GATE: Mutex<bool> = Mutex::new(false);
 
+/// Voicemeeter sends no audio while its engine is stopped, for example when A1's device is gone.
+/// Joining again goes on every few seconds until it's back; after this many tries in a row it's
+/// done without filling the log.
+const LOGGED_REJOINS: u32 = 3;
+static REJOINS: AtomicU32 = AtomicU32::new(0);
+
+fn log_insert() -> bool {
+    REJOINS.load(Ordering::Relaxed) <= LOGGED_REJOINS
+}
+
 fn unregister(api: &crate::vm::Api) {
     for l in &shared().lanes {
         l.active.store(false, Ordering::Release);
@@ -1880,7 +1890,9 @@ fn unregister(api: &crate::vm::Api) {
     if REG_MODE.swap(0, Ordering::AcqRel) != 0 {
         api.audio_stop();
         api.audio_unregister();
-        log_info!("Mic clean-up: left Voicemeeter's audio insert");
+        if log_insert() {
+            log_info!("Mic clean-up: left Voicemeeter's audio insert");
+        }
     }
 }
 
@@ -2438,7 +2450,9 @@ pub fn spawn(app: AppHandle) {
                         Ok(()) => {
                             REG_MODE.store(want_mode, Ordering::Release);
                             let r = api.audio_start();
-                            log_info!("Mic clean-up: joined Voicemeeter's audio insert (mode {want_mode}, start {r})");
+                            if log_insert() {
+                                log_info!("Mic clean-up: joined Voicemeeter's audio insert (mode {want_mode}, start {r})");
+                            }
                             seen = (sh.buffers.load(Ordering::Relaxed), Instant::now());
                         }
                         Err(Some(other)) if want_mode & crate::vm::AUDIOCALLBACK_OUT != 0 => {
@@ -2466,11 +2480,20 @@ pub fn spawn(app: AppHandle) {
                 // Voicemeeter stopped calling (restarted, engine reset): join again.
                 let n = sh.buffers.load(Ordering::Relaxed);
                 if n != seen.0 {
+                    if REJOINS.swap(0, Ordering::Relaxed) > LOGGED_REJOINS {
+                        log_info!("Mic clean-up: Voicemeeter is sending audio again");
+                    }
                     seen = (n, Instant::now());
                 } else if REG_MODE.load(Ordering::Acquire) != 0
                     && seen.1.elapsed() > Duration::from_secs(3)
                 {
-                    log_info!("Mic clean-up: Voicemeeter stopped sending audio; joining again");
+                    let tries = REJOINS.fetch_add(1, Ordering::Relaxed) + 1;
+                    if tries < LOGGED_REJOINS {
+                        log_info!("Mic clean-up: Voicemeeter stopped sending audio; joining again");
+                    } else if tries == LOGGED_REJOINS {
+                        log_warn!("Mic clean-up: Voicemeeter still sends no audio (is the device on A1 there?); trying quietly until it does");
+                        REJOINS.store(LOGGED_REJOINS + 1, Ordering::Relaxed);
+                    }
                     unregister(&api);
                     seen = (n, Instant::now());
                 }

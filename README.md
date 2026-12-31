@@ -22,7 +22,7 @@ A modern face for Voicemeeter Standard, Banana and Potato. Voicemeeter keeps doi
 
 <img src="docs/screenshots/mini-themes.png" alt="The tray volume panel in the Neon, Bubblegum and Holo themes, side by side, with the mic clean-up status at the bottom" width="100%">
 
-## New in 0.25 (beta)
+## New in 1.0
 
 - **Voicemeeter's equalizer, in Sleekmeeter:** six bands you drag on a curve, presets, and corrections for thousands of headphones. **Match my voice** makes one for your mic.
 - **Macros and automatic rules:** run several actions in a row from a shortcut, your phone, the Stream Deck or chat, or when a game starts, a device connects or you go live.

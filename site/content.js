@@ -2,9 +2,15 @@ export const featureGroups = [
   {
     id: 'mixer', name: 'Mixer & monitoring', items: [
       ['Live post-fader meters', 'See the signal after your fader changes, with level and gain on the same scale.'],
-      ['Processing tags', 'See what changes each channel’s sound at a glance: compressor, gate, EQ, mic clean-up, plugins and limits. Click a tag to go to its setting.', 'New in 0.24'],
-      ['Surround meters', 'See all 8 channels of a 5.1 or 7.1 virtual input or output, in its settings or on the mixer.', 'New in 0.24'],
-      ['Auto upmix', 'Let an output up mix stereo and play 5.1 and 7.1 as they are, by itself. Switch it from a shortcut, the Stream Deck or a scene.', 'New in 0.24 · Banana · Potato'],
+      ['Balance my mix', 'Let Sleekmeeter listen while you play and suggest levels that keep voices clear, once or all the time, never past the limit you set.', 'New in 1.0'],
+      ['Why is it silent?', 'A channel you can’t hear says why, with a button that fixes it. Each output shows the inputs sent to it.', 'New in 1.0'],
+      ['Signal map', 'See apps, inputs and outputs joined by live cables. Drag a cable to connect two and double-click one to unplug it.', 'New in 1.0'],
+      ['In-game mixer', 'Hold a shortcut to change channels, the game’s own volume, scenes and music over a borderless or windowed game.', 'New in 1.0'],
+      ['Mixer views and history', 'Save which channels show, go back to any earlier point of your mix and compare two mixes while you listen.', 'New in 1.0'],
+      ['Output balance', 'Slide between two outputs, such as headphones and speakers. It never makes anything louder.', 'New in 1.0 · Banana · Potato'],
+      ['Processing tags', 'See what changes each channel’s sound at a glance: compressor, gate, EQ, mic clean-up, plugins and limits. Click a tag to go to its setting.'],
+      ['Surround meters', 'See all 8 channels of a 5.1 or 7.1 virtual input or output, in its settings or on the mixer.'],
+      ['Auto upmix', 'Let an output up mix stereo and play 5.1 and 7.1 as they are, by itself. Switch it from a shortcut, the Stream Deck or a scene.', 'Banana · Potato'],
       ['Precision faders', 'Drag, use Shift for finer moves, scroll, type an exact dB value or use the keyboard. Double-click to return to unity.'],
       ['Channel controls', 'Mute, solo, mono, pan, EQ and select devices or bus modes where your edition supports them.'],
       ['A/B output routing', 'Send an input to any available hardware or virtual output. Show your own output names on the route buttons.'],
@@ -25,6 +31,11 @@ export const featureGroups = [
     id: 'routing', name: 'Apps & devices', items: [
       ['Per-app volume', 'Control individual Windows playback sessions, including app level, mute and playback device.'],
       ['Drag-to-route app tray', 'Drop apps onto Voicemeeter or cable inputs and see which apps are assigned to each strip.'],
+      ['One app at a time', 'Turn an app, or whichever app is in front, up, down or off from a shortcut, macro, MIDI, chat or the Stream Deck.', 'New in 1.0'],
+      ['Quiet in the background', 'Mute an app or turn it down while you use another window.', 'New in 1.0'],
+      ['Windows sound devices', 'Pick Windows’ default devices and set every device’s volume and sample rate at once. Sleekmeeter can put them back when something changes them.', 'New in 1.0'],
+      ['Line up speakers', 'Hear each output with your mic and set the delays that make them play together.', 'New in 1.0 · Banana · Potato'],
+      ['Headset battery', 'See the battery of a Bluetooth headset that reports it, with a warning when it’s low.', 'New in 1.0'],
       ['Saved app assignments', 'Restore routes for known apps when they return. Add an executable even when it’s closed.'],
       ['Live Audio Flow', 'Select a Windows app and follow its signal through a mixer input and enabled outputs. Inspect likely blockages.'],
       ['Guided route tests', 'Send test tones along the game, chat and stream paths to confirm where they play.'],
@@ -40,6 +51,11 @@ export const featureGroups = [
   },
   {
     id: 'sound', name: 'Sound & microphone', items: [
+      ['Equalizer', 'Drag Voicemeeter’s six bands on a curve that shows what you really hear, with presets and A/B compare.', 'New in 1.0 · Banana · Potato'],
+      ['Headphone corrections', 'Find the right correction among thousands of headphones measured by AutoEq, and have it switch on with them.', 'New in 1.0 · Banana · Potato'],
+      ['Match my voice', 'Talk for 15 seconds and get an EQ made for your mic.', 'New in 1.0 · Potato'],
+      ['Voice and effects', 'Set the voice effect, reverb and delay, and every compressor, gate and denoiser setting.', 'New in 1.0 · Potato'],
+      ['De-esser and hum removal', 'Soften harsh S sounds and take out the buzz from power cables, on any PC.', 'New in 1.0'],
       ['Listening EQ presets', 'Apply Footsteps, Bass boost, Voice clarity, Brighter, Warmer or Late night to an input or output.'],
       ['Mic coach', 'Talk for half a minute and get plain advice on pops, harsh S sounds, boominess, distance, room noise and gain, with one-click EQ fixes.'],
       ['Steadier volume', 'Use Gentle or Night mode to even out loud and quiet moments, with a safety limiter.'],
@@ -62,13 +78,17 @@ export const featureGroups = [
   {
     id: 'stream', name: 'Streaming & recording', items: [
       ['Pinnable Stream tools', 'Keep your most-used actions in the toolbar and jump to the controls from Live, Recording and BRB indicators.'],
+      ['Show runner', 'Plan your stream as cues that load scenes, play sounds, switch OBS or run macros, and go through them with one button.', 'New in 1.0'],
+      ['After-stream report', 'See how loud your stream was, whether it clipped or went silent, and what to change next time.', 'New in 1.0'],
+      ['OBS controls', 'Switch scenes, go live, record and save OBS’s replay buffer from the mixer.', 'New in 1.0 · OBS Studio 28+'],
+      ['Stream events and YouTube chat', 'Let subs, raids, bits and Super Chats play a sound or run a macro.', 'New in 1.0'],
       ['Go-live check', 'Check the mic route, stream bus, Windows playback, OBS link and configured stream tools before or shortly after going live.'],
       ['Stream and mic alerts', 'Get optional warnings when you speak while muted, or when your stream output is silent or clipping.'],
       ['Stream loudness', 'See your stream’s loudness in LUFS next to the Live tag, set a target and turn the stream output to reach it in one click.'],
       ['Be right back', 'Mute your mic, lower selected audio and play music, then restore your previous mix when you return.'],
       ['OBS Studio integration', 'Trigger Sleekmeeter scenes and BRB actions from OBS scene and streaming events.', 'OBS Studio 28+'],
       ['OBS audio track inspector', 'See source assignments for live, VOD and recording tracks, including possible duplicate capture.'],
-      ['OBS browser-source overlay', 'Show mic level, mute or BRB status, and the last sound played in OBS.'],
+      ['OBS browser-source overlay', 'Show mic level, mute or BRB status, the song that’s playing and more in OBS. Drag the parts into place in the overlay designer.'],
       ['Music off stream', 'Keep music out of the audience mix while you listen. Switch it manually or automate it from OBS live and recording states.'],
       ['Instant replay', 'Keep the last 15–120 seconds of your stream audio in memory and save a WAV clip on demand.'],
       ['Hear yourself', 'Play back five seconds from your stream output to check how you sound to viewers.'],
@@ -82,6 +102,8 @@ export const featureGroups = [
   {
     id: 'controls', name: 'Remote controls', items: [
       ['Sleekmeeter Remote', 'Use a key-protected browser remote on your phone or tablet over the same network, or limit it to this PC. The remote also connects the Stream Deck plugin and OBS overlay.'],
+      ['The whole mixer on your phone', 'Scan a code for faders, scenes, apps, equalizers and stream controls. Give a friend a guest address that only does what you allow.', 'New in 1.0'],
+      ['Macros', 'Run up to 40 actions in a row, with waits and conditions, from a shortcut, MIDI, the Stream Deck, chat or an automatic rule.', 'New in 1.0'],
       ['Global shortcuts', 'Use push-to-talk, push-to-mute and shortcuts for levels, scenes, outputs, sounds, recording, BRB, replay, ducking, clean-up and more.'],
       ['Stream Deck Studio keys', 'Mute channels or specific outputs, swap a route, step levels, load scenes and profiles or trigger streaming actions.', 'Stream Deck 6.4+'],
       ['Stream Deck + dials', 'Turn or press a dial to adjust or mute an app or mixer channel, hold it for fine 0.1 dB steps, or set how far ducking turns things down. Target a specific output mix on Potato.', 'Stream Deck +'],
@@ -94,8 +116,9 @@ export const featureGroups = [
   },
   {
     id: 'workspace', name: 'Appearance & workspace', items: [
-      ['21 themes', 'Choose Graphite, OLED black, Holo, Abyss, Snowfall, Glass, Lacquer, Neon, Terminal, Glitch, Arcade, Ceramic, Block, Transit, Nordic, Sakura, Aero, Riso, Bricks, Clay or Bubblegum.'],
-      ['Holo, Snowfall, Lacquer, Glitch, Ceramic, Sakura, Bricks and Clay', 'Eight new themes: holographic foil, a snowy night with fairy lights, show-car candy paint, a corrupted signal, glazed porcelain, spring blossom, toy building bricks and claymation.', 'New in 0.24'],
+      ['21 themes', 'Choose Graphite, OLED black, Holo, Abyss, Totality, Glass, Lacquer, Neon, Terminal, Glitch, Arcade, Ceramic, Block, Transit, Nordic, Sakura, Aero, Riso, Bricks, Clay or Bubblegum.'],
+      ['Totality', 'A theme after the total solar eclipse of 2 August 2027: every fader is a black moon with a corona that flares with the sound.', 'New in 1.0'],
+      ['Make your own theme', 'Mix colours, faders, meters, finishes and lettering with the mixer showing every change, and share it as a file.', 'New in 1.0'],
       ['Theme motion', 'Set Off, Subtle or Full motion for every theme. Windows reduced-motion settings take priority.'],
       ['Channel personalization', 'Rename strips, pick icons and colors, reorder or hide channels, lock the arrangement and show or hide device names.'],
       ['Focused mixer', 'Show faders, meters, Mute and active sends. Open the full controls for each input as needed.'],
@@ -109,12 +132,16 @@ export const featureGroups = [
   {
     id: 'setup', name: 'Scenes, setup & maintenance', items: [
       ['Scenes and scene preview', 'Save and recall a mix, or only selected channels and controls. Review differences in levels, mute, routing and mic chains before applying. Scenes also remember Potato gain layers.'],
+      ['Scene morph and Listen first', 'Glide between two scenes with one slider, or switch between your mix and a scene before you keep it.', 'New in 1.0'],
+      ['Share scenes and macros', 'Pass on scenes, macros and EQ presets as one file, with the sounds they use.', 'New in 1.0'],
       ['Automatic scene and profile rules', 'Switch scenes, output profiles or themes when selected apps run, with the option to restore the previous setup afterward.'],
       ['Setup Assistant and setup check', 'Choose a starting setup, check Windows and Voicemeeter configuration, and open the relevant controls when something needs attention.'],
+      ['Crash recovery', 'If Voicemeeter crashes, start it again and put your levels, mutes and routing back.', 'New in 1.0'],
       ['Setup templates', 'Apply ready-made routing for Gaming + Discord, Streamer + Discord, a two-mic podcast, dual-PC or console + chat, with a preview of every change. Share your own as a file.'],
       ['Voicemeeter engine options', 'Reach audio engine settings and restart the engine from Sleekmeeter.'],
-      ['Driver check', 'List every VB-Audio driver on your PC, its version and whether it works, in plain words.', 'New in 0.24'],
+      ['Driver check', 'List every VB-Audio driver on your PC, its version and whether it works, in plain words.'],
       ['Backup and restore', 'Back up and restore settings, keep automatic Voicemeeter backups and reset the mixer layout if needed. Move your complete setup, sounds and plugin state included, to a new PC in one file.'],
+      ['Your year in sound', 'Look back at your most used apps, scenes, sounds and artists. It stays on your PC.', 'New in 1.0'],
       ['Startup and tray behavior', 'Start at login, open in the tray, or start and hide Voicemeeter. Reopening Sleekmeeter brings the existing instance forward.'],
       ['In-app updates and release notes', 'Check for updates, review What’s New and install supported updates in the app. An optional test channel is available.'],
       ['Performance window', 'See Sleekmeeter’s own CPU and memory use, how long its background work takes, and the NVIDIA GPU’s use while mic clean-up runs.'],
@@ -126,7 +153,7 @@ export const featureGroups = [
 export const themes = [
   ['graphite', 'Graphite', '#3fe0ff'], ['oled', 'OLED black', '#73746d'],
   ['holo', 'Holo', '#c9b8ff'], ['abyss', 'Abyss', '#3ff2d6'],
-  ['snowfall', 'Snowfall', '#9fd0ff'], ['glass', 'Glass', '#b18bff'],
+  ['totality', 'Totality', '#ffb45e'], ['glass', 'Glass', '#b18bff'],
   ['lacquer', 'Lacquer', '#e0283f'], ['neon', 'Neon', '#ec48be'],
   ['terminal', 'Terminal', '#76d48e'], ['glitch', 'Glitch', '#ff2bd6'], ['arcade', 'Arcade', '#b271f3'], ['ceramic', 'Ceramic', '#2448a8'],
   ['block', 'Block', '#ffe358'], ['transit', 'Transit', '#0a7ad1'],

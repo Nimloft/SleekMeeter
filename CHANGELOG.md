@@ -1,5 +1,95 @@
 # Changelog
 
+## 1.0.0
+Everything since 0.24.0, and the biggest update yet. Sleekmeeter now has Voicemeeter's equalizer, macros, OBS controls, a full mixer on your phone and in your game, themes you make yourself, and a show runner for your stream. It comes with Stream Deck plugin 1.0.0.0.
+
+**Before you update**
+- **A folder with accents:** if your Windows user name or Sleekmeeter's folder has a letter such as é, ü or 日 in it, install this version by hand from the downloads page once. The update button in 0.24 and older can't replace the app there. From this version on, it can.
+- **Stream Deck:** install the new plugin from **Settings → Controls & remote → Stream Deck**. With plugin 0.24.1.0 or newer, your keys and dials stay as they are. With an older plugin you need to place them again, so note down their settings first.
+
+**A mixer that explains itself**
+- **What each output gets:** each output shows the icons of the inputs sent to it. Click them to light those inputs up. Point at a send button (**A1**, **B2**…) to see which output it feeds.
+- **Why is it silent?** A channel you can't hear says why, with a button that fixes it.
+- **Right-click a channel** to rename it, change its icon and colour, solo it, open its equalizer, copy its settings to another channel, hide it and more. **Ctrl+click** picks several channels, and then one fader, **Mute** or send button moves them all.
+- **Balance my mix** (**⋯** menu) listens while you play and suggests fader levels that keep voices clear. Tick **Keep it balanced while I play** and it carries on, a little at a time and never past the limit you set.
+- **Signal map:** **⋯ → Signal map…** shows apps, inputs and outputs with live cables between them. Drag a cable to connect two, and double-click one to unplug it.
+- **Mixer views** save which channels show and in what order. Switch with a button, a shortcut, a scene or an automatic rule.
+- **Mix history and compare** (**⋯** menu) lists what you changed in plain words and goes back to any point. **Compare two mixes** switches between mix A and B while you listen.
+- **Undo** now covers a channel's sliders and whole scenes too, and **Redo** (**Ctrl+Y**) brings a change back.
+- **Tabs for each output's mix** (Potato) replace the **Faders set** box.
+- **Output balance** (Banana and Potato): one slider between two outputs, such as headphones and speakers. Open it from **⋯ → Output balance…**.
+- **Tidier windows and menus:** choose the buttons at the top yourself, find the rest in a grouped **⋯** menu, make the whole window bigger or smaller with **Interface size**, lock the mixer with the padlock, and keep the window in place.
+
+**Equalizer, voice and effects**
+- **⋯ → Equalizer…** (Banana and Potato) opens Voicemeeter's six-band EQ. Drag the dots on the curve, use one of nine presets, or save your own. The curve shows what you really hear.
+- **Find my headphones…** puts on the right correction from AutoEq's thousands of measured headphones, and a preset can switch on by itself whenever an output plays on them. Sleekmeeter contacts GitHub only when you search.
+- **Match my voice…** (Potato) listens to you talk for 15 seconds and makes an EQ for your mic.
+- **⋯ → Voice and effects…** (Potato) has the voice effect, the reverb and delay, and every compressor, gate and denoiser setting.
+- **De-esser and hum removal** soften harsh S sounds and take out the buzz from power cables. They work on any PC, in **Settings → Microphone → Clean-up and plugins**.
+- **Line up speakers** (**⋯** menu, Banana and Potato) hears your outputs with your mic and sets the delays that make them play together.
+
+**Scenes, macros and rules**
+- **Macros:** run up to 40 actions in a row, with waits and conditions, from a shortcut, a MIDI button, the Stream Deck, your phone, chat or an automatic rule. Set them up in **Settings → Controls & remote → Macros**.
+- **Scene morph:** choose two scenes in **Scenes → Scene morph** and glide between them with one slider.
+- **Listen first:** switch between your mix and a scene before you decide to keep it. Each scene can also have its own fade time, and can be renamed or updated.
+- **App volumes in scenes:** tick **Include app volumes, and which channel each app plays on** when you save one.
+- **Automatic rules** can also wait for a device, a time of day, a Discord call, going live or OBS recording, and can run macros.
+- **Share scenes, macros and EQ presets** as one file, with the sounds they use. Addresses and passwords are left out.
+
+**Streaming**
+- **Show runner:** plan your stream as cues in **Stream → Show runner…**. Each one can load a scene, play a sound, switch OBS, mute your mic or run a macro, and one **Next** button runs the show.
+- **OBS controls:** **Stream → OBS controls…** switches scenes, starts and ends your stream and recording, and saves OBS's replay buffer. Going live and ending the stream need a second click.
+- **Stream events and YouTube chat:** subs, raids, bits and Super Chats can play a sound or run a macro. YouTube needs a free API key of your own.
+- **OBS overlay designer:** **Design the overlay…** in Sleekmeeter Remote's settings lets you drag the parts into place. New parts include the song that's playing, who's talking in Discord and a clock. The overlay you have now stays as it is until you change it.
+- **After-stream report:** see how loud your stream was, whether it clipped or went silent, and what to change next time.
+- **Soundboard:** record a sound or make one from an instant replay, trim it, set its volume, fades and loop, and give its button a colour, an emoji or a picture. **Match loudness** plays quiet and loud sounds equally loud.
+- **Instant replay:** listen back and trim before you save.
+
+**In your game and on your phone**
+- **In-game mixer:** hold a shortcut and a small mixer shows over your game, with your channels, the game's own volume, scenes, output profiles and music. Set it up in **Settings → Controls & remote → In-game mixer**. It shows over borderless and windowed games, not exclusive fullscreen.
+- **The whole mixer on your phone:** scan a QR code to open it. It has tabs for the mixer, scenes, apps, EQ and stream, uses your theme, and turns into upright faders when you hold the phone sideways.
+- **Guest address:** give a friend an address that can only play your sounds, control the music or change the one channel you pick.
+
+**Apps and devices**
+- **One app at a time:** turn a single app, or **The app in front**, up, down or off from a shortcut, macro, MIDI, chat or the Stream Deck.
+- **Background** in **Apps → Volumes** mutes an app or turns it down while you use another window.
+- **Keep apps at a similar loudness** turns loud apps down to match the others, and **In your Discord call** has a volume for each person you're talking to.
+- **New apps:** the first time an app makes sound, Sleekmeeter asks which channel it should play through.
+- **WebView2 apps,** such as Furrow, now show under their own name with their own volume.
+- **Windows sound devices:** **⋯ → Windows sound devices…** picks Windows' default devices and sets the volume and sample rate of all of them at once. Sleekmeeter can put them back when an app or an update changes them. A small card asks once whether you want to check your devices.
+- **Headset battery:** a Bluetooth headset that reports its battery to Windows shows it beside its output, with a warning when it's low. For headphones on a Sennheiser BTD 700, Sleekmeeter can ask them itself, and switch the dongle to Gaming mode. Both are off by default.
+- **If Voicemeeter crashes,** Sleekmeeter starts it again and puts your levels, mutes and routing back.
+- **Your mic is gone:** a warning when your mic is unplugged or switches itself off, and a message when it's back.
+
+**Themes and extras**
+- **Make your own theme** in **Settings → Appearance & layout → Make your own theme…**, with the mixer showing every change. Save it as a file to share it.
+- **New theme: Totality,** after the total solar eclipse of 2 August 2027. It takes the place of **Snowfall**, which is retired. If you used Snowfall, Sleekmeeter moves you to Totality and says so once.
+- **Your year in sound** (**⋯** menu) shows your most used apps, scenes, sounds and artists. It's kept on this PC only, and you can switch it off.
+- **Sleep timer** (**⋯** menu) fades your sound out and pauses the music.
+- **More controls:** mouse side buttons and Xbox gamepads work as shortcuts, endless MIDI knobs work, and MIDI controllers can light their buttons and move their faders to match the mixer.
+- **Quick Actions** (**Ctrl+K**) takes typed commands, such as **music -10** or **mute mic**.
+- **High contrast:** Sleekmeeter follows Windows' contrast themes.
+
+**Stream Deck (plugin 1.0.0.0)**
+- New keys: **Run a macro**, **Show runner**, **Solo**, **OBS**, **Equalizer**, **Voice effect** and **Macro Button**.
+- New dials: **Output balance** and **Scene morph**. The **App volume** dial can control **The app in front**.
+- The keys and their settings are now in German, French, Spanish and Japanese, following the Stream Deck app's language.
+- **Output mix** is now called **Output mix (Potato)**, so it's no longer mistaken for **Channel level**. **Level step** can turn an input up or down on a single output.
+- Fixed: **Mute mic** set to **Hold to talk** could leave the mic open if a press got lost or you switched page while holding the key.
+
+**Fixes**
+- Fixed: the installer and **Check my setup** said Sleekmeeter needs Banana or Potato. Voicemeeter Standard works too.
+- Fixed: when the link to OBS dropped for a moment, Sleekmeeter treated the stream as over. It now waits a minute for it to come back.
+- **Be right back** keeps going when Sleekmeeter closes or restarts, so **Back live** still puts your mix back.
+- Fixed: **Fix my audio** gave up when Windows refused one device. The others are now still fixed, and the audio engine still restarts.
+- Fixed: the soundboard could stay silent until a restart when its output device went away.
+- Fixed: Twitch chat could stop until a restart after a dropped connection or a long name in a non-Latin script.
+- Fixed: when two devices came back at once, an output profile set to **Auto** could be missed.
+- Fixed: in most themes, buttons that were on in windows and the channel drawer looked as if they were off, and the open tab wasn't highlighted.
+- Fixed: many texts stayed in English or were only half translated, including the tray menu.
+- **Backups** now include your scenes and soundboard sounds, and restoring one keeps this PC's passwords and sign-ins.
+- While Voicemeeter's audio engine is stopped, for example because the device on A1 is gone, mic clean-up no longer fills the log.
+
 ## 0.25.0-beta.6
 The biggest update yet: make your own themes, run a whole show from one button, glide between scenes, and look back on your year in sound. With Stream Deck plugin 0.25.0.6.
 

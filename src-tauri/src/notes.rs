@@ -40,6 +40,11 @@ fn sections(text: &str) -> Vec<Section> {
     out
 }
 
+/// A full release has everything from its test versions in its own notes, so theirs stay out.
+fn wanted(title: &str, current: &str) -> bool {
+    current.contains('-') || !title.split_whitespace().next().unwrap_or("").contains('-')
+}
+
 /// The notes for versions newer than `seen`, up to and including this one. With no `seen`
 /// (an older copy that didn't record it), only this version's notes.
 fn between(text: &str, seen: Option<&str>, current: &str) -> Vec<Value> {
@@ -47,7 +52,7 @@ fn between(text: &str, seen: Option<&str>, current: &str) -> Vec<Value> {
     let since = seen.map(crate::update::parts);
     let mut picked: Vec<_> = sections(text)
         .into_iter()
-        .filter(|(_, v, _)| *v <= now && since.as_ref().map_or(*v == now, |s| v > s))
+        .filter(|(title, v, _)| wanted(title, current) && *v <= now && since.as_ref().map_or(*v == now, |s| v > s))
         .collect();
     picked.sort_by(|a, b| b.1.cmp(&a.1));
     picked
@@ -79,7 +84,7 @@ pub fn recent() -> Vec<Value> {
     let now = crate::update::parts(crate::update::CURRENT);
     let mut all: Vec<_> = sections(CHANGELOG)
         .into_iter()
-        .filter(|(_, v, _)| *v <= now)
+        .filter(|(title, v, _)| wanted(title, crate::update::CURRENT) && *v <= now)
         .collect();
     all.sort_by(|a, b| b.1.cmp(&a.1));
     all.into_iter()
@@ -120,6 +125,18 @@ mod tests {
         assert!(between(LOG, Some("0.15.8"), "0.15.7").is_empty());
         // An older copy that didn't record a version: just this version's notes.
         assert_eq!(titles(&between(LOG, None, "0.15.7")), ["0.15.7 (test version)"]);
+    }
+
+    #[test]
+    fn a_full_release_leaves_out_the_notes_of_test_versions() {
+        let log = "## 1.0.0\n- One\n\n## 0.25.0-beta.2\n- B2\n\n## 0.25.0-beta.1\n- B1\n\n## 0.24.0\n- Old\n";
+        assert_eq!(titles(&between(log, Some("0.24.0"), "1.0.0")), ["1.0.0"]);
+        assert_eq!(titles(&between(log, Some("0.25.0-beta.2"), "1.0.0")), ["1.0.0"]);
+        // On a test version they're the notes to show.
+        assert_eq!(
+            titles(&between(log, Some("0.24.0"), "0.25.0-beta.2")),
+            ["0.25.0-beta.2", "0.25.0-beta.1"]
+        );
     }
 
     #[test]

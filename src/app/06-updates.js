@@ -180,7 +180,7 @@ function tourList() {
 function fillWhatsNew(info) {
   const body = $("#whatsNewBody");
   body.textContent = "";
-  if (/^(0\.25\.|preview)/.test(info.version)) body.append(Object.assign(document.createElement("h3"), { textContent: "Try what's new" }), tourList());
+  if (/^(1\.0\.|preview)/.test(info.version)) body.append(Object.assign(document.createElement("h3"), { textContent: "Try what's new" }), tourList());
   for (const sec of info.sections) {
     const h = document.createElement("h3");
     h.textContent = sec.title;

@@ -176,7 +176,7 @@ Choose from twenty-one themes in **Settings → Appearance & layout → Appearan
 
 **Theme on start** can give you a different theme each time Sleekmeeter starts. Choose **A random theme** to pick from all of them, or **A random one of those I tick** and untick the ones you don't want (with fewer than two ticked, it picks from all of them). It never picks the same theme twice in a row, and you can still pick one yourself at any time. **Surprise me**, beside **Show all 21 themes**, switches to a random theme right away, and the Stream Deck **Theme** key has a **Random theme** choice that does the same on each press.
 
-Halo was retired in 0.24 because it was too close to Holo, and Overclock and Outrun because they were too close to Glitch and Neon. If you were using one of them, Sleekmeeter moves you to the closest theme (Holo, Glitch or Neon) and says so once, with a button to choose another theme. Totality took Snowfall’s place in 0.25, and moves you over in the same way. Shortcuts, macros and Stream Deck keys set to a retired theme switch to the one that took its place.
+Halo was retired in 0.24 because it was too close to Holo, and Overclock and Outrun because they were too close to Glitch and Neon. If you were using one of them, Sleekmeeter moves you to the closest theme (Holo, Glitch or Neon) and says so once, with a button to choose another theme. Totality took Snowfall’s place in 1.0, and moves you over in the same way. Shortcuts, macros and Stream Deck keys set to a retired theme switch to the one that took its place.
 
 <table>
 <tr>
@@ -785,7 +785,7 @@ Then give a shortcut, MIDI button, Stream Deck key, chat command or automatic ru
 
 Tick **Include app volumes, and which channel each app plays on** before saving to keep each app's Windows volume, mute and channel in the scene too. It works for a whole scene, and with **Save selected controls only**, where you can leave every channel unticked to save only the apps. Loading it changes only the apps in it. One that isn't open gets its channel when it starts, but keeps the volume it had. App volumes stay out of scenes you share.
 
-In **Scenes**, **Update** saves the mix as it is now over a scene (press it twice). A scene that only covers some channels or controls keeps covering the same ones. **Rename** also changes the name in your rules, shortcuts, MIDI buttons, Twitch commands and OBS settings. Stream Deck keys follow too (plugin 0.25). Keys on a page you don't have open keep working, and change their name when you open it.
+In **Scenes**, **Update** saves the mix as it is now over a scene (press it twice). A scene that only covers some channels or controls keeps covering the same ones. **Rename** also changes the name in your rules, shortcuts, MIDI buttons, Twitch commands and OBS settings. Stream Deck keys follow too (plugin 1.0). Keys on a page you don't have open keep working, and change their name when you open it.
 
 ### Trying a scene, and its own fade
 
