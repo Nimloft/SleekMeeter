@@ -192,7 +192,7 @@ pub fn toggle(app: &AppHandle) -> Result<bool, String> {
         }
     }
     if keys.is_empty() {
-        return Err("Choose what Be right back does in Settings → Stream mode".into());
+        return Err("Choose what Be right back does in Settings → Streaming".into());
     }
     let saved: Vec<Saved> = keys
         .iter()

@@ -1558,7 +1558,7 @@ pub fn toggle(app: &AppHandle, target: &str) -> Result<bool, String> {
         .collect();
     if hit.is_empty() {
         show_osd_text(app, "Mic clean-up", "Not set up", false, "mic");
-        return Err("Set up mic clean-up or plugins for that mic first (Settings → Mic clean-up and plugins)".into());
+        return Err("Set up mic clean-up or plugins for that mic first (Settings → Microphone → Clean-up and plugins)".into());
     }
     // Any on: switch them all off. All off: back on.
     let turn_on = hit.iter().all(|ch| is_off(&c.live, &ch.id));

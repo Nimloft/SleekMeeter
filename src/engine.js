@@ -1344,7 +1344,7 @@
         this.brbSaved = null; st.brb = false;
       } else {
         const keys = [...new Set([...cfg.mute, ...cfg.lower, cfg.play].filter(Boolean))];
-        if (!keys.length) return Promise.reject(new Error("Choose what Be right back does in Settings → Stream mode"));
+        if (!keys.length) return Promise.reject(new Error("Choose what Be right back does in Settings → Streaming"));
         this.brbSaved = keys.map((k) => [k, { gain: (pick(k) || {}).gain, mute: (pick(k) || {}).mute }]);
         for (const k of cfg.lower) { const c = pick(k); if (c) c.gain = Math.max(-60, c.gain - cfg.amount); }
         if (cfg.play) { const c = pick(cfg.play); if (c) { c.mute = false; c.gain = cfg.playDb; } }

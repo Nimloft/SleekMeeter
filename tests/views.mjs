@@ -4,7 +4,8 @@
 // The views: each opens something and names the part to check; long ones are scrolled through.
 export async function open(view) {
   const sleep = ms => new Promise(ok => setTimeout(ok, ms));
-  const txt = (e) => (e.innerText || e.textContent || '').trim();
+  // As written, not as shown: some themes show labels in capitals.
+  const txt = (e) => (e.textContent || '').trim();
   const bar = (n) => [...document.querySelectorAll('.bar button')].find((b) => (b.getAttribute('aria-label') || b.title || txt(b)).startsWith(n));
   document.querySelectorAll('dialog[open]').forEach((d) => d.close());
   document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
@@ -37,7 +38,9 @@ export async function open(view) {
   }
   if (kind === 'settings') {
     openSettings(); await sleep(100);
-    [...document.querySelectorAll('.settings-nav .btn')].find((b) => txt(b) === arg)?.click();
+    const section = [...document.querySelectorAll('.settings-nav .btn')].find((b) => txt(b) === arg);
+    if (!section) throw new Error(`Settings has no section called ${arg}`);
+    section.click();
     document.querySelectorAll('#settingsDlg details').forEach((x) => { x.open = true; });
     await sleep(150);
     return '#settingsDlg';

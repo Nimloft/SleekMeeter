@@ -21,6 +21,8 @@ const jobs = [
     .map((a) => ({ name: `ui-state.mjs ${a.join(' ')}`, args: ['tests/ui-state.mjs', ...a], env: { STATE_PORT: String(port++) } })),
   // "own-neon" is a theme of your own (the theme studio) made from Neon's colours.
   ...split('ui-contrast.mjs', [...themes, 'own-neon', 'own-block', 'own-sakura'], 1, 'CONTRAST_PORT'),
+  // One theme per edition; `node tests/every-button.mjs` without a name does all of them.
+  ...[3, 2, 1].map((n) => ({ name: `every-button.mjs graphite --edition=${n}`, args: ['tests/every-button.mjs', 'graphite', `--edition=${n}`], env: { BUTTONS_PORT: String(port++) } })),
   ...split('ui-languages.mjs', languages, 1, 'LANGUAGES_PORT'),
   ...split('ui-themes.mjs', [...themes, 'own-totality', 'own-terminal', 'own-bubblegum'], 5, 'THEMES_PORT'),
   ...['tests/ui-smoke.mjs', 'tests/sound-tools.mjs', 'tests/lock.mjs', 'tests/new-tools.mjs', 'tests/app-tools.mjs', 'tests/mixer-tools.mjs', 'tests/automation.mjs', 'tests/theme-studio.mjs', 'tests/phone.mjs', 'tests/overlay.mjs', 'tests/signal-map.mjs', 'tests/scene-tools.mjs', 'tests/soundboard.mjs', 'tests/live-mix.mjs', 'tests/show.mjs', 'tests/recap.mjs', 'tests/ui-polish.mjs', 'tests/side-space.mjs', 'tests/streamdeck-ui.mjs', 'tests/settings-tools.mjs', 'scripts/i18n-check.mjs --strict', 'streamdeck/tests/plugin.test.cjs', 'streamdeck/tests/studio.test.cjs',

@@ -504,7 +504,7 @@ static PENDING: Mutex<Option<Value>> = Mutex::new(None);
 /// Check a share before anything of it is used.
 fn validate(v: &Value) -> Result<(), String> {
     if v["format"] == BACKUP {
-        return Err("That file is a backup. Restore it in Settings → System → Backups".into());
+        return Err("That file is a backup. Restore it in Settings → System & backup → Backups".into());
     }
     if v["format"] != SHARE {
         return Err("That file isn't one of Sleekmeeter's".into());

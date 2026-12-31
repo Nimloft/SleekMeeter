@@ -3320,8 +3320,11 @@ fn macro_run(app: AppHandle, name: String) -> Result<(), String> {
 
 /// Run one step of a macro on its own (the editor's Try button).
 #[tauri::command]
-fn action_run(app: AppHandle, action: String, target: String) -> Result<(), String> {
-    actions::perform(&app, &action, &target)
+async fn action_run(app: AppHandle, action: String, target: String) -> Result<(), String> {
+    // Off the window's thread, like shortcuts: a scene or an app's volume takes a moment.
+    tauri::async_runtime::spawn_blocking(move || actions::perform(&app, &action, &target))
+        .await
+        .map_err(|e| e.to_string())?
 }
 
 #[tauri::command]

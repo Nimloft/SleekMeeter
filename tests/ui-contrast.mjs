@@ -172,6 +172,8 @@ function pose(sel, state) {
     for (const s of document.styleSheets) { try { twin(s, s.cssRules); } catch {} }
   }
   document.querySelectorAll('.pose-hover, .pose-focus, .pose-active').forEach((e) => e.classList.remove('pose-hover', 'pose-focus', 'pose-active'));
+  // What an output gets, clicked: the same button, switched on.
+  document.querySelectorAll('.feeds').forEach((e) => { if (state === 'pressed') { e.dataset.was ??= e.getAttribute('aria-pressed') || 'false'; e.setAttribute('aria-pressed', 'true'); } else if (e.dataset.was) { e.setAttribute('aria-pressed', e.dataset.was); delete e.dataset.was; } });
   if (!state) return 1;
   const host = document.querySelector(sel) || document.body;
   const add = state === 'pressed' ? ['pose-hover', 'pose-active'] : ['pose-' + state];
@@ -227,7 +229,7 @@ try {
   await send('Emulation.setDeviceMetricsOverride', { width: W, height: H, deviceScaleFactor: 1, mobile: false });
   await send('Page.navigate', { url: `http://127.0.0.1:${port}/index.html?chrome` });
   await sleep(1200);
-  await run(`localStorage.setItem('sleekmeeter-preview-settings', JSON.stringify({usagePing:false,setupGuide:'done',theme:'graphite',themeMotion:'off'})), 1`);
+  await run(`localStorage.setItem('sleekmeeter-preview-settings', JSON.stringify({usagePing:false,setupGuide:'done',theme:'graphite',themeMotion:'off',replay:{on:true}})), 1`);
   const MAIN = `typeof chans !== 'undefined' && chans.some(ch => ch.mixerEl)`;
   await load('index.html?chrome', MAIN);
   const themes = only.length ? only : await run(`THEMES.map(t => t[0])`);

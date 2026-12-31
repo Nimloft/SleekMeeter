@@ -465,7 +465,7 @@ eqWhich.addEventListener("change", () => {
   if ($("#eqShowLive").checked) eqStartLive();
 });
 eqSpeaker.addEventListener("change", eqPaint);
-$("#eqOn").addEventListener("click", () => eqSetOn(!eqNow.on));
+$("#eqOn").addEventListener("click", () => { if (eqNow) eqSetOn(!eqNow.on); });
 for (const [id, ab] of [["eqA", 0], ["eqB", 1]]) $(`#${id}`).addEventListener("click", async () => {
   if (!eqNow || +eqNow.ab === ab) return;
   const ch = eqNow.ch;

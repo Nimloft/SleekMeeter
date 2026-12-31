@@ -87,6 +87,8 @@ Everything since 0.24.0, and the biggest update yet. Sleekmeeter now has Voiceme
 - Fixed: when two devices came back at once, an output profile set to **Auto** could be missed.
 - Fixed: in most themes, buttons that were on in windows and the channel drawer looked as if they were off, and the open tab wasn't highlighted.
 - Fixed: many texts stayed in English or were only half translated, including the tray menu.
+- Fixed: a channel's settings could open half empty when its device was no longer connected.
+- Fixed: some status text and icons were too faint to read in the light themes, such as Instant replay's "On" and the recorder's clock during playback.
 - **Backups** now include your scenes and soundboard sounds, and restoring one keeps this PC's passwords and sign-ins.
 - While Voicemeeter's audio engine is stopped, for example because the device on A1 is gone, mic clean-up no longer fills the log.
 

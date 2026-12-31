@@ -610,7 +610,7 @@ body.hide-solo-mono .strip .modes .tog:not([aria-pressed="true"], .bus-mode) { v
 }
 .clock { font-size: 40px; font-weight: 600; line-height: 44px; letter-spacing: .04em; color: var(--ink-2); }
 .recorder[data-state="recording"] .clock { color: var(--red); text-shadow: 0 0 calc(14px * var(--glow)) color-mix(in srgb, var(--red) 50%, transparent); }
-.recorder[data-state="playing"] .clock { color: var(--led-g); }
+.recorder[data-state="playing"] .clock { color: var(--ok-ink); }
 .recorder[data-state="paused"] .clock { color: var(--amber); }
 .deck-state { color: var(--muted); font-size: var(--s-1); text-align: right; letter-spacing: .06em; padding-bottom: 6px; }
 .rec-level { grid-column: 1 / -1; display: flex; align-items: center; gap: 10px; margin-top: 8px; padding: 6px 8px 6px 9px; border-radius: 6px; background: var(--field); box-shadow: inset 0 0 0 1px var(--line); }
@@ -1204,7 +1204,10 @@ body:has(#appTray:not([hidden])) .toast { bottom: 58px; }
 .fold details[open] summary::after { transform: rotate(-135deg) translateY(-2px); }
 .fold summary:hover h3 { color: var(--ink); }
 .fold-note { font-size: var(--s-1); color: var(--muted); }
-.fold-note[data-ok="1"] { color: var(--led-g); }
+/* "It works", as text: the meters' green, darkened where the page is light (some meters are nearly white). */
+body { --ok-ink: color-mix(in srgb, var(--led-g) 50%, var(--ink)); }
+body:is([data-theme="ceramic"], [data-theme="block"], [data-theme="transit"], [data-theme="nordic"], [data-theme="sakura"], [data-theme="aero"], [data-theme="riso"], [data-theme="bricks"], [data-theme="clay"], [data-theme="bubblegum"]) { --ok-ink: color-mix(in srgb, var(--led-g) 20%, var(--ink)); }
+.fold-note[data-ok="1"] { color: var(--ok-ink); }
 .fold-body { display: flex; flex-direction: column; gap: 8px; width: 100%; padding-top: 10px; }
 .fold-body .hint { margin: 0; }
 .fold-body .fold-body { padding-top: 0; }
@@ -1219,7 +1222,7 @@ body:has(#appTray:not([hidden])) .toast { bottom: 58px; }
 .field select { grid-column: 2 / -1; height: 32px; }
 .field input:focus { box-shadow: inset 0 0 0 1px var(--amber); }
 .obs-status { color: var(--muted); }
-.obs-status[data-ok="1"] { color: color-mix(in srgb, var(--led-g) 70%, var(--ink)); }
+.obs-status[data-ok="1"] { color: var(--ok-ink); }
 .obs-status[data-warn="1"] { color: var(--amber); }
 .rule-head.obs-head, .obs-rule { grid-template-columns: 1.25fr 1fr 1fr 32px; }
 .obs-rule { display: grid; gap: 6px; width: 100%; align-items: center; color: var(--ink-2); }
@@ -1256,7 +1259,7 @@ body:has(#appTray:not([hidden])) .toast { bottom: 58px; }
 .settings-body h4 { margin: 10px 0 0; font-size: var(--s-1); font-weight: 600; color: var(--muted); letter-spacing: .04em; text-transform: uppercase; }
 #goLiveList .btn { display: block; }
 .golive-sum { margin: 0 0 10px; font-weight: 600; color: var(--ink); }
-.golive-sum[data-ok="1"] { color: var(--led-g); }
+.golive-sum[data-ok="1"] { color: var(--ok-ink); }
 .golive-sum:empty { display: none; }
 .learn-note { margin: 0; align-self: center; }
 
@@ -1387,7 +1390,7 @@ body:has(#appTray:not([hidden])) .toast { bottom: 58px; }
 .mic-tabs .btn .dot.on { background: var(--led-g); }
 .mic-off { display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%; padding: 8px 10px; border-radius: 8px; background: color-mix(in srgb, var(--amber) 14%, transparent); color: var(--ink); font-size: var(--s-1); }
 .mic-off[hidden] { display: none; }
-#micFxListen[aria-pressed="true"] { border-color: var(--led-g); color: var(--led-g); }
+#micFxListen[aria-pressed="true"] { border-color: var(--led-g); }
 .hist-bar { display: flex; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
 .hist-seg { display: flex; gap: 5px; }
 .hist-seg .tog { height: 30px; padding: 0 12px; font-size: var(--s0); }
@@ -1419,7 +1422,7 @@ body:has(#appTray:not([hidden])) .toast { bottom: 58px; }
 .loud-big { display: flex; align-items: baseline; gap: 8px; margin: 2px 0 2px; }
 .loud-big output { font-size: 44px; font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums; }
 .loud-big span { color: var(--muted); font-weight: 600; }
-.loud-big[data-state="ok"] output { color: var(--led-g); }
+.loud-big[data-state="ok"] output { color: var(--ok-ink); }
 .loud-big[data-state="warn"] output { color: var(--amber); }
 .loud-big[data-state="bad"] output { color: var(--red); }
 .loud-verdict { margin: 4px 0 12px; color: var(--ink-2); min-height: 1.4em; max-width: 60ch; }
@@ -1811,6 +1814,8 @@ body.no-subs .strip.sub-off .battery { color: var(--ink); }
 /* Themes whose channels are painted, or whose colors are close to them: the icons in the text color. */
 body:is([data-theme="lacquer"], [data-theme="glass"], [data-theme="nordic"], [data-theme="riso"], [data-theme="bricks"], [data-theme="clay"]) .feed { color: var(--ink); }
 body:is([data-theme="lacquer"], [data-theme="nordic"]) .feed { color: #fff; }
+/* Pointed at or switched on, they sit on a key: its text color. */
+body:is([data-theme="nordic"], [data-theme="sakura"], [data-theme="transit"], [data-theme="bubblegum"]) .feeds:is(:not(:disabled):hover, [aria-pressed="true"]) .feed { color: var(--key-ink, var(--ink)); }
 .feed.quiet { opacity: .38; }
 .feeds-more { color: var(--ink); font-size: 11px; font-weight: 700; padding-left: 2px; }
 .feeds-none { font-size: 11px; color: var(--ink-2); white-space: nowrap; }
@@ -1826,6 +1831,8 @@ body.feed-focus #desk .strip { transition: opacity .15s; }
 
 /* ---------- channels: why there's no sound, and picking several ---------- */
 .strip-routes { position: relative; }
+/* A dimmed channel's parts each stack on their own: its hint would end up behind the fader. */
+.strip.is-hidden .strip-routes { z-index: 1; }
 .why {
   position: absolute; left: 0; right: 0; top: calc(100% + 9px); z-index: 3; display: flex; flex-direction: column; align-items: center; gap: 1px;
   padding: 5px 6px 6px; border: 0; border-radius: 8px; cursor: pointer; font: inherit; font-size: 11px; line-height: 14px; text-align: center;

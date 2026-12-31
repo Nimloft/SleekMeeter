@@ -84,6 +84,8 @@ struct Chan {
     heard: f32,
     last_heard: Option<Instant>,
     moving: bool,
+    /// Be right back or Game / Chat has it now: left alone, but where you had it is remembered.
+    held: bool,
 }
 
 impl Chan {
@@ -101,6 +103,7 @@ impl Chan {
             heard: 0.0,
             last_heard: None,
             moving: false,
+            held: false,
         }
     }
     fn loud(&self) -> f32 {
@@ -124,11 +127,16 @@ impl Mix {
         Mix { chans: BTreeMap::new(), anchor: None, looked: now, stepped: now }
     }
 
-    /// Look at every input. Returns the faders to move: (input, new level).
-    fn tick(&mut self, inputs: &[(usize, Role, Now)], limit: f32, now: Instant) -> Vec<(usize, f32)> {
+    /// Look at every input. Returns the faders to move: (input, new level). The `held` ones come
+    /// back to the level they had, live balance's part included.
+    fn tick(&mut self, inputs: &[(usize, Role, Now)], held: &[usize], limit: f32, now: Instant) -> Vec<(usize, f32)> {
         let dt = now.duration_since(self.looked).as_secs_f32().min(0.5);
         self.looked = now;
-        self.chans.retain(|i, _| inputs.iter().any(|(n, ..)| n == i));
+        self.chans.retain(|i, c| {
+            c.held = held.contains(i);
+            c.moving &= !c.held;
+            c.held || inputs.iter().any(|(n, ..)| n == i)
+        });
         for (i, role, n) in inputs {
             let c = self.chans.entry(*i).or_insert_with(|| Chan::new(*role, n.gain, now));
             if c.role != *role {
@@ -159,7 +167,7 @@ impl Mix {
         self.stepped = now;
         let Some(anchor) = self.settle_anchor(dt) else { return Vec::new() };
         let mut out = Vec::new();
-        for (i, c) in self.chans.iter_mut() {
+        for (i, c) in self.chans.iter_mut().filter(|(_, c)| !c.held) {
             let playing = c.last_heard.is_some_and(|t| now.duration_since(t) < Duration::from_secs(1));
             if !c.known() || !playing || now < c.yours_until || c.at <= LOWEST {
                 c.moving = false;
@@ -190,7 +198,7 @@ impl Mix {
     /// worked out from the game, then other sound, then music, so the mix stays as loud as it is.
     fn settle_anchor(&mut self, dt: f32) -> Option<f32> {
         let (role, now) = [Role::Voice, Role::Game, Role::Other, Role::Music].into_iter().find_map(|r| {
-            let all: Vec<f32> = self.chans.values().filter(|c| c.role == r && c.known() && c.at > LOWEST).map(|c| c.loud() + c.base - c.taste - r.under()).collect();
+            let all: Vec<f32> = self.chans.values().filter(|c| !c.held && c.role == r && c.known() && c.at > LOWEST).map(|c| c.loud() + c.base - c.taste - r.under()).collect();
             (!all.is_empty()).then(|| (r, all.iter().sum::<f32>() / all.len() as f32))
         })?;
         let next = match self.anchor {
@@ -203,7 +211,7 @@ impl Mix {
 
     /// Where the faders go when it ends.
     fn back(&self) -> Vec<(usize, f32)> {
-        self.chans.iter().filter(|(_, c)| c.auto.abs() > 0.05).map(|(i, c)| (*i, (c.at - c.auto).clamp(-60.0, HIGHEST))).collect()
+        self.chans.iter().filter(|(_, c)| !c.held && c.auto.abs() > 0.05).map(|(i, c)| (*i, (c.at - c.auto).clamp(-60.0, HIGHEST))).collect()
     }
 }
 
@@ -256,7 +264,7 @@ pub fn tick(app: &AppHandle, api: &Api, layout: &Layout) {
     let m = mix.get_or_insert_with(|| Mix::new(now));
     let held = chat_balance::holding(app);
     let away = brb::is_on(app);
-    let mut inputs = Vec::new();
+    let (mut inputs, mut left) = (Vec::new(), Vec::new());
     for (&i, &role) in c.roles.iter().filter(|(i, _)| **i < layout.strips()) {
         let key = format!("Strip[{i}]");
         let Some(actual) = api.get_float(&format!("{key}.Gain")).filter(|v| v.is_finite()) else { return };
@@ -267,12 +275,13 @@ pub fn tick(app: &AppHandle, api: &Api, layout: &Layout) {
         };
         // Held somewhere on purpose: not a level you chose, and not one to work with.
         if held.contains(&key) || away {
+            left.push(i);
             continue;
         }
         let level = (!busy && !api.get_bool(&format!("{key}.Mute")) && actual > LOWEST).then(|| api.strip_level(layout, i) - actual);
         inputs.push((i, role, Now { gain, level }));
     }
-    for (i, to) in m.tick(&inputs, c.limit, now) {
+    for (i, to) in m.tick(&inputs, &left, c.limit, now) {
         let key = format!("Strip[{i}]");
         if let Err(e) = fades::glide_over(app, api, &key, to, STEP.as_millis() as u64) {
             log_warn!("Live balance: {key} wasn't moved: {e}");
@@ -292,6 +301,7 @@ pub fn status(app: &AppHandle) -> Value {
     let channels: serde_json::Map<String, Value> = mix
         .iter()
         .flat_map(|m| &m.chans)
+        .filter(|(_, c)| !c.held)
         .map(|(i, c)| (format!("Strip[{i}]"), json!({ "by": (c.auto * 10.0).round() / 10.0, "heard": c.known(), "moving": c.moving })))
         .collect();
     json!({ "on": on, "channels": channels })
@@ -353,7 +363,7 @@ mod tests {
             for _ in 0..(secs * 10.0) as usize {
                 self.at += Duration::from_millis(100);
                 let inputs: Vec<_> = (0..self.gains.len()).map(|i| (i, self.roles[i], Now { gain: self.gains[i], level: Some(levels[i]) })).collect();
-                for (i, to) in self.mix.tick(&inputs, self.limit, self.at) {
+                for (i, to) in self.mix.tick(&inputs, &[], self.limit, self.at) {
                     most = most.max((to - self.gains[i]).abs());
                     self.gains[i] = to;
                 }
@@ -381,6 +391,23 @@ mod tests {
         r.play(&[-30.0, -8.0], 60.0);
         assert!((r.gains[1] + 6.0).abs() < 0.3, "{}", r.gains[1]);
         assert_eq!(r.mix.back(), [(1, 0.0)], "and it knows the way back");
+    }
+
+    #[test]
+    fn breaks_dont_add_up_past_the_limit() {
+        let mut r = Rig::new(&[(Role::Voice, 0.0), (Role::Game, 0.0)]);
+        for _ in 0..4 {
+            r.play(&[-30.0, -8.0], 40.0);
+            // Be right back takes both for a while and puts them back where they were.
+            for _ in 0..50 {
+                r.at += Duration::from_millis(100);
+                assert!(r.mix.tick(&[], &[0, 1], r.limit, r.at).is_empty());
+                assert!(r.mix.back().is_empty(), "not while something else has them");
+            }
+        }
+        r.play(&[-30.0, -8.0], 40.0);
+        assert!((r.gains[1] + 6.0).abs() < 0.3, "{}", r.gains[1]);
+        assert_eq!(r.mix.back(), [(1, 0.0)], "still knows where you had it");
     }
 
     #[test]

@@ -73,6 +73,20 @@ try {
   // Just opened, before anything changes in Voicemeeter: the tabs and what feeds each output are there.
   assert.deepEqual(await step("return [mixTabs.children.length > 2, chans.filter((c) => c.kind === 'bus').every((c) => c.feedsBtn.childElementCount > 0)];"), [true, true]);
 
+  // A channel whose device isn't connected any more: its settings still open in full.
+  assert.deepEqual(await step(`
+    const mic = ${input(0)}, was = mic.data.device, seen = [];
+    openDrawer(mic); await sleep(300); // the list of devices is known from here on
+    for (const device of ['Old mic (unplugged)', '']) {
+      mic.data.device = device;
+      openDrawer(mic); await sleep(50);
+      const sel = $('#deviceSelect');
+      seen.push(sel.selectedOptions[0].textContent, sel.options[0].textContent, !!$('.drawer-routes', drawerBody), !!$('#fPan'));
+    }
+    mic.data.device = was;
+    closeDrawer();
+    return seen;`), ['Old mic (unplugged) (current)', 'No device', true, true, 'No device', 'No device', true, true]);
+
   // 1. Every output shows what feeds it, dimmed when it's muted, and a click lights those inputs up.
   const feeds = await step(`
     const out = ${bus(0)}, mic = ${input(0)}, count = () => out.feedsBtn.querySelectorAll('.feed').length + (parseInt($('.feeds-more', out.feedsBtn)?.textContent.slice(1)) || 0);

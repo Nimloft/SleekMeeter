@@ -589,7 +589,8 @@ function fillDevices() {
   if (!picked) {
     const o = new Option(`${current} (current)`, `wdm|${current}`);
     o.selected = true;
-    sel.insertBefore(o, sel.options[1] || null);
+    // Right after "No device". The next option is inside a group, so it can't be put before that one.
+    sel.options[0].after(o);
   }
 }
 
